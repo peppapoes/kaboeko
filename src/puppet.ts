@@ -163,7 +163,7 @@ export function slideOut(scene: Scene, target: Puppet, to: 'left' | 'right', opt
  * something lands on it). Starts smoothly from wherever the puppet hangs now,
  * like a real pendulum that gets a nudge, and dies out.
  */
-export function swing(scene: Scene, target: Puppet, strength = 6) {
+export function swing(scene: Scene, target: Puppet, strength = 6, swayAmount?: number) {
   stopSway(target);
   stopSwing(target);
 
@@ -186,7 +186,7 @@ export function swing(scene: Scene, target: Puppet, strength = 6) {
     },
     onComplete: () => {
       target.setData('swing', undefined);
-      sway(scene, target);
+      sway(scene, target, swayAmount);
     },
   });
   target.setData('swing', tween);

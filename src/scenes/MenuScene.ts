@@ -88,6 +88,11 @@ const GENRES: Genre[] = [
 /** Screen y of the top of a book's SVG (the top of its string, above the screen). */
 const genreTop = (g: Genre) => (g.holeY - g.svgHoleY) * DESIGN;
 
+/** How far (in degrees) a book keeps swaying, and how hard it swings on a hover or when chosen. */
+const BOOK_SWAY = 0.6;
+const HOVER_SWING = 1.4;
+const CHOOSE_SWING = 6;
+
 /** How much bigger a book gets while a hand is over it (1.05 = 5%). */
 const HOVER_GROW = 1.05;
 
@@ -287,7 +292,8 @@ export class MenuScene extends Scene {
         .setPosition(genre.x * DESIGN, genreTop(genre))
         .setAlpha(0);
 
-      dropIn(this, image, { delay: 100 + i * 90, distance: 400 });
+      // Gentle: a small wobble on arrival, then a very light sway.
+      dropIn(this, image, { delay: 100 + i * 90, distance: 400, gentle: true });
       this.tweens.add({ targets: image, alpha: 1, delay: 100 + i * 90, duration: 400 });
 
       image
@@ -345,7 +351,7 @@ export class MenuScene extends Scene {
     const now = this.time.now;
     if (now - ((image.getData('hoveredAt') as number | undefined) ?? -Infinity) < HOVER_COOLDOWN) return;
     image.setData('hoveredAt', now);
-    swing(this, image, 2.5);
+    swing(this, image, HOVER_SWING, BOOK_SWAY);
   }
 
   /** Back to the title when nobody has done anything for a while. */
@@ -396,7 +402,7 @@ export class MenuScene extends Scene {
 
     // No game for this genre yet: just give the book a shake.
     if (!genre.scene) {
-      swing(this, image, 8);
+      swing(this, image, CHOOSE_SWING, BOOK_SWAY);
       return;
     }
 
@@ -404,7 +410,7 @@ export class MenuScene extends Scene {
     this.idleTimer?.remove();
     inputManager.setSplit(null);
     const scene = genre.scene;
-    swing(this, image, 10);
+    swing(this, image, CHOOSE_SWING, BOOK_SWAY);
     this.cameras.main.fadeOut(600, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(scene));
   }
