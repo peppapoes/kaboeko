@@ -2,6 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
+import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 
@@ -158,7 +159,48 @@ const FINDS: FindDef[] = [
   { key: 'gs-poop', file: 'poop.png', kind: 'fake' },
 ];
 
-const BOOK: FindDef = { key: 'gs-book', file: 'book.png', kind: 'book' };
+const BOOK: FindDef = { key: 'gs-book', file: 'geschiedenis-boek.svg', kind: 'book' };
+/** What is in the open book at the end: four history books to read next (see bookRecommendations.ts). */
+const BOOK_PAGES: BookPages = {
+  title: 'Missie geslaagd, tijdreizers!',
+  subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
+  stamp: 'geschiedenis',
+  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
+  books: [
+    {
+      key: 'gs-rec-dinos',
+      file: `${PATH}hetdikkeboekvanallebijzonderedino's.jpg`,
+      title: "Het dikke boek van alle bijzondere dino's",
+      author: 'Anusuya Chinsamy-Turan',
+      text: "Van piepklein tot reuzegroot: ontdek de gekste dino's die ooit op aarde leefden!",
+      age: '10+',
+    },
+    {
+      key: 'gs-rec-asterix',
+      file: `${PATH}asterixendenoormannen.jpg`,
+      title: 'Asterix – De Noormannen',
+      author: 'Goscinny & Uderzo',
+      text: 'De Noormannen varen naar Gallië om te leren wat bang zijn is. Asterix en Obelix helpen graag!',
+      age: '8+',
+    },
+    {
+      key: 'gs-rec-mummie',
+      file: `${PATH}geronimostilton-demysterieuzemummie.jpg`,
+      title: 'Geronimo Stilton – De mysterieuze mummie',
+      author: 'Geronimo Stilton',
+      text: 'Geronimo reist naar Egypte, het land van de piramides. Wat is het geheim van de mummie?',
+      age: '8+',
+    },
+    {
+      key: 'gs-rec-arthur',
+      file: `${PATH}geronimostilton-koningarthur.jpg`,
+      title: 'Geronimo Stilton – Koning Arthur',
+      author: 'Geronimo Stilton',
+      text: 'Een zwaard zit vast in een steen. Wie het eruit trekt, wordt koning van Engeland. Wie is de gelukkige?',
+      age: '8+',
+    },
+  ],
+};
 
 /**
  * Sparkling stars on the spot where the book is buried (the last task).
@@ -266,11 +308,12 @@ export class GeschiedenisScene extends Scene {
   }
 
   preload() {
-    const image = (key: string, file: string) => this.load.image(key, PATH + file);
+    const image = (key: string, file: string) =>
+      file.endsWith('.svg') ? this.load.svg(key, PATH + file, { width: 600 * RENDER_SCALE }) : this.load.image(key, PATH + file);
 
     [...FINDS, BOOK].forEach((find) => image(find.key, find.file));
     SIGNS.forEach((sign) => image(sign.key, sign.file));
-    image('gs-book-open', 'book-1.png');
+    preloadBookPages(this, BOOK_PAGES);
     image('gs-trowel', 'trowel.png');
     image('gs-brush', 'brush.png');
     image('gs-player1', 'player1.png');
@@ -1280,7 +1323,7 @@ export class GeschiedenisScene extends Scene {
   // End
   // ---------------------------------------------------------------------------
 
-  /** End of the minigame (for now): the book opens. Content comes later. */
+  /** End of the minigame: the book opens, with the book recommendations. */
   private openBook(book: Find) {
     this.state = 'done';
     this.setTool('none');
@@ -1290,15 +1333,10 @@ export class GeschiedenisScene extends Scene {
     this.hideCard();
 
     this.tweens.add({ targets: book.container, alpha: 0, scale: 1.2, duration: 400 });
-    this.tweens.add({ targets: this.overlay, alpha: 0.8, duration: 400 });
+    this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
-    const open = this.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'gs-book-open')
-      .setDepth(DEPTH.active + 1)
-      .setAlpha(0);
-    const scale = fitScale(open, GAME_WIDTH * 0.9, GAME_HEIGHT * 0.85);
-    open.setScale(scale * 0.6);
-    this.tweens.add({ targets: open, alpha: 1, scale, duration: 600, ease: 'Back.Out' });
+    // The book opens with four history books to read next.
+    void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
 
     // The hands come back (to click the back button), and the back button goes on top.
     this.pointers.show();
