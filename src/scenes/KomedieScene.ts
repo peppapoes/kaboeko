@@ -1,6 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
+import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
 import { loadSvgParts } from '../svgParts';
@@ -189,8 +190,50 @@ const AIM_WIDTH = 110;
 const CANNON = { x: 205, y: 1090, width: 650, muzzle: { x: 0.84, y: 0.19 } };
 /** Shot from the cannon: a curve from the muzzle, bent towards `control`, to `end` (off the screen on the right). */
 const CANNON_SHOT = { control: { x: 1100, y: 250 }, end: { x: GAME_WIDTH + 320, y: 480 } };
-/** Ending: where the book lands, and how big it gets. */
-const BOOK = { x: GAME_WIDTH / 2, y: 650, flyWidth: 150, closedWidth: 600, openWidth: 1520 };
+/** Ending: where the book lands, and how big it gets (closed); then it opens (see bookRecommendations.ts). */
+const BOOK = { x: GAME_WIDTH / 2, y: 650, flyWidth: 150, closedWidth: 600 };
+/** What is in the open book: four funny books to read next. */
+const BOOK_PAGES: BookPages = {
+  title: 'Missie geslaagd, grapjassen!',
+  subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
+  stamp: 'komedie',
+  // Wider than the others: the tabs on the right.
+  book: { file: `${PATH}book-open.svg`, fileWidth: 2122, fileHeight: 1417 },
+  books: [
+    {
+      key: 'km-rec-boomhut',
+      file: `${PATH}dewaanzinnigeboomhutvan13verdiepingen.jpeg`,
+      title: 'De waanzinnige boomhut van 13 verdiepingen',
+      author: 'Andy Griffiths & Terry Denton',
+      text: 'Een boomhut met een bowlingbaan, een snoepautomaat en een haaienbad. Wat een feest!',
+      age: '8+',
+    },
+    {
+      key: 'km-rec-lambik',
+      file: `${PATH}suskeenwiske-lambikplastiek.jpg`,
+      title: 'Suske en Wiske – Lambik Plastiek',
+      author: 'Willy Vandersteen',
+      text: 'Lambik wordt zo zacht als plastiek en kan zich in alle vormen buigen. Dat geeft gekke toestanden!',
+      age: '8+',
+    },
+    {
+      key: 'km-rec-loser',
+      file: `${PATH}hetlevenvaneenloser-partypooper.jpg`,
+      title: 'Het leven van een Loser – Partypooper',
+      author: 'Jeff Kinney',
+      text: 'Greg wil het feest van het jaar, maar alles loopt anders dan gepland. Lachen gegarandeerd!',
+      age: '8+',
+    },
+    {
+      key: 'km-rec-toilet',
+      file: `${PATH}operatietoilet.png`,
+      title: 'Operatie TOILET',
+      author: 'Timon Verbeeck',
+      text: 'Een supergeheime missie, met een wc in de hoofdrol. Hoe gek kan het worden?',
+      age: '8+',
+    },
+  ],
+};
 
 /** Draw order (higher = on top). */
 const DEPTH = {
@@ -336,8 +379,8 @@ export class KomedieScene extends Scene {
 
     // Shared with the geschiedenis game.
     this.load.image('km-back', 'assets/minigame-geschiedenis/back-button.png');
-    this.load.image('km-book', 'assets/minigame-geschiedenis/book.png');
-    this.load.image('km-book-open', 'assets/minigame-geschiedenis/book-1.png');
+    this.load.svg('km-book', PATH + 'komedie-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
+    preloadBookPages(this, BOOK_PAGES);
     PlayerPointers.preload(this);
   }
 
@@ -1580,7 +1623,7 @@ export class KomedieScene extends Scene {
     });
   }
 
-  /** The book grows, then opens (squash shut, swap to the open book, unfold). */
+  /** The book grows, then opens (squash shut, then the open book with the recommendations). */
   private openBook(book: GameObjects.Image) {
     const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(DEPTH.overlay).setAlpha(0);
     this.tweens.add({ targets: overlay, alpha: 0.45, duration: 500 });
@@ -1601,11 +1644,10 @@ export class KomedieScene extends Scene {
           duration: 180,
           ease: 'Quad.In',
           onComplete: () => {
-            // ...and unfold as the open book.
-            book.setTexture('km-book-open');
-            const openScale = BOOK.openWidth / book.width;
-            book.setScale(0, openScale);
-            this.tweens.add({ targets: book, scaleX: openScale, duration: 500, ease: 'Back.Out', onComplete: () => this.finish() });
+            // ...and the open book with the recommendations takes over.
+            book.destroy();
+            void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            this.finish();
           },
         });
       },

@@ -15,7 +15,8 @@ export interface RecommendedBook {
   key: string;
   file: string;
   title: string;
-  author: string;
+  /** Left out when empty or missing. */
+  author?: string;
   text: string;
   /** Age shown in the little circle on the cover, e.g. '8+'. */
   age: string;
@@ -30,11 +31,30 @@ export interface BookPages {
   stamp: string;
   /** Exactly four: top left, top right, bottom left, bottom right. */
   books: RecommendedBook[];
+  /** The game's own open book drawing; the general one when left out. */
+  book?: OpenBook;
 }
 
-/** The open book (drawing). width = how wide on screen; the background stays visible around it. */
-const BOOK = { key: 'book-open', file: 'assets/general/book-open.svg', fileWidth: 2086, fileHeight: 1427, width: 1720 };
-const BOOK_SCALE = BOOK.width / BOOK.fileWidth;
+/**
+ * An open book drawing. All drawings use the same book shape at the same spot
+ * (that of book-open.svg); some have extra bits around it (tabs, notes), so the
+ * file can be bigger. offsetX/offsetY: where book-open.svg's top left is in this file.
+ */
+export interface OpenBook {
+  file: string;
+  fileWidth: number;
+  fileHeight: number;
+  offsetX?: number;
+  offsetY?: number;
+}
+
+/** The general open book (drawing), for games without their own. */
+const DEFAULT_BOOK: OpenBook = { file: 'assets/general/book-open.svg', fileWidth: 2086, fileHeight: 1427 };
+/** How wide book-open.svg is on screen; the background stays visible around it. */
+const BOOK_WIDTH = 1720;
+const BOOK_SCALE = BOOK_WIDTH / DEFAULT_BOOK.fileWidth;
+/** Every drawing gets its own texture key (they are all called book-open.svg). */
+const bookKey = (book: OpenBook) => `book-open:${book.file}`;
 
 const COLOR = { text: '#03314E', author: '#6E5A52', red: '#D23636', redNumber: 0xd23636 };
 const FONT = 'Oswald';
@@ -76,11 +96,13 @@ const BOOKS = {
 
 /** Load the book and the four covers. Call in the scene's preload. */
 export function preloadBookPages(scene: Scene, pages: BookPages) {
-  scene.load.svg(BOOK.key, BOOK.file, {
-    width: BOOK.fileWidth * BOOK_SCALE * RENDER_SCALE,
-    height: BOOK.fileHeight * BOOK_SCALE * RENDER_SCALE,
+  const book = pages.book ?? DEFAULT_BOOK;
+  scene.load.svg(bookKey(book), book.file, {
+    width: book.fileWidth * BOOK_SCALE * RENDER_SCALE,
+    height: book.fileHeight * BOOK_SCALE * RENDER_SCALE,
   });
-  for (const book of pages.books) scene.load.image(book.key, book.file);
+  // encodeURI: file names may have spaces in them.
+  for (const book of pages.books) scene.load.image(book.key, encodeURI(book.file));
 }
 
 /**
@@ -97,7 +119,11 @@ export async function showBookPages(scene: Scene, pages: BookPages, depth: numbe
   if (!scene.sys.isActive()) return undefined;
 
   const book = scene.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(depth);
-  book.add(scene.add.image(0, 0, BOOK.key).setScale(1 / RENDER_SCALE));
+  // Placed so that the book shape is always at the same spot (the texts are positioned on it).
+  const drawing = pages.book ?? DEFAULT_BOOK;
+  const left = -(DEFAULT_BOOK.fileWidth / 2 + (drawing.offsetX ?? 0)) * BOOK_SCALE;
+  const top = -(DEFAULT_BOOK.fileHeight / 2 + (drawing.offsetY ?? 0)) * BOOK_SCALE;
+  book.add(scene.add.image(left, top, bookKey(drawing)).setOrigin(0).setScale(1 / RENDER_SCALE));
   book.add(addHeader(scene, pages));
 
   const cards = pages.books.slice(0, BOOKS.spots.length).map((recommended, i) => {
@@ -214,12 +240,14 @@ function addBook(scene: Scene, recommended: RecommendedBook, spot: { x: number; 
     resolution: RENDER_SCALE,
   });
   const title = scene.add.text(textX, 0, recommended.title, style(BOOKS.titleSize, COLOR.text, true));
-  const author = scene.add.text(textX, 0, recommended.author, style(BOOKS.authorSize, COLOR.author));
+  const author = recommended.author ? scene.add.text(textX, 0, recommended.author, style(BOOKS.authorSize, COLOR.author)) : undefined;
   const text = scene.add.text(textX, 0, recommended.text, style(BOOKS.textSize, COLOR.text));
-  const total = title.height + 2 + author.height + BOOKS.gap + text.height;
+  const authorHeight = author ? author.height + 2 : 0;
+  const total = title.height + authorHeight + BOOKS.gap + text.height;
   title.setY(spot.y - total / 2);
-  author.setY(title.y + title.height + 2);
-  text.setY(author.y + author.height + BOOKS.gap);
+  author?.setY(title.y + title.height + 2);
+  text.setY(title.y + title.height + authorHeight + BOOKS.gap);
 
-  return { card, texts: [title, author, text] as GameObjects.Text[] };
+  const texts: GameObjects.Text[] = author ? [title, author, text] : [title, text];
+  return { card, texts };
 }

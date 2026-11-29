@@ -1,6 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
+import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { Sea, SEA, waveY } from './adventureSea';
@@ -259,8 +260,48 @@ const ARRIVE_TIME = 5;
  * edge. Bigger = that wave ends up lower.
  */
 const SHORE_WAVE_P = 0.74;
-/** The open book at the end (same as in the other games). */
-const BOOK = { y: 650, closedWidth: 600, openWidth: 1520 };
+/** The book at the end: it grows in the middle (closed), then opens (see bookRecommendations.ts). */
+const BOOK = { y: 650, closedWidth: 600 };
+/** What is in the open book: four adventure books to read next. */
+const BOOK_PAGES: BookPages = {
+  title: 'Missie geslaagd, avonturiers!',
+  subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
+  stamp: 'avontuur',
+  books: [
+    {
+      key: 'av-rec-robinson',
+      file: `${PATH}recommendations/geronimostilton-deavonturenvanrobinsoncrusoe.jpg`,
+      title: 'Geronimo Stilton – De avonturen van Robinson Crusoe',
+      author: 'Geronimo Stilton',
+      text: 'Schipbreuk! Robinson strandt helemaal alleen op een onbewoond eiland. Hoe overleeft hij?',
+      age: '8+',
+    },
+    {
+      key: 'av-rec-peterpan',
+      file: `${PATH}recommendations/peterpan&wendy.jpg`,
+      title: 'Peter Pan & Wendy',
+      author: 'J.M. Barrie',
+      text: 'Wendy vliegt met Peter Pan naar Nooitgedachtland, vol piraten en de gemene Kapitein Haak!',
+      age: '8+',
+    },
+    {
+      key: 'av-rec-rikjesper',
+      file: `${PATH}recommendations/Rik en Jesper overleven op een onbewoond eiland.jpg`,
+      title: 'Rik en Jesper overleven op een onbewoond eiland',
+      author: 'Rik Kleeven & Jesper Weijs',
+      text: 'Rik en Jesper zitten vast op een onbewoond eiland. Lukt het hen om te overleven?',
+      age: '8+',
+    },
+    {
+      key: 'av-rec-hellgate',
+      file: `${PATH}recommendations/delegendarischeschatvanhellgate.jpg`,
+      title: 'De legendarische schat van Hell Gate',
+      author: 'Davide Morosinotto',
+      text: 'Ergens bij Hell Gate ligt een legendarische schat verborgen. Wie durft hem te zoeken?',
+      age: '12+',
+    },
+  ],
+};
 
 /** Player 1's keys for testing (positions: ZQSD on AZERTY) and the arrows. */
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -421,7 +462,7 @@ export class AdventureScene extends Scene {
     svg('av-cloud2', 'background/wolk02.svg');
     svg('av-chest-closed', 'background/schatkist-dicht.svg');
     svg('av-chest-open', 'background/schatkist-open.svg');
-    svg('av-book', 'background/avontuur-boek.svg');
+    this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
     svg('av-bucket', 'controllers/emmer.svg');
@@ -438,7 +479,7 @@ export class AdventureScene extends Scene {
     this.load.image('av-back', 'assets/minigame-geschiedenis/back-button.png');
     this.load.image('av-label-p1', 'assets/minigame-geschiedenis/player1.png');
     this.load.image('av-label-p2', 'assets/minigame-geschiedenis/player2.png');
-    this.load.image('av-book-open', 'assets/minigame-geschiedenis/book-1.png');
+    preloadBookPages(this, BOOK_PAGES);
     PlayerPointers.preload(this);
   }
 
@@ -1496,7 +1537,8 @@ export class AdventureScene extends Scene {
 
     // The book comes up out of the chest.
     const book = this.add.image(CHEST.x, CHEST.bottom - 150, 'av-book').setDepth(DEPTH.book);
-    const bookScale = DESIGN / RENDER_SCALE;
+    // As wide as the old drawing (363 design pixels).
+    const bookScale = (363 * DESIGN) / book.width;
     book.setScale(bookScale * 0.2);
     this.tweens.add({
       targets: book,
@@ -1512,7 +1554,7 @@ export class AdventureScene extends Scene {
     });
   }
 
-  /** The book grows, then opens (squash shut, swap to the open book, unfold). */
+  /** The book grows, then opens (squash shut, then the open book with the recommendations). */
   private openBook(book: GameObjects.Image) {
     // The bucket and the hand make room for the book.
     this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 300 });
@@ -1534,10 +1576,10 @@ export class AdventureScene extends Scene {
           duration: 180,
           ease: 'Quad.In',
           onComplete: () => {
-            book.setTexture('av-book-open');
-            const openScale = BOOK.openWidth / book.width;
-            book.setScale(0, openScale);
-            this.tweens.add({ targets: book, scaleX: openScale, duration: 500, ease: 'Back.Out', onComplete: () => this.finish() });
+            // The open book with the recommendations takes over.
+            book.destroy();
+            void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            this.finish();
           },
         });
       },

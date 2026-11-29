@@ -1,5 +1,6 @@
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
+import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
@@ -80,6 +81,49 @@ const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
 const FONT = 'Oswald';
 const SIGN_FONT = 'Andika';
+
+/** What is in the open book at the end: four mystery books to read next (see bookRecommendations.ts). */
+const BOOK_PAGES: BookPages = {
+  title: 'Missie geslaagd, speurneuzen!',
+  subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
+  stamp: 'mystery',
+  // Taller than the others: the notes sticking out at the top.
+  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
+  books: [
+    {
+      key: 'dt-rec-sherlock',
+      file: `${PATH}sherlockholmes-eenstudieinrood.jpg`,
+      title: 'Sherlock Holmes – Een studie in rood',
+      author: 'Arthur Conan Doyle',
+      text: 'De eerste zaak van de beroemdste detective ooit. Sherlock ziet wat niemand anders ziet!',
+      age: '12+',
+    },
+    {
+      key: 'dt-rec-pierre',
+      file: `${PATH}pierededoolhofdetective.webp`,
+      title: 'Pierre de doolhofdetective – Op zoek naar de gestolen doolhofsteen',
+      author: 'Hiro Kamigaki',
+      text: 'Zoek mee in grote, drukke doolhofplaten. Vind jij de gestolen steen?',
+      age: '10+',
+    },
+    {
+      key: 'dt-rec-kat',
+      file: `${PATH}Detectivekat en het grote verjaardagsmysterie.jpg`,
+      title: 'Detectivekat en het grote verjaardagsmysterie',
+      author: 'Laura Anderson',
+      text: 'Op het verjaardagsfeest loopt iets mis. Detectivekat zoekt het uit!',
+      age: '8+',
+    },
+    {
+      key: 'dt-rec-schoolplein',
+      file: `${PATH}deschoolpleindetectieves-endesleutelvanniets.jpg`,
+      title: 'De schoolpleindetectives en de sleutel van niets',
+      author: 'Julie de Graaf',
+      text: 'Een vreemde sleutel op het schoolplein. Waar past hij op? De detectives gaan op onderzoek!',
+      age: '10+',
+    },
+  ],
+};
 
 /** Draw order (higher = on top). */
 // The net and magnifying glass are in front of the cards.
@@ -360,9 +404,9 @@ export class DetectiveScene extends Scene {
     svg(ENDING.sign.key, ENDING.sign.file);
     SUSPECTS.forEach((c) => c.quote && svg(quoteKey(c.key), c.quote));
     // The stolen book (the same as in the menu).
-    this.load.svg('dt-stolen-book', 'assets/menu/book.svg', { scale: RENDER_SCALE });
-    // The open book at the end (the same as in the geschiedenis game).
-    this.load.image('dt-book-open', 'assets/minigame-geschiedenis/book-1.png');
+    this.load.svg('dt-stolen-book', PATH + 'detectieve-boek.svg', { width: 600 * RENDER_SCALE });
+    // The open book at the end, with the recommendations.
+    preloadBookPages(this, BOOK_PAGES);
   }
 
   create() {
@@ -1451,16 +1495,14 @@ export class DetectiveScene extends Scene {
     });
   }
 
-  /** The closed book becomes the open book (content comes later), like in the geschiedenis game. */
+  /** The closed book becomes the open book with the recommendations. */
   private openBook(book: GameObjects.Image) {
     this.tweens.killTweensOf(book);
     this.tweens.add({ targets: book, alpha: 0, scale: book.scale * 1.2, duration: 400 });
-    if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.8, duration: 400 });
+    // Lighter than before: the background stays visible around the book (like in the other games).
+    if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
-    const open = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'dt-book-open').setDepth(DEPTH.message + 1).setAlpha(0);
-    const scale = Math.min((GAME_WIDTH * 0.9) / open.width, (GAME_HEIGHT * 0.85) / open.height);
-    open.setScale(scale * 0.6);
-    this.tweens.add({ targets: open, alpha: 1, scale, duration: 600, ease: 'Back.Out' });
+    void showBookPages(this, BOOK_PAGES, DEPTH.message + 1);
 
     // The back button goes on top, so it can be seen and clicked.
     this.children.list
