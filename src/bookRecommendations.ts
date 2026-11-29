@@ -1,0 +1,225 @@
+import type { GameObjects, Scene } from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
+
+/*
+ * The open book at the end of every minigame: four book recommendations, with
+ * the stamp you can collect at Boektopia. Every game only gives its own texts
+ * and covers (see BOOK_PAGES in the scene).
+ *
+ * All positions are game pixels, measured from the middle of the screen
+ * (= the middle of the book).
+ */
+
+export interface RecommendedBook {
+  /** Texture key of the cover (loaded by preloadBookPages). */
+  key: string;
+  file: string;
+  title: string;
+  author: string;
+  text: string;
+  /** Age shown in the little circle on the cover, e.g. '8+'. */
+  age: string;
+}
+
+export interface BookPages {
+  /** Big title top left, e.g. "Missie geslaagd, tovenaars!". */
+  title: string;
+  /** Small text below the title (may contain \n). */
+  subtitle: string;
+  /** The genre in "krijg jouw <genre>-stempel!". */
+  stamp: string;
+  /** Exactly four: top left, top right, bottom left, bottom right. */
+  books: RecommendedBook[];
+}
+
+/** The open book (drawing). width = how wide on screen; the background stays visible around it. */
+const BOOK = { key: 'book-open', file: 'assets/general/book-open.svg', fileWidth: 2086, fileHeight: 1427, width: 1720 };
+const BOOK_SCALE = BOOK.width / BOOK.fileWidth;
+
+const COLOR = { text: '#03314E', author: '#6E5A52', red: '#D23636', redNumber: 0xd23636 };
+const FONT = 'Oswald';
+const TEXT_FONT = 'Andika';
+
+/** The texts and the stamp, at the top of the pages. */
+const HEADER = {
+  title: { x: -650, y: -450, fontSize: 56 },
+  subtitle: { x: -650, y: -395, fontSize: 21, lineSpacing: 5 },
+  stamp: { x: 335, y: -420, radius: 56, dashes: 16, fontSize: 17 },
+  stampText: { x: 425, y: -458, fontSize: 21, lineSpacing: 4 },
+};
+
+/**
+ * The four books: where the middle of each cover is, how big a cover may be, and
+ * where the text column next to it starts and how wide it is.
+ */
+const BOOKS = {
+  spots: [
+    { x: -490, y: -120, angle: -2 },
+    { x: 190, y: -125, angle: 2 },
+    { x: -492, y: 268, angle: 1.5 },
+    { x: 188, y: 268, angle: -1.5 },
+  ],
+  cover: { width: 225, height: 305 },
+  /** White border around a cover. */
+  border: 11,
+  /** The text column starts this far right of the cover's middle. */
+  textX: 150,
+  textWidth: 255,
+  titleSize: 21,
+  authorSize: 17,
+  textSize: 20,
+  /** Space between the title/author and the text. */
+  gap: 10,
+  /** The age circle on the top right corner of the cover. */
+  age: { radius: 30, fontSize: 24 },
+};
+
+/** Load the book and the four covers. Call in the scene's preload. */
+export function preloadBookPages(scene: Scene, pages: BookPages) {
+  scene.load.svg(BOOK.key, BOOK.file, {
+    width: BOOK.fileWidth * BOOK_SCALE * RENDER_SCALE,
+    height: BOOK.fileHeight * BOOK_SCALE * RENDER_SCALE,
+  });
+  for (const book of pages.books) scene.load.image(book.key, book.file);
+}
+
+/**
+ * The open book with the recommendations, in the middle of the screen. It pops
+ * open, then the covers come in one by one.
+ */
+export async function showBookPages(scene: Scene, pages: BookPages, depth: number) {
+  // Wait for the fonts, or the texts are drawn in a fallback font.
+  await Promise.all([
+    document.fonts.load(`700 ${HEADER.title.fontSize}px ${FONT}`),
+    document.fonts.load(`400 ${BOOKS.textSize}px ${TEXT_FONT}`),
+    document.fonts.load(`700 ${BOOKS.titleSize}px ${TEXT_FONT}`),
+  ]);
+  if (!scene.sys.isActive()) return undefined;
+
+  const book = scene.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(depth);
+  book.add(scene.add.image(0, 0, BOOK.key).setScale(1 / RENDER_SCALE));
+  book.add(addHeader(scene, pages));
+
+  const cards = pages.books.slice(0, BOOKS.spots.length).map((recommended, i) => {
+    const { card, texts } = addBook(scene, recommended, BOOKS.spots[i]);
+    book.add([card, ...texts]);
+    return card;
+  });
+
+  // The book pops open...
+  book.setScale(0.6).setAlpha(0);
+  scene.tweens.add({ targets: book, alpha: 1, duration: 300 });
+  scene.tweens.add({ targets: book, scale: 1, duration: 600, ease: 'Back.Out' });
+  // ...then the books come in, one after the other.
+  cards.forEach((card, i) => {
+    card.setScale(0);
+    scene.tweens.add({ targets: card, scale: 1, delay: 500 + i * 180, duration: 450, ease: 'Back.Out' });
+  });
+  return book;
+}
+
+function addHeader(scene: Scene, pages: BookPages) {
+  const { title, subtitle, stamp, stampText } = HEADER;
+  const titleText = scene.add
+    .text(title.x, title.y, pages.title, {
+      fontFamily: FONT,
+      fontStyle: '700',
+      fontSize: `${title.fontSize}px`,
+      color: COLOR.text,
+      resolution: RENDER_SCALE,
+    })
+    .setOrigin(0, 0.5);
+  const subtitleText = scene.add.text(subtitle.x, subtitle.y, pages.subtitle, {
+    fontFamily: TEXT_FONT,
+    fontSize: `${subtitle.fontSize}px`,
+    color: COLOR.text,
+    lineSpacing: subtitle.lineSpacing,
+    resolution: RENDER_SCALE,
+  });
+
+  // The stamp: a dashed red circle with "Jouw stempel" in it.
+  const ring = scene.add.graphics();
+  const dash = (Math.PI * 2) / stamp.dashes;
+  ring.lineStyle(6, COLOR.redNumber, 1);
+  for (let i = 0; i < stamp.dashes; i++) {
+    ring.beginPath().arc(stamp.x, stamp.y, stamp.radius, i * dash, i * dash + dash * 0.5).strokePath();
+  }
+  const ringText = scene.add
+    .text(stamp.x, stamp.y, 'Jouw\nstempel', {
+      fontFamily: TEXT_FONT,
+      fontStyle: '700',
+      fontSize: `${stamp.fontSize}px`,
+      color: COLOR.red,
+      align: 'center',
+      resolution: RENDER_SCALE,
+    })
+    .setOrigin(0.5)
+    .setAngle(-10);
+  const findText = scene.add.text(stampText.x, stampText.y, `Zoek deze boeken op\nBoektopia en krijg jouw\n${pages.stamp}-stempel!`, {
+    fontFamily: TEXT_FONT,
+    fontStyle: '700',
+    fontSize: `${stampText.fontSize}px`,
+    color: COLOR.red,
+    lineSpacing: stampText.lineSpacing,
+    resolution: RENDER_SCALE,
+  });
+  return [titleText, subtitleText, ring, ringText, findText];
+}
+
+/** One book: the cover on a white card (with the age circle), and the title, author and text next to it. */
+function addBook(scene: Scene, recommended: RecommendedBook, spot: { x: number; y: number; angle: number }) {
+  const { cover: size, border, age } = BOOKS;
+  const image = scene.add.image(0, 0, recommended.key);
+  image.setScale(Math.min(size.width / image.width, size.height / image.height));
+  const width = image.displayWidth + border * 2;
+  const height = image.displayHeight + border * 2;
+
+  // White card with a soft shadow, the cover on it.
+  const back = scene.add
+    .graphics()
+    .fillStyle(0x000000, 0.12)
+    .fillRoundedRect(-width / 2 + 4, -height / 2 + 7, width, height, 20)
+    .fillStyle(0xffffff, 1)
+    .fillRoundedRect(-width / 2, -height / 2, width, height, 20);
+
+  // The age, in a small circle on the top right corner.
+  const ageX = width / 2 - 12;
+  const ageY = -height / 2 + 12;
+  const circle = scene.add
+    .graphics()
+    .fillStyle(0xffffff, 1)
+    .fillCircle(ageX, ageY, age.radius + 5)
+    .fillStyle(COLOR.redNumber, 1)
+    .fillCircle(ageX, ageY, age.radius);
+  const ageText = scene.add
+    .text(ageX, ageY, recommended.age, {
+      fontFamily: FONT,
+      fontStyle: '700',
+      fontSize: `${age.fontSize}px`,
+      color: '#FFFFFF',
+      resolution: RENDER_SCALE,
+    })
+    .setOrigin(0.5);
+  const card = scene.add.container(spot.x, spot.y, [back, image, circle, ageText]).setAngle(spot.angle);
+
+  // Title (bold), author and text, together in the middle next to the cover.
+  const textX = spot.x + BOOKS.textX;
+  const style = (fontSize: number, color: string, bold = false) => ({
+    fontFamily: TEXT_FONT,
+    fontStyle: bold ? '700' : '400',
+    fontSize: `${fontSize}px`,
+    color,
+    lineSpacing: 3,
+    wordWrap: { width: BOOKS.textWidth },
+    resolution: RENDER_SCALE,
+  });
+  const title = scene.add.text(textX, 0, recommended.title, style(BOOKS.titleSize, COLOR.text, true));
+  const author = scene.add.text(textX, 0, recommended.author, style(BOOKS.authorSize, COLOR.author));
+  const text = scene.add.text(textX, 0, recommended.text, style(BOOKS.textSize, COLOR.text));
+  const total = title.height + 2 + author.height + BOOKS.gap + text.height;
+  title.setY(spot.y - total / 2);
+  author.setY(title.y + title.height + 2);
+  text.setY(author.y + author.height + BOOKS.gap);
+
+  return { card, texts: [title, author, text] as GameObjects.Text[] };
+}
