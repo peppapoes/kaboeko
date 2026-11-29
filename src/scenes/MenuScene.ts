@@ -1,6 +1,6 @@
 import { GameObjects, Scene, Time, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { dropIn, riseIn, sinkOut, stopSway, sway, swing } from '../puppet';
+import { dropIn, riseIn, stopSway, sway, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
@@ -18,6 +18,14 @@ import { addPressButtonText } from '../ui';
  */
 
 const PATH = 'assets/menu/';
+/** The new art of the genre screen. */
+const GENRE_PATH = 'keuzescherm/';
+
+/** The genre screen is designed at 2160x1440; this turns those pixels into game coordinates. */
+const DESIGN = GAME_WIDTH / 2160;
+
+/** How long the background takes to fade between light (title) and dark (genres). */
+const BACKGROUND_FADE = 1200;
 
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
@@ -43,38 +51,51 @@ const IDLE_TIME = 30_000;
 /** A book reacts to a hover at most once per this many ms. */
 const HOVER_COOLDOWN = 700;
 
-/** Size of the genre books. */
-const GENRE_SCALE = 0.9;
-
 interface Genre {
   key: string;
   file: string;
   /** Scene to start, or undefined when the game for this genre doesn't exist yet. */
   scene?: string;
-  /** Where the string is (x) and where the label is (y) on screen. */
+  /** Where the string (x) and the eyelet at its end (holeY) are on screen, in design pixels. */
   x: number;
-  labelY: number;
-  /** Where the string, the label center and the book center are inside the SVG (in SVG pixels). */
+  holeY: number;
+  /** Where the string, the eyelet and the book center are inside the SVG (in SVG pixels). */
   svgStringX: number;
-  svgLabelY: number;
+  svgHoleY: number;
   svgBookY: number;
 }
 
+const genre = (name: string, scene: string, x: number, holeY: number, svgStringX: number, svgHoleY: number, svgBookY: number): Genre => ({
+  key: `menu-genre-${name}`,
+  file: `${GENRE_PATH}${name}-boek.svg`,
+  scene,
+  x,
+  holeY,
+  svgStringX,
+  svgHoleY,
+  svgBookY,
+});
+
+/** From left to right. */
 const GENRES: Genre[] = [
-  { key: 'menu-genre-geschiedenis', file: 'geschiedenis.svg', scene: 'GeschiedenisScene', x: 240, labelY: 293, svgStringX: 206.5, svgLabelY: 462, svgBookY: 763 },
-  { key: 'menu-genre-grappig', file: 'grappig.svg', scene: 'KomedieScene', x: 537, labelY: 658, svgStringX: 323.5, svgLabelY: 1054, svgBookY: 1345 },
-  { key: 'menu-genre-mystery', file: 'mystery.svg', scene: 'DetectiveScene', x: 847, labelY: 238, svgStringX: 434.5, svgLabelY: 745, svgBookY: 1011 },
-  { key: 'menu-genre-adventure', file: 'adventure.svg', scene: 'AdventureScene', x: 1230, labelY: 468, svgStringX: 206.5, svgLabelY: 1179, svgBookY: 1441 },
-  { key: 'menu-genre-fantasy', file: 'fantasy.svg', scene: 'FantasyScene', x: 1604, labelY: 256, svgStringX: 148.5, svgLabelY: 728, svgBookY: 1025 },
+  genre('komedie', 'KomedieScene', 228, 495, 161.5, 1014, 1160),
+  genre('geschiedenis', 'GeschiedenisScene', 639, 909, 228, 1034, 1170),
+  genre('avontuur', 'AdventureScene', 1097, 601, 214, 1042, 1180),
+  genre('mysterie', 'DetectiveScene', 1505, 881, 176, 1006, 1170),
+  genre('fantasie', 'FantasyScene', 1922, 497, 232, 1017, 1160),
 ];
+
+/** Screen y of the top of a book's SVG (the top of its string, above the screen). */
+const genreTop = (g: Genre) => (g.holeY - g.svgHoleY) * DESIGN;
 
 /** How much bigger a book gets while a hand is over it (1.05 = 5%). */
 const HOVER_GROW = 1.05;
 
-/** "Kies een genre" sign: center x, bottom of the post (below the screen), size. */
-const GENRE_SIGN = { x: 1499, bottomY: 1320, scale: 0.865 };
+/** "Kies een genre" sign: center x and top of the post (above the screen), in design pixels. */
+const GENRE_SIGN = { x: 1082.5, topY: -120 };
 
-const DEPTH = { background: 0, content: 5, paper: 10 };
+// The sign hangs in front of the torn paper, the books' strings disappear behind it.
+const DEPTH = { background: 0, content: 5, paper: 10, sign: 11 };
 
 type State = 'title' | 'titleReady' | 'busy' | 'genres';
 
@@ -83,6 +104,8 @@ export class MenuScene extends Scene {
   private titleObjects: GameObjects.GameObject[] = [];
   private genreBooks: GameObjects.Image[] = [];
   private genreSign?: GameObjects.Image;
+  /** The light background of the title, on top of the dark one of the genre screen. */
+  private lightBackground!: GameObjects.Image;
   private idleTimer?: Time.TimerEvent;
   /** The players' hands on the genre screen. */
   private pointers!: PlayerPointers;
@@ -95,12 +118,13 @@ export class MenuScene extends Scene {
     const svg = (key: string, file: string, size: { width: number; height: number } | { scale: number }) =>
       this.load.svg(key, PATH + file, size);
 
-    svg('menu-background', 'background.svg', { width: 3840, height: 2560 });
+    svg('menu-background', `${GENRE_PATH}achtergrond-keuzescherm.svg`, { width: 3840, height: 2560 });
+    svg('menu-background-light', `${GENRE_PATH}achtergrond-intro.svg`, { width: 3840, height: 2560 });
     svg('menu-paper-top', 'paper-top.svg', { width: 3840, height: Math.round((3840 * 147) / 2160) });
     svg('menu-paper-bottom', 'paper-bottom.svg', { width: 3840, height: Math.round((3840 * 143) / 2160) });
     svg('menu-book', 'book.svg', { scale: RENDER_SCALE });
     svg('menu-ribbon', 'lint.svg', { scale: RENDER_SCALE });
-    svg('menu-genre-sign', 'intro-sign.svg', { scale: RENDER_SCALE });
+    svg('menu-genre-sign', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
     GENRES.forEach((genre) => svg(genre.key, genre.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
@@ -120,7 +144,10 @@ export class MenuScene extends Scene {
     // Two players in the whole menu: player 1 with the controller, player 2 with the mouse.
     inputManager.setSplit(this);
 
-    this.add.image(0, 0, 'menu-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
+    const background = (key: string) =>
+      this.add.image(0, 0, key).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
+    background('menu-background');
+    this.lightBackground = background('menu-background-light').setAlpha(data?.skipTitle ? 0 : 1);
     this.addPaperEdges();
 
     this.input.on('pointerup', this.pressButton, this);
@@ -154,6 +181,17 @@ export class MenuScene extends Scene {
     for (const paper of [top, bottom]) {
       paper.setScale(GAME_WIDTH / paper.width).setDepth(DEPTH.paper);
     }
+  }
+
+  /** Fades the background to light (title) or dark (genres). */
+  private fadeBackground(to: 'light' | 'dark') {
+    this.tweens.killTweensOf(this.lightBackground);
+    this.tweens.add({
+      targets: this.lightBackground,
+      alpha: to === 'light' ? 1 : 0,
+      duration: BACKGROUND_FADE,
+      ease: 'Sine.InOut',
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -216,6 +254,7 @@ export class MenuScene extends Scene {
 
   private leaveTitle() {
     this.state = 'busy';
+    this.fadeBackground('dark');
 
     // Cross-fade: the title fades away while the genre books come in.
     const objects = this.titleObjects;
@@ -244,8 +283,8 @@ export class MenuScene extends Scene {
       const svgWidth = image.width / RENDER_SCALE;
       image
         .setOrigin(genre.svgStringX / svgWidth, 0)
-        .setScale(GENRE_SCALE / RENDER_SCALE)
-        .setPosition(genre.x, genre.labelY - genre.svgLabelY * GENRE_SCALE)
+        .setScale(DESIGN / RENDER_SCALE)
+        .setPosition(genre.x * DESIGN, genreTop(genre))
         .setAlpha(0);
 
       dropIn(this, image, { delay: 100 + i * 90, distance: 400 });
@@ -261,12 +300,14 @@ export class MenuScene extends Scene {
     });
 
     const sign = this.add
-      .image(GENRE_SIGN.x, GENRE_SIGN.bottomY, 'menu-genre-sign')
-      .setOrigin(0.5, 1)
-      .setScale(GENRE_SIGN.scale / RENDER_SCALE)
-      .setDepth(DEPTH.content);
-    // Comes up once, then stands still.
-    riseIn(this, sign, { delay: 400, distance: 500, sway: false });
+      .image(GENRE_SIGN.x * DESIGN, GENRE_SIGN.topY * DESIGN, 'menu-genre-sign')
+      .setOrigin(0.5, 0)
+      .setScale(DESIGN / RENDER_SCALE)
+      .setRotation(0.03)
+      .setDepth(DEPTH.sign);
+    // Comes down once, then hangs still. No overshoot, so the end of the post stays above the screen.
+    sign.y -= 500;
+    this.tweens.add({ targets: sign, y: GENRE_SIGN.topY * DESIGN, delay: 400, duration: 900, ease: 'Cubic.Out' });
     this.genreSign = sign;
 
     this.time.delayedCall(700, () => {
@@ -286,14 +327,14 @@ export class MenuScene extends Scene {
     // Grow around the middle of the book. The book hangs from the top of its string
     // (above the screen), so move it up a bit while it grows, to keep the book in place.
     const grow = over ? HOVER_GROW : 1;
-    const baseY = genre.labelY - genre.svgLabelY * GENRE_SCALE;
-    const bookCenter = genre.svgBookY * GENRE_SCALE;
+    const baseY = genreTop(genre);
+    const bookCenter = genre.svgBookY * DESIGN;
     (image.getData('hoverTween') as Tweens.Tween | undefined)?.remove();
     image.setData(
       'hoverTween',
       this.tweens.add({
         targets: image,
-        scale: (GENRE_SCALE / RENDER_SCALE) * grow,
+        scale: (DESIGN / RENDER_SCALE) * grow,
         y: baseY - (grow - 1) * bookCenter,
         duration: 220,
         ease: 'Sine.Out',
@@ -323,7 +364,9 @@ export class MenuScene extends Scene {
     this.state = 'busy';
     this.idleTimer?.remove();
 
-    // The books are pulled up on their strings, the sign goes down.
+    this.fadeBackground('light');
+
+    // The books are pulled up on their strings, and the sign too.
     const books = this.genreBooks;
     this.genreBooks = [];
     books.forEach((book, i) => {
@@ -340,7 +383,10 @@ export class MenuScene extends Scene {
     });
     const sign = this.genreSign;
     this.genreSign = undefined;
-    if (sign) sinkOut(this, sign, { onComplete: () => sign.destroy() });
+    if (sign) {
+      this.tweens.killTweensOf(sign);
+      this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
+    }
 
     this.time.delayedCall(900, () => this.showTitle());
   }
