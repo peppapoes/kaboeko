@@ -157,6 +157,7 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, tovenaars!',
   subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
   stamp: 'fantasie',
+  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
   books: [
     {
       key: 'fantasy-rec-harrypotter',

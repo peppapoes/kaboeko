@@ -267,6 +267,8 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, avonturiers!',
   subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
   stamp: 'avontuur',
+  // Taller than the others: the bookmark hangs further down.
+  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1547 },
   books: [
     {
       key: 'av-rec-robinson',
