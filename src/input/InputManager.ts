@@ -271,6 +271,13 @@ class InputManager extends Events.EventEmitter {
     scene?.events.once('shutdown', () => {
       if (this.splitScene === scene) this.setSplit(null);
     });
+
+    // On a one-pointer screen player 1's controller may have moved the mouse pointer. It is player 2's
+    // again now: put it back where player 2 is (their controller or the mouse), not on top of player 1.
+    if (scene && this.mode === 'tilt') {
+      if (this.player2Active()) this.mouse = { ...this.motion[2].cursor };
+      this.sendMouseEvent('mousemove', 0, this.mouse);
+    }
   }
 
   /**
