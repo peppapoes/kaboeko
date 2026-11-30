@@ -219,13 +219,25 @@ const POOF_CLOUDS = [
 
 /** The witch: where her feet are, her size, and how much she can take. */
 const WITCH = { x: 960, bottomY: 960, scale: 0.68, health: 100 };
-/** Her poses (all drawn at the same scale, so they can be swapped). */
-const WITCH_POSES = {
-  idle: 'fantasy-witch-down',
-  windUp: 'fantasy-witch-one-arm',
-  attack: 'fantasy-witch-attack',
-  hit: 'fantasy-witch-hit',
-};
+/**
+ * Her phases, from not hurt (1) to almost defeated (4). Each phase has the same
+ * poses (all drawn at the same scale, so they can be swapped). `feet` is where
+ * the middle of her feet is in each drawing (SVG pixels from the left): the
+ * drawings differ in width, so this keeps her standing on the same spot.
+ */
+const WITCH_PHASES = [
+  { idle: 331, windUp: 381, attack: 380.5, hit: 240 },
+  { idle: 332.5, windUp: 381, attack: 381, hit: 240 },
+  { idle: 331.5, windUp: 380, attack: 380, hit: 241 },
+  { idle: 325, windUp: 447.5, attack: 448, hit: 237 },
+];
+/** The file of each pose (in witch-poses/phase0X/). */
+const WITCH_POSE_FILES = { idle: 'default', windUp: 'attack02', attack: 'attack01', hit: 'aangevallen' };
+type WitchPose = keyof typeof WITCH_POSE_FILES;
+/** Where her feet are on screen, right of WITCH.x (SVG pixels). */
+const WITCH_FEET_OFFSET = 42.5;
+/** `phase` counts from 0. */
+const witchKey = (phase: number, pose: WitchPose) => `fantasy-witch-${phase + 1}-${pose}`;
 /** How long (ms) a pose stays before she stands normally again. */
 const WITCH_POSE_TIME = { attack: 700, hit: 800 };
 /** How much health the witch loses per hit. */
@@ -423,6 +435,8 @@ export class FantasyScene extends Scene {
 
   private witch!: GameObjects.Image;
   private witchHealth = WITCH.health;
+  /** Which of WITCH_PHASES she looks like now (from 0). */
+  private witchPhase = 0;
   /** Counts pose changes, so an old "back to standing" timer doesn't undo a newer pose. */
   private poseId = 0;
   private healthBar!: GameObjects.Container;
@@ -448,10 +462,12 @@ export class FantasyScene extends Scene {
       width: GAME_WIDTH * RENDER_SCALE,
       height: GAME_HEIGHT * RENDER_SCALE,
     });
-    svg(WITCH_POSES.idle, 'theWitch-poseDown.svg');
-    svg(WITCH_POSES.windUp, 'theWitch-poseOneArm.svg');
-    svg(WITCH_POSES.attack, 'theWitch-attack.svg');
-    svg(WITCH_POSES.hit, 'theWitch-afterAttacked.svg');
+    WITCH_PHASES.forEach((_, phase) => {
+      const nr = `0${phase + 1}`;
+      for (const [pose, name] of Object.entries(WITCH_POSE_FILES)) {
+        svg(witchKey(phase, pose as WitchPose), `witch-poses/phase${nr}/heks-${name}-fase${nr}.svg`);
+      }
+    });
     svg('fantasy-monkey', 'monkey.svg');
     svg('fantasy-potion', 'potion1.svg');
     svg('fantasy-wand', 'wand.svg');
@@ -1020,10 +1036,11 @@ export class FantasyScene extends Scene {
   private buildPlayfield() {
     // The witch, gently swaying (her origin is at her feet).
     this.witch = this.add
-      .image(WITCH.x, WITCH.bottomY, WITCH_POSES.idle)
-      .setOrigin(0.5, 1)
+      .image(WITCH.x, WITCH.bottomY, witchKey(0, 'idle'))
       .setScale(WITCH.scale / RENDER_SCALE)
       .setDepth(DEPTH.witch);
+    this.witchPhase = 0;
+    this.showWitchPose('idle');
     riseIn(this, this.witch, { distance: 900, overshoot: false });
     this.witchHealth = WITCH.health;
     this.buildHealthBar();
@@ -1490,14 +1507,32 @@ export class FantasyScene extends Scene {
   }
 
   /** Show a pose for a while, then back to standing (unless another pose came in between). */
-  private setWitchPose(pose: keyof typeof WITCH_POSES, time?: number) {
-    this.witch.setTexture(WITCH_POSES[pose]);
+  private setWitchPose(pose: WitchPose, time?: number) {
+    // A new phase only starts after the hurt pose: she is hurt first, then she looks worse.
+    if (pose !== 'hit') this.updateWitchPhase();
+    this.showWitchPose(pose);
     const id = ++this.poseId;
     if (time) {
       this.time.delayedCall(time, () => {
-        if (this.poseId === id && this.state === 'playing') this.witch.setTexture(WITCH_POSES.idle);
+        if (this.poseId === id && this.state === 'playing') this.setWitchPose('idle');
       });
     }
+  }
+
+  /**
+   * The less health, the further the phase (each phase is an equal part of the health bar).
+   * She never goes back to an earlier phase, also not when she heals.
+   */
+  private updateWitchPhase() {
+    const lost = 1 - this.witchHealth / WITCH.health;
+    const phase = Math.min(WITCH_PHASES.length - 1, Math.floor(lost * WITCH_PHASES.length));
+    this.witchPhase = Math.max(this.witchPhase, phase);
+  }
+
+  private showWitchPose(pose: WitchPose) {
+    this.witch.setTexture(witchKey(this.witchPhase, pose));
+    const feet = WITCH_PHASES[this.witchPhase][pose];
+    this.witch.setOrigin((feet - WITCH_FEET_OFFSET) / (this.witch.width / RENDER_SCALE), 1);
   }
 
   /** The witch throws a flying monkey or a poison potion at the players. */
@@ -1652,7 +1687,7 @@ export class FantasyScene extends Scene {
     this.removeGameplayInput();
 
     // The witch holds her face for a moment...
-    this.witch.setTexture(WITCH_POSES.hit);
+    this.showWitchPose('hit');
     this.tweens.add({ targets: this.healthBar, alpha: 0, duration: 400 });
 
     // ...then POEF: a cartoon cloud, and she's gone. The book comes out when the cloud dissolves.
