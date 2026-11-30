@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 
@@ -83,10 +84,10 @@ const SIGN_BOARD = { x: 142, y: 495, width: 830, height: 438 };
 const SIGN_BOARD_COLOR = 0x743e21;
 
 const SIGNS = [
-  { key: 'gs-sign-trex', file: 'trex-sign.png' },
-  { key: 'gs-sign-sarcofaag', file: 'sarcofaag sign.png' },
-  { key: 'gs-sign-helmet', file: 'helmet sign.png' },
-  { key: 'gs-sign-sword', file: 'sword sign.png' },
+  { key: 'gs-sign-trex', file: 'signs/trex-sign.png' },
+  { key: 'gs-sign-sarcofaag', file: 'signs/sarcofaag-sign.png' },
+  { key: 'gs-sign-helmet', file: 'signs/helmet-sign.png' },
+  { key: 'gs-sign-sword', file: 'signs/sword-sign.png' },
 ];
 
 /** Explanation cards on a stick: x = center, scale = size on screen. */
@@ -94,13 +95,13 @@ const CARDS = {
   // Player 1 is on the left, player 2 on the right.
   // lean = how much the drawing itself already leans, in degrees (+ = to the right).
   // The intro cards stand a bit higher (bottomY), like in the design; they are drawn already leaning.
-  introP1: { key: 'gs-card-p1-dig', file: 'speler1-stap1.svg', x: 395, scale: 0.885, lean: -5, bottomY: GAME_HEIGHT + 30 },
-  introP2: { key: 'gs-card-p2-brush', file: 'speler2-stap1.svg', x: 1525, scale: 0.885, lean: 5, bottomY: GAME_HEIGHT + 30 },
-  pickUp: { key: 'gs-card-p1-pickup', file: 'speler1-stap2.svg', x: 673, scale: 0.88, lean: -2.7, bottomY: undefined },
-  place: { key: 'gs-card-p2-place', file: 'speler2-stap2.svg', x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
+  introP1: { key: 'gs-card-p1-dig', file: 'tutorial/speler1-stap1.svg', x: 395, scale: 0.885, lean: -5, bottomY: GAME_HEIGHT + 30 },
+  introP2: { key: 'gs-card-p2-brush', file: 'tutorial/speler2-stap1.svg', x: 1525, scale: 0.885, lean: 5, bottomY: GAME_HEIGHT + 30 },
+  pickUp: { key: 'gs-card-p1-pickup', file: 'tutorial/speler1-stap2.svg', x: 673, scale: 0.88, lean: -2.7, bottomY: undefined },
+  place: { key: 'gs-card-p2-place', file: 'tutorial/speler2-stap2.svg', x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
-const INTRO_SIGN = { key: 'gs-sign-archeoloog', file: 'sign-archeoloog.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
+const INTRO_SIGN = { key: 'gs-sign-archeoloog', file: 'tutorial/sign-archeoloog.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
 /**
  * The mini tutorial, below the cards: player 1 digs away the sand spot, player 2
  * brushes the dust off the find. effort = how far (px) the tool has to move over it.
@@ -151,55 +152,22 @@ interface FindDef {
 }
 
 const FINDS: FindDef[] = [
-  { key: 'gs-trex', file: 'trex skull.png', kind: 'real', sign: 0, quote: { file: 'quote-dino.svg', x: -346, y: -211, width: 664 } },
-  { key: 'gs-sarcofaag', file: 'sarcofaag.png', kind: 'real', sign: 1, quote: { file: 'quote-sarcofaag.svg', x: -199, y: 412, width: 654 } },
-  { key: 'gs-helmet', file: 'asterix hat.png', kind: 'real', sign: 2, quote: { file: 'quote-asterix.svg', x: -150, y: 425, width: 690 } },
-  { key: 'gs-sword', file: 'sword.png', kind: 'real', sign: 3, quote: { file: 'quote-koningarthur.svg', x: -346, y: 346, width: 657 } },
-  { key: 'gs-sock', file: 'sock.png', kind: 'fake' },
-  { key: 'gs-poop', file: 'poop.png', kind: 'fake' },
+  { key: 'gs-trex', file: 'finds/trex-skull.png', kind: 'real', sign: 0, quote: { file: 'quotes/quote-dino.svg', x: -346, y: -211, width: 664 } },
+  { key: 'gs-sarcofaag', file: 'finds/sarcofaag.png', kind: 'real', sign: 1, quote: { file: 'quotes/quote-sarcofaag.svg', x: -199, y: 412, width: 654 } },
+  { key: 'gs-helmet', file: 'finds/asterix-hat.png', kind: 'real', sign: 2, quote: { file: 'quotes/quote-asterix.svg', x: -150, y: 425, width: 690 } },
+  { key: 'gs-sword', file: 'finds/sword.png', kind: 'real', sign: 3, quote: { file: 'quotes/quote-koningarthur.svg', x: -346, y: 346, width: 657 } },
+  { key: 'gs-sock', file: 'finds/sock.png', kind: 'fake' },
+  { key: 'gs-poop', file: 'finds/poop.png', kind: 'fake' },
 ];
 
-const BOOK: FindDef = { key: 'gs-book', file: 'geschiedenis-boek.svg', kind: 'book' };
+const BOOK: FindDef = { key: 'gs-book', file: 'background/geschiedenis-boek.svg', kind: 'book' };
 /** What is in the open book at the end: four history books to read next (see bookRecommendations.ts). */
 const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, tijdreizers!',
   subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
   stamp: 'geschiedenis',
-  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
-  books: [
-    {
-      key: 'gs-rec-dinos',
-      file: `${PATH}hetdikkeboekvanallebijzonderedino's.jpg`,
-      title: "Het dikke boek van alle bijzondere dino's",
-      author: 'Anusuya Chinsamy-Turan',
-      text: "Van piepklein tot reuzegroot: ontdek de gekste dino's die ooit op aarde leefden!",
-      age: '10+',
-    },
-    {
-      key: 'gs-rec-asterix',
-      file: `${PATH}asterixendenoormannen.jpg`,
-      title: 'Asterix – De Noormannen',
-      author: 'Goscinny & Uderzo',
-      text: 'De Noormannen varen naar Gallië om te leren wat bang zijn is. Asterix en Obelix helpen graag!',
-      age: '8+',
-    },
-    {
-      key: 'gs-rec-mummie',
-      file: `${PATH}geronimostilton-demysterieuzemummie.jpg`,
-      title: 'Geronimo Stilton – De mysterieuze mummie',
-      author: 'Geronimo Stilton',
-      text: 'Geronimo reist naar Egypte, het land van de piramides. Wat is het geheim van de mummie?',
-      age: '8+',
-    },
-    {
-      key: 'gs-rec-arthur',
-      file: `${PATH}geronimostilton-koningarthur.jpg`,
-      title: 'Geronimo Stilton – Koning Arthur',
-      author: 'Geronimo Stilton',
-      text: 'Een zwaard zit vast in een steen. Wie het eruit trekt, wordt koning van Engeland. Wie is de gelukkige?',
-      age: '8+',
-    },
-  ],
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
+  books: recommendations.geschiedenis,
 };
 
 /**
@@ -314,27 +282,27 @@ export class GeschiedenisScene extends Scene {
     [...FINDS, BOOK].forEach((find) => image(find.key, find.file));
     SIGNS.forEach((sign) => image(sign.key, sign.file));
     preloadBookPages(this, BOOK_PAGES);
-    image('gs-trowel', 'trowel.png');
-    image('gs-brush', 'brush.png');
-    image('gs-player1', 'player1.png');
-    image('gs-player2', 'player2.png');
-    image('gs-back', 'back-button.png');
-    image('gs-dust1', 'dust1.png');
-    image('gs-dust2', 'dust2.png');
-    image('gs-dust3', 'dust3.png');
+    image('gs-trowel', 'controllers/trowel.png');
+    image('gs-brush', 'controllers/brush.png');
+    this.load.image('gs-player1', 'assets/general/player1.png');
+    this.load.image('gs-player2', 'assets/general/player2.png');
+    this.load.image('gs-back', 'assets/general/back-button.png');
+    image('gs-dust1', 'effects/dust1.png');
+    image('gs-dust2', 'effects/dust2.png');
+    image('gs-dust3', 'effects/dust3.png');
     // Quotes (shown when a find is clean) and the "GEFOPT!" label.
     for (const find of FINDS) {
       if (find.quote) this.load.svg(quoteKey(find), PATH + find.quote.file, { scale: RENDER_SCALE });
     }
-    this.load.svg('gs-gefopt', PATH + 'gefopt.svg', { scale: RENDER_SCALE });
-    this.load.svg('gs-star', PATH + 'star.svg', { scale: RENDER_SCALE });
+    this.load.svg('gs-gefopt', PATH + 'effects/gefopt.svg', { scale: RENDER_SCALE });
+    this.load.svg('gs-star', PATH + 'effects/star.svg', { scale: RENDER_SCALE });
     // Loaded as text: it is split into one image per letter (see svgParts.ts).
-    this.load.text('gs-title', PATH + 'geschiedenis.svg');
+    this.load.text('gs-title', PATH + 'background/geschiedenis.svg');
     PlayerPointers.preload(this);
 
     // SVGs are turned into an image when loading (max 4096 px for GPU support).
-    this.load.svg('gs-background', PATH + 'background.svg', { width: 3840, height: 2560 });
-    this.load.svg('gs-sandbox', PATH + 'sandbox.svg', { width: 3840, height: 2110 });
+    this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
+    this.load.svg('gs-sandbox', PATH + 'background/sandbox.svg', { width: 3840, height: 2110 });
     this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
   }
@@ -1338,7 +1306,10 @@ export class GeschiedenisScene extends Scene {
     // The book opens with four history books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
 
-    // The hands come back (to click the back button), and the back button goes on top.
+    // Both players' hands come back (to click the back button; the game itself had one pointer),
+    // and the back button goes on top.
+    inputManager.setPointerOwner(undefined);
+    inputManager.setSplit(this);
     this.pointers.show();
     this.backButton?.setDepth(DEPTH.active + 2);
   }

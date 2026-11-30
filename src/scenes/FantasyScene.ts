@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 
@@ -51,15 +52,13 @@ const PROP_SPOTS = {
     umbrella: { x: 540, y: 340, height: 250, angle: -20 },
     wand: { x: 1400, y: 860, height: 300, angle: 25 },
   },
-  // Each prop on the inner corner of its player's card: umbrella (player 1) left, wand (player 2) right.
+  // Each prop on the inner corner of its player's card: umbrella (player 1, closed) left, wand (player 2) right.
   intro: {
-    umbrella: { x: 640, y: 600, height: 210, angle: -15 },
-    wand: { x: 1245, y: 600, height: 260, angle: 20 },
+    umbrella: { x: 630, y: 651, height: 335, angle: 0 },
+    wand: { x: 1329, y: 666, height: 222, angle: 0 },
   },
 };
 
-/** How far (degrees) the cards lean towards the outside of the screen. */
-const CARD_LEAN = 5;
 /**
  * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
  * then "Start!" and the game starts by itself. Times in ms.
@@ -73,69 +72,33 @@ const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!
 const PRACTICE = {
   circle: { x: 640, y: 1050 },
   line: { x: 1240, y: 1040, size: 320 },
+  /** How wide the open umbrella is during the tutorial (it is bigger than in the game). */
+  openUmbrellaWidth: 340,
   waitText: { text: 'Probeer het eerst allebei even!', y: 1200 },
   /** After both are done, this long (ms) before the cards go and the countdown starts. */
   doneDelay: 700,
 };
-/** The intro cards stand a bit higher than the end of their stick, like in geschiedenis. */
-const INTRO_CARD_BOTTOM_Y = GAME_HEIGHT + 30;
-
 /**
- * The two player cards. The card images are the geschiedenis cards without
- * their text (so they look the same); the text is added here.
- * - lean: how much the drawing itself already leans, in degrees (+ = to the right).
- * - angle: how much the white card in the drawing is turned (the text turns with it).
- * - lines: positions in pixels of the SVG file.
+ * The two player cards (the text is part of the drawing).
+ * x/y = the bottom of the stick (below the screen), angle = how far the card leans (degrees).
  */
 const CARDS = {
-  p1: {
-    key: 'fantasy-card-p1',
-    file: 'speler1-stap1.svg',
-    svgWidth: 598,
-    svgHeight: 864,
-    x: 395,
-    scale: 0.885,
-    lean: -5,
-    angle: -4,
-    color: '#2B69B4',
-    role: { text: 'Jij beschermt!', x: 277, y: 177 },
-    /** Small drawing between the title and the explanation (see drawCardIcon). */
-    icon: { kind: 'target' as CardIcon, x: 281, y: 236 },
-    hint: { text: 'Hou je paraplu open\nop de blauwe cirkel', x: 286, y: 280 },
-  },
-  p2: {
-    key: 'fantasy-card-p2',
-    file: 'speler2-stap1.svg',
-    svgWidth: 593,
-    svgHeight: 877,
-    x: 1525,
-    scale: 0.885,
-    lean: 5,
-    angle: 6.4,
-    color: '#D23636',
-    role: { text: 'Jij tovert!', x: 298, y: 188 },
-    icon: { kind: 'spell' as CardIcon, x: 292, y: 243 },
-    hint: { text: 'Doe de spreuk na\nmet je toverstaf', x: 286, y: 289 },
-  },
+  p1: { key: 'fantasy-card-p1', file: 'tutorial/speler1-stap1.svg', x: 420, y: 1412, angle: -4 },
+  p2: { key: 'fantasy-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1514, y: 1446, angle: 6.4 },
 };
+/** The cards are drawn at the size of the design (2160 wide), the game is 1920 wide. */
+const CARD_SCALE = 1920 / 2160;
 
 /**
- * The big wooden sign with the goal of the game (the geschiedenis sign without its text).
- * It hangs at the top of the screen: the image is turned upside down, so its post
- * goes up, out of the screen. topY = where the end of the post is (above the screen).
- * Text positions are in pixels of the upside-down SVG (y = 0 is the end of the post).
+ * The big wooden sign with the goal of the game (the text is part of the drawing).
+ * It hangs at the top of the screen: x = its middle, topY = the top of the image
+ * (above the screen, so the end of the post never shows).
  */
 const SIGN = {
   key: 'fantasy-sign',
-  file: 'sign.svg',
-  svgWidth: 1138,
-  scale: 0.8,
-  topY: -100,
-  title: { text: 'Versla de heks!', x: 564, y: 358 },
-  /** y = top of the text (it can be two lines). */
-  text: { text: 'Toveren en beschermen: samen zijn jullie sterker dan de heks!', x: 564, y: 400 },
-  /** Text wider than this (SVG pixels) goes on the next line. */
-  textWidth: 860,
+  file: 'tutorial/uitleg-bord.svg',
+  x: 950,
+  topY: -153,
 };
 /** The rounded font of the wooden signs (see index.html). */
 const SIGN_FONT = 'Andika';
@@ -146,7 +109,7 @@ const SIGN_FONT = 'Andika';
  */
 const BOOK = {
   closedKey: 'fantasy-book',
-  closedFile: 'assets/minigame-geschiedenis/book.png',
+  closedFile: 'assets/minigame-fantasie/background/book.png',
   /** Height of the closed book on screen. */
   closedHeight: 420,
   /** The book opens by itself this long (ms) after it appeared (when the clouds are gone). */
@@ -157,41 +120,8 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, tovenaars!',
   subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
   stamp: 'fantasie',
-  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
-  books: [
-    {
-      key: 'fantasy-rec-harrypotter',
-      file: `${PATH}harrypotterendesteenderwijzen.jpg`,
-      title: 'Harry Potter en de Steen der Wijzen',
-      author: 'J.K. Rowling',
-      text: 'Harry hoort dat hij een tovenaar is! Hij mag naar Zweinstein, de school voor hekserij en toverkunst.',
-      age: '10+',
-    },
-    {
-      key: 'fantasy-rec-deheksen',
-      file: `${PATH}deheksen.jpg`,
-      title: 'De heksen – de graphic novel',
-      author: 'Roald Dahl',
-      text: 'Echte heksen zien er heel gewoon uit... maar ze haten kinderen! Kan één jongen ze tegenhouden?',
-      age: '9+',
-    },
-    {
-      key: 'fantasy-rec-oz',
-      file: `${PATH}geronimostilton-detovenaarvanoz.jpg`,
-      title: 'Geronimo Stilton – De tovenaar van Oz',
-      author: 'naar L. Frank Baum',
-      text: 'Een storm blaast Geronimo naar het land van Oz. Kan hij de grote tovenaar vinden?',
-      age: '8+',
-    },
-    {
-      key: 'fantasy-rec-dolfje',
-      file: `${PATH}dolfjeweerwolfje-degeheimeweerwolf.jpg`,
-      title: 'Dolfje Weerwolfje – De geheime weerwolf',
-      author: 'Paul van Loon',
-      text: 'Dolfje is een gewone jongen. Tot het volle maan is: dan krijgt hij een vacht en een staart!',
-      age: '8+',
-    },
-  ],
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
+  books: recommendations.fantasie,
 };
 /**
  * The witch's disappearing act (ms): how long she holds her face, and how long
@@ -254,9 +184,11 @@ const HEALTH_BAR = { x: 960 - 230 + 20, y: 165, width: 460, height: 28, border: 
 /** The props the players hold while playing. Sizes in game pixels. */
 const PLAYER_PROPS = {
   umbrella: { startX: 300, startY: 1000, openWidth: 250, closedHeight: 190, badgeY: 175 },
-  wand: { startX: 1300, startY: 1050, height: 200, badgeX: 70, badgeY: 225 },
+  wand: { startX: 1300, startY: 1050, height: 200, badgeX: 10, badgeY: 235 },
 };
 const BADGE = { width: 150, height: 48 };
+/** Where the tip of the wand is in its image (0..1). */
+const WAND_TIP = { x: 0.15, y: 0.04 };
 
 /** The witch's attacks. */
 const ATTACK = {
@@ -308,7 +240,7 @@ const SPELL_COLOR = PLAYER_COLOR.p2;
  */
 const QUOTE = {
   key: 'fantasy-quote',
-  file: 'quote.svg',
+  file: 'quotes/quote.svg',
   svgWidth: 782,
   svgHeight: 358,
   /** Width on screen. */
@@ -343,9 +275,6 @@ const PEN_SWORD = {
   spins: 3,
   changeAt: 0.45,
 };
-const ICON_KEYS = { target: 'fantasy-icon-target', spell: 'fantasy-icon-spell' };
-/** Size of the line drawings on the player cards (1 = as drawn). */
-const CARD_ICON_SIZE = 0.85;
 const CLOUD_KEY = 'fantasy-cloud';
 
 /** Draw order (higher = on top). */
@@ -369,8 +298,6 @@ const DEPTH = {
 
 type State = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'busy' | 'playing' | 'done';
 type AttackKind = 'monkey' | 'potion';
-/** Small drawings on the player cards: the red landing circle, or a spell movement to copy. */
-type CardIcon = 'target' | 'spell';
 
 /** An attack of the witch that is on its way. */
 interface Attack {
@@ -456,33 +383,33 @@ export class FantasyScene extends Scene {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
 
     // The empty room, for the title and the explanation.
-    this.load.image('fantasy-background-intro', PATH + 'fantasyBackground.png');
+    this.load.image('fantasy-background-intro', PATH + 'background/fantasyBackground.png');
     // The room while playing (with the shelves, torch and cauldron), as big as the canvas so it stays sharp.
-    this.load.svg('fantasy-background', PATH + 'background.svg', {
+    this.load.svg('fantasy-background', PATH + 'background/background.svg', {
       width: GAME_WIDTH * RENDER_SCALE,
       height: GAME_HEIGHT * RENDER_SCALE,
     });
     WITCH_PHASES.forEach((_, phase) => {
       const nr = `0${phase + 1}`;
       for (const [pose, name] of Object.entries(WITCH_POSE_FILES)) {
-        svg(witchKey(phase, pose as WitchPose), `witch-poses/phase${nr}/heks-${name}-fase${nr}.svg`);
+        svg(witchKey(phase, pose as WitchPose), `characters/witch-poses/phase${nr}/heks-${name}-fase${nr}.svg`);
       }
     });
-    svg('fantasy-monkey', 'monkey.svg');
-    svg('fantasy-potion', 'potion1.svg');
-    svg('fantasy-wand', 'wand.svg');
-    svg('fantasy-umbrella-open', 'umbrellaOpen.svg');
-    svg('fantasy-umbrella-closed', 'umbrella-closed.svg');
+    svg('fantasy-monkey', 'spells/monkey.svg');
+    svg('fantasy-potion', 'spells/potion1.svg');
+    svg('fantasy-wand', 'controllers/wand.svg');
+    svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
+    svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
     svg(SIGN.key, SIGN.file);
     svg(QUOTE.key, QUOTE.file);
-    svg(PATRONUS_KEY, 'hert.svg');
-    svg(PEN_SWORD.penKey, 'pen.svg');
-    svg(PEN_SWORD.swordKey, 'sword.svg');
+    svg(PATRONUS_KEY, 'spells/hert.svg');
+    svg(PEN_SWORD.penKey, 'spells/pen.svg');
+    svg(PEN_SWORD.swordKey, 'spells/sword.svg');
     this.load.image(BOOK.closedKey, BOOK.closedFile);
     preloadBookPages(this, BOOK_PAGES);
     Object.values(CARDS).forEach((card) => svg(card.key, card.file));
     // Shared with the geschiedenis game.
-    this.load.image('fantasy-back', 'assets/minigame-geschiedenis/back-button.png');
+    this.load.image('fantasy-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
   }
 
@@ -645,6 +572,7 @@ export class FantasyScene extends Scene {
 
     // The wand and umbrella don't leave: they move on to their place in the intro.
     this.moveProp(this.introWand, PROP_SPOTS.intro.wand, (wand) => this.casting(wand));
+    this.introUmbrella?.setTexture('fantasy-umbrella-closed');
     this.moveProp(this.introUmbrella, PROP_SPOTS.intro.umbrella, (umbrella) => this.shielding(umbrella));
 
     this.time.delayedCall(900, () => {
@@ -713,8 +641,8 @@ export class FantasyScene extends Scene {
 
     // The sign comes down from the top and then hangs still; the cards keep swaying.
     dropIn(this, sign, { delay: 100, distance: 500, sway: false });
-    riseIn(this, cardP2, { delay: 400 });
-    riseIn(this, cardP1, { delay: 550 });
+    riseIn(this, cardP2, { delay: 400, gentle: true });
+    riseIn(this, cardP1, { delay: 550, gentle: true });
     this.introObjects = [sign, cardP2, cardP1];
 
     // When the cards are up: the mini tutorial (the start button comes after it).
@@ -740,9 +668,16 @@ export class FantasyScene extends Scene {
     const wand = this.introWand;
     this.introUmbrella = undefined;
     this.introWand = undefined;
+    // The wand cursor is held at its tip, the prop at its middle.
+    const wandHeight = PROP_SPOTS.intro.wand.height;
+    const wandWidth = wand ? (wandHeight * wand.width) / wand.height : 0;
+    const wandCenter = { x: wand?.x ?? PROP_SPOTS.intro.wand.x, y: wand?.y ?? PROP_SPOTS.intro.wand.y };
     this.createPlayers(
       { x: umbrella?.x ?? PROP_SPOTS.intro.umbrella.x, y: umbrella?.y ?? PROP_SPOTS.intro.umbrella.y },
-      { x: wand?.x ?? PROP_SPOTS.intro.wand.x, y: wand?.y ?? PROP_SPOTS.intro.wand.y },
+      {
+        x: wandCenter.x + (WAND_TIP.x - 0.5) * wandWidth,
+        y: wandCenter.y + (WAND_TIP.y - 0.5) * wandHeight,
+      },
     );
     for (const prop of [umbrella, wand]) {
       if (!prop) continue;
@@ -863,102 +798,19 @@ export class FantasyScene extends Scene {
     });
   }
 
-  /** A player card: the card image with the text on it, standing on its stick. */
+  /** A player card, standing on its stick. */
   private makeCard(card: (typeof CARDS)[keyof typeof CARDS]): GameObjects.Container {
-    const image = this.add.image(0, 0, card.key).setOrigin(0.5, 1).setScale(card.scale / RENDER_SCALE);
-    // SVG pixels -> position in the container (whose origin is the bottom of the stick).
-    const at = (p: { x: number; y: number }) => ({
-      x: (p.x - card.svgWidth / 2) * card.scale,
-      y: (p.y - card.svgHeight) * card.scale,
-    });
-
-    // Same font as the geschiedenis cards (Andika).
-    const role = at(card.role);
-    const roleText = this.add
-      .text(role.x, role.y, card.role.text, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: `${Math.round(38 * card.scale)}px`,
-        color: '#03314E',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5)
-      .setAngle(card.angle);
-
-    const iconAt = at(card.icon);
-    const icon = this.drawCardIcon(card.icon.kind, card.scale).setPosition(iconAt.x, iconAt.y).setAngle(card.angle);
-
-    // The explanation may take two lines: it starts at hint.y and goes down.
-    const hint = at(card.hint);
-    const hintText = this.add
-      .text(hint.x, hint.y, card.hint.text, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: `${Math.round(24 * card.scale)}px`,
-        color: card.color,
-        align: 'center',
-        wordWrap: { width: 380 * card.scale },
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5, 0)
-      .setAngle(card.angle);
-
-    const container = this.add
-      .container(card.x, INTRO_CARD_BOTTOM_Y, [image, roleText, icon, hintText])
-      .setDepth(DEPTH.card);
-    // Cards lean towards the outside of the screen; `card.lean` is how much the drawing already leans.
-    const side = card.x < GAME_WIDTH / 2 ? -1 : 1;
-    setRestAngle(container, side * CARD_LEAN - card.lean);
+    const image = this.add.image(0, 0, card.key).setOrigin(0.5, 1).setScale(CARD_SCALE / RENDER_SCALE);
+    const container = this.add.container(card.x, card.y, [image]).setDepth(DEPTH.card);
+    setRestAngle(container, card.angle);
     return container;
   }
 
-  /**
-   * The small line drawing on a player card, in the style of the arrows on
-   * the geschiedenis cards (thick rounded lines in the player's colour).
-   */
-  private drawCardIcon(kind: CardIcon, scale: number): GameObjects.Image {
-    const key = kind === 'target' ? ICON_KEYS.target : ICON_KEYS.spell;
-    return this.add.image(0, 0, key).setScale((scale * CARD_ICON_SIZE) / RENDER_SCALE);
-  }
-
-  /** The big wooden sign (the goal of the game, or the end). */
-  private makeSign(heading = SIGN.title.text, body = SIGN.text.text): GameObjects.Container {
-    // Upside down, so the post points up (the container's origin is the end of the post).
-    const image = this.add
-      .image(0, 0, SIGN.key)
-      .setOrigin(0.5, 0)
-      .setFlipY(true)
-      .setScale(SIGN.scale / RENDER_SCALE);
-    const at = (p: { x: number; y: number }) => ({
-      x: (p.x - SIGN.svgWidth / 2) * SIGN.scale,
-      y: p.y * SIGN.scale,
-    });
-
-    const title = at(SIGN.title);
-    const titleText = this.add
-      .text(title.x, title.y, heading, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: `${Math.round(46 * SIGN.scale)}px`,
-        color: '#ffffff',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5);
-    const text = at(SIGN.text);
-    const bodyText = this.add
-      .text(text.x, text.y, body, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '400',
-        fontSize: `${Math.round(30 * SIGN.scale)}px`,
-        align: 'center',
-        // Andika is wider than Oswald: long text goes on two lines.
-        wordWrap: { width: SIGN.textWidth * SIGN.scale },
-        color: '#ffffff',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5, 0);
-
-    return this.add.container(GAME_WIDTH / 2, SIGN.topY, [image, titleText, bodyText]).setDepth(DEPTH.card);
+  /** The big wooden sign with the goal of the game. */
+  private makeSign(): GameObjects.Container {
+    // The container's origin is the top of the post, so it hangs from there.
+    const image = this.add.image(0, 0, SIGN.key).setOrigin(0.5, 0).setScale(CARD_SCALE / RENDER_SCALE);
+    return this.add.container(SIGN.x, SIGN.topY, [image]).setDepth(DEPTH.card);
   }
 
   /** The intro goes (cards, sign, tutorial), the full room appears, then the countdown and the game. */
@@ -984,6 +836,15 @@ export class FantasyScene extends Scene {
     this.removePractice();
     // The umbrella starts the game closed.
     if (this.isUmbrellaOpen) this.toggleUmbrella();
+    // From their size next to the cards to their size in the game.
+    for (const [prop, scale] of [
+      [this.umbrellaClosed, PLAYER_PROPS.umbrella.closedHeight / this.umbrellaClosed.height],
+      [this.umbrellaOpen, PLAYER_PROPS.umbrella.openWidth / this.umbrellaOpen.width],
+      [this.wand, PLAYER_PROPS.wand.height / this.wand.height],
+    ] as const) {
+      this.tweens.killTweensOf(prop);
+      this.tweens.add({ targets: prop, scale, duration: 500, ease: 'Sine.InOut' });
+    }
 
     this.time.delayedCall(800, () => objects.forEach((o) => o.destroy()));
 
@@ -1055,20 +916,19 @@ export class FantasyScene extends Scene {
    */
   private createPlayers(umbrellaAt: Point, wandAt: Point) {
     // Player 1: the umbrella (follows the controller). Origin = middle of the canopy.
-    const u = PLAYER_PROPS.umbrella;
     this.umbrellaOpen = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-open').setOrigin(0.5, 0.33).setDepth(DEPTH.players);
-    this.umbrellaOpen.setScale(u.openWidth / this.umbrellaOpen.width);
+    // They start (in the tutorial) as big as next to the cards; startGame makes them smaller.
+    this.umbrellaOpen.setScale(PRACTICE.openUmbrellaWidth / this.umbrellaOpen.width);
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
-    this.umbrellaClosed.setScale(u.closedHeight / this.umbrellaClosed.height);
+    this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
     this.umbrellaBadge = this.addPlayerBadge('SPELER 1', PLAYER_COLOR.p1);
     this.isUmbrellaOpen = false;
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
 
     // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
-    const w = PLAYER_PROPS.wand;
-    this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(0.15, 0.04).setDepth(DEPTH.players);
-    this.wand.setScale(w.height / this.wand.height);
+    this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
+    this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
     this.wandBadge = this.addPlayerBadge('SPELER 2', PLAYER_COLOR.p2);
     this.wandAt = { ...wandAt };
     this.placeWand(wandAt.x, wandAt.y);
@@ -1828,56 +1688,6 @@ export class FantasyScene extends Scene {
         texture.refresh();
       }
     }
-    // The line drawings on the player cards (see drawCardIcon).
-    const lineIcon = (key: string, width: number, height: number, color: string, draw: (ctx: CanvasRenderingContext2D) => void) => {
-      if (this.textures.exists(key)) return;
-      const texture = this.textures.createCanvas(key, width * RENDER_SCALE, height * RENDER_SCALE);
-      const ctx = texture?.getContext();
-      if (!texture || !ctx) return;
-      ctx.scale(RENDER_SCALE, RENDER_SCALE);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 6.7;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      draw(ctx);
-      texture.refresh();
-    };
-    const arrowHead = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) => {
-      ctx.beginPath();
-      for (const side of [-1, 1]) {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - Math.cos(angle + side * 0.6) * 18, y - Math.sin(angle + side * 0.6) * 18);
-      }
-      ctx.stroke();
-    };
-    // Player 1: an arrow coming down onto a circle on the floor (where the attack lands).
-    lineIcon(ICON_KEYS.target, 180, 84, '#2B69B4', (ctx) => {
-      // The circle in our light blue (like the umbrella and the deer), the arrow in blue.
-      ctx.strokeStyle = '#A7E6F1';
-      ctx.beginPath();
-      ctx.ellipse(90, 58, 70, 20, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#2B69B4';
-      ctx.beginPath();
-      ctx.moveTo(90, 6);
-      ctx.lineTo(90, 44);
-      ctx.stroke();
-      arrowHead(ctx, 90, 46, Math.PI / 2);
-    });
-    // Player 2: a wavy arrow (follow the movement of the spell).
-    lineIcon(ICON_KEYS.spell, 200, 80, '#D23636', (ctx) => {
-      ctx.beginPath();
-      for (let i = 0; i <= 40; i++) {
-        const x = 12 + (165 * i) / 40;
-        const y = 40 - Math.sin((i / 40) * Math.PI * 2) * 20;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      // The wave ends going up again: the arrow points along it.
-      arrowHead(ctx, 178, 40, -Math.atan2(20 * Math.PI * 2, 165) );
-    });
-
     if (!this.textures.exists(HEART_KEY)) {
       const size = HEALTH_BAR.heartSize * RENDER_SCALE;
       const texture = this.textures.createCanvas(HEART_KEY, size, size);

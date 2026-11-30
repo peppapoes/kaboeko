@@ -2,6 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
 import { loadSvgParts } from '../svgParts';
@@ -111,8 +112,8 @@ const TOOL_SPOTS = {
 /** Cards stand with the end of their stick below the screen. */
 const BOTTOM_Y = GAME_HEIGHT + 40;
 const CARDS = {
-  p1: { key: 'km-card-p1', file: 'speler2-stap1-1.svg', x: 326, scale: 0.875 },
-  p2: { key: 'km-card-p2', file: 'speler2-stap1.svg', x: 1660, scale: 0.875 },
+  p1: { key: 'km-card-p1', file: 'tutorial/speler2-stap1-1.svg', x: 326, scale: 0.875 },
+  p2: { key: 'km-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1660, scale: 0.875 },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
 const SIGN = { x: GAME_WIDTH / 2, y: -8, scale: 0.88 };
@@ -198,41 +199,8 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
   stamp: 'komedie',
   // Wider than the others: the tabs on the right.
-  book: { file: `${PATH}book-open.svg`, fileWidth: 2122, fileHeight: 1417 },
-  books: [
-    {
-      key: 'km-rec-boomhut',
-      file: `${PATH}dewaanzinnigeboomhutvan13verdiepingen.jpeg`,
-      title: 'De waanzinnige boomhut van 13 verdiepingen',
-      author: 'Andy Griffiths & Terry Denton',
-      text: 'Een boomhut met een bowlingbaan, een snoepautomaat en een haaienbad. Wat een feest!',
-      age: '8+',
-    },
-    {
-      key: 'km-rec-lambik',
-      file: `${PATH}suskeenwiske-lambikplastiek.jpg`,
-      title: 'Suske en Wiske – Lambik Plastiek',
-      author: 'Willy Vandersteen',
-      text: 'Lambik wordt zo zacht als plastiek en kan zich in alle vormen buigen. Dat geeft gekke toestanden!',
-      age: '8+',
-    },
-    {
-      key: 'km-rec-loser',
-      file: `${PATH}hetlevenvaneenloser-partypooper.jpg`,
-      title: 'Het leven van een Loser – Partypooper',
-      author: 'Jeff Kinney',
-      text: 'Greg wil het feest van het jaar, maar alles loopt anders dan gepland. Lachen gegarandeerd!',
-      age: '8+',
-    },
-    {
-      key: 'km-rec-toilet',
-      file: `${PATH}operatietoilet.png`,
-      title: 'Operatie TOILET',
-      author: 'Timon Verbeeck',
-      text: 'Een supergeheime missie, met een wc in de hoofdrol. Hoe gek kan het worden?',
-      age: '8+',
-    },
-  ],
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2122, fileHeight: 1417 },
+  books: recommendations.komedie,
 };
 
 /** Draw order (higher = on top). */
@@ -346,30 +314,30 @@ export class KomedieScene extends Scene {
   }
 
   preload() {
-    this.load.image('km-background', PATH + 'background.jpg');
-    this.load.image('km-tent', PATH + 'background-color.png');
-    this.load.svg('km-balloon', PATH + 'ballon.svg', { scale: RENDER_SCALE });
+    this.load.image('km-background', PATH + 'background/background.jpg');
+    this.load.image('km-tent', PATH + 'background/background-color.png');
+    this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
-    this.load.text('km-balloon-svg', PATH + 'ballon.svg');
-    this.load.svg('km-sign', PATH + 'sign.svg', { scale: RENDER_SCALE });
-    this.load.svg('km-target-1', PATH + 'target-blue.svg', { scale: RENDER_SCALE });
-    this.load.svg('km-target-2', PATH + 'target-red.svg', { scale: RENDER_SCALE });
+    this.load.text('km-balloon-svg', PATH + 'controllers/ballon.svg');
+    this.load.svg('km-sign', PATH + 'signs/sign.svg', { scale: RENDER_SCALE });
+    this.load.svg('km-target-1', PATH + 'controllers/target-blue.svg', { scale: RENDER_SCALE });
+    this.load.svg('km-target-2', PATH + 'controllers/target-red.svg', { scale: RENDER_SCALE });
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).
-    this.load.text('km-podium-svg', PATH + 'opstapding.svg');
+    this.load.text('km-podium-svg', PATH + 'props/opstapding.svg');
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts).
-    this.load.text('km-title', PATH + 'komedie.svg');
+    this.load.text('km-title', PATH + 'background/komedie.svg');
 
     // The game.
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
-    svg('km-aim-1', 'aim-blue.svg');
-    svg('km-aim-2', 'aim-red.svg');
-    svg('km-splash', 'splash.svg');
-    svg('km-ball', 'bal.svg');
-    svg('km-swing', 'swing.svg');
-    svg('km-cannon', 'canon.svg');
-    svg('km-smoke', 'wolk.svg');
-    svg('km-fout', 'fout.svg');
+    svg('km-aim-1', 'controllers/aim-blue.svg');
+    svg('km-aim-2', 'controllers/aim-red.svg');
+    svg('km-splash', 'effects/splash.svg');
+    svg('km-ball', 'props/bal.svg');
+    svg('km-swing', 'props/swing.svg');
+    svg('km-cannon', 'props/canon.svg');
+    svg('km-smoke', 'effects/wolk.svg');
+    svg('km-fout', 'effects/fout.svg');
     for (const def of COMEDY_CHARACTERS.filter((c) => c.enabled)) {
       svg(charKey(def), def.image);
       svg(signKey(def), def.sign);
@@ -378,8 +346,8 @@ export class KomedieScene extends Scene {
     }
 
     // Shared with the geschiedenis game.
-    this.load.image('km-back', 'assets/minigame-geschiedenis/back-button.png');
-    this.load.svg('km-book', PATH + 'komedie-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
+    this.load.image('km-back', 'assets/general/back-button.png');
+    this.load.svg('km-book', PATH + 'background/komedie-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     preloadBookPages(this, BOOK_PAGES);
     PlayerPointers.preload(this);
   }
