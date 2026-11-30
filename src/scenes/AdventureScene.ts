@@ -444,9 +444,9 @@ export class AdventureScene extends Scene {
     this.load.text('av-bucket-svg', PATH + 'controllers/emmer.svg');
 
     // Shared with the geschiedenis game.
-    this.load.image('av-back', 'assets/minigame-geschiedenis/back-button.png');
-    this.load.image('av-label-p1', 'assets/minigame-geschiedenis/player1.png');
-    this.load.image('av-label-p2', 'assets/minigame-geschiedenis/player2.png');
+    this.load.image('av-back', 'assets/general/back-button.png');
+    this.load.image('av-label-p1', 'assets/general/player1.png');
+    this.load.image('av-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     PlayerPointers.preload(this);
   }

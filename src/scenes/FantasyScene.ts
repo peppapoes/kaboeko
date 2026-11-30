@@ -91,7 +91,7 @@ const INTRO_CARD_BOTTOM_Y = GAME_HEIGHT + 30;
 const CARDS = {
   p1: {
     key: 'fantasy-card-p1',
-    file: 'speler1-stap1.svg',
+    file: 'tutorial/speler1-stap1.svg',
     svgWidth: 598,
     svgHeight: 864,
     x: 395,
@@ -106,7 +106,7 @@ const CARDS = {
   },
   p2: {
     key: 'fantasy-card-p2',
-    file: 'speler2-stap1.svg',
+    file: 'tutorial/speler2-stap1.svg',
     svgWidth: 593,
     svgHeight: 877,
     x: 1525,
@@ -128,7 +128,7 @@ const CARDS = {
  */
 const SIGN = {
   key: 'fantasy-sign',
-  file: 'sign.svg',
+  file: 'signs/sign.svg',
   svgWidth: 1138,
   scale: 0.8,
   topY: -100,
@@ -147,7 +147,7 @@ const SIGN_FONT = 'Andika';
  */
 const BOOK = {
   closedKey: 'fantasy-book',
-  closedFile: 'assets/minigame-geschiedenis/book.png',
+  closedFile: 'assets/minigame-fantasie/background/book.png',
   /** Height of the closed book on screen. */
   closedHeight: 420,
   /** The book opens by itself this long (ms) after it appeared (when the clouds are gone). */
@@ -275,7 +275,7 @@ const SPELL_COLOR = PLAYER_COLOR.p2;
  */
 const QUOTE = {
   key: 'fantasy-quote',
-  file: 'quote.svg',
+  file: 'quotes/quote.svg',
   svgWidth: 782,
   svgHeight: 358,
   /** Width on screen. */
@@ -423,33 +423,33 @@ export class FantasyScene extends Scene {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
 
     // The empty room, for the title and the explanation.
-    this.load.image('fantasy-background-intro', PATH + 'fantasyBackground.png');
+    this.load.image('fantasy-background-intro', PATH + 'background/fantasyBackground.png');
     // The room while playing (with the shelves, torch and cauldron), as big as the canvas so it stays sharp.
-    this.load.svg('fantasy-background', PATH + 'background.svg', {
+    this.load.svg('fantasy-background', PATH + 'background/background.svg', {
       width: GAME_WIDTH * RENDER_SCALE,
       height: GAME_HEIGHT * RENDER_SCALE,
     });
     WITCH_PHASES.forEach((_, phase) => {
       const nr = `0${phase + 1}`;
       for (const [pose, name] of Object.entries(WITCH_POSE_FILES)) {
-        svg(witchKey(phase, pose as WitchPose), `witch-poses/phase${nr}/heks-${name}-fase${nr}.svg`);
+        svg(witchKey(phase, pose as WitchPose), `characters/witch-poses/phase${nr}/heks-${name}-fase${nr}.svg`);
       }
     });
-    svg('fantasy-monkey', 'monkey.svg');
-    svg('fantasy-potion', 'potion1.svg');
-    svg('fantasy-wand', 'wand.svg');
-    svg('fantasy-umbrella-open', 'umbrellaOpen.svg');
-    svg('fantasy-umbrella-closed', 'umbrella-closed.svg');
+    svg('fantasy-monkey', 'spells/monkey.svg');
+    svg('fantasy-potion', 'spells/potion1.svg');
+    svg('fantasy-wand', 'controllers/wand.svg');
+    svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
+    svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
     svg(SIGN.key, SIGN.file);
     svg(QUOTE.key, QUOTE.file);
-    svg(PATRONUS_KEY, 'hert.svg');
-    svg(PEN_SWORD.penKey, 'pen.svg');
-    svg(PEN_SWORD.swordKey, 'sword.svg');
+    svg(PATRONUS_KEY, 'spells/hert.svg');
+    svg(PEN_SWORD.penKey, 'spells/pen.svg');
+    svg(PEN_SWORD.swordKey, 'spells/sword.svg');
     this.load.image(BOOK.closedKey, BOOK.closedFile);
     preloadBookPages(this, BOOK_PAGES);
     Object.values(CARDS).forEach((card) => svg(card.key, card.file));
     // Shared with the geschiedenis game.
-    this.load.image('fantasy-back', 'assets/minigame-geschiedenis/back-button.png');
+    this.load.image('fantasy-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
   }
 
