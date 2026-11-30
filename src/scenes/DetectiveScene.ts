@@ -8,9 +8,9 @@ import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet'
 import { loadSvgParts } from '../svgParts';
 
 /*
- * Minigame "detectieve".
+ * Minigame "mysterie" (detective).
  *
- *  0. Title: "DETECTIEVE" with the letters falling in one by one, then the
+ *  0. Title: "MYSTERIE" with the letters falling in one by one, then the
  *     net and the magnifying glass come in.
  *  1. Intro: the title goes, the tools move to their player's card, and the
  *     cards and the sign come up. Then a mini tutorial: the glass and net become
@@ -38,8 +38,8 @@ const PATH = 'assets/minigame-mysterie/';
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
 
-/** Center of the letters of "DETECTIEVE" inside detectieve.svg (in SVG pixels). */
-const TITLE_SVG_CENTER = { x: 933, y: 370 };
+/** Center of the letters of "MYSTERIE" inside mysterie.svg (in SVG pixels). */
+const TITLE_SVG_CENTER = { x: 789, y: 372 };
 /** The title on the title screen (in the intro it goes away). */
 const TITLE_BIG = { x: 965, y: 588, scale: 0.89 };
 /** Time between two letters falling in. */
@@ -87,7 +87,7 @@ const SIGN_FONT = 'Andika';
 const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, speurneuzen!',
   subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
-  stamp: 'mystery',
+  stamp: 'mysterie',
   // Taller than the others: the notes sticking out at the top.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
   books: recommendations.mysterie,
@@ -350,7 +350,7 @@ export class DetectiveScene extends Scene {
     this.load.svg(SIGN.key, PATH + SIGN.file, { scale: RENDER_SCALE });
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts).
-    this.load.text('dt-title', PATH + 'background/detectieve.svg');
+    this.load.text('dt-title', PATH + 'background/mysterie.svg');
     // Shared with the geschiedenis game.
     this.load.image('dt-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
