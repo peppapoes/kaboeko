@@ -1338,7 +1338,10 @@ export class GeschiedenisScene extends Scene {
     // The book opens with four history books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
 
-    // The hands come back (to click the back button), and the back button goes on top.
+    // Both players' hands come back (to click the back button; the game itself had one pointer),
+    // and the back button goes on top.
+    inputManager.setPointerOwner(undefined);
+    inputManager.setSplit(this);
     this.pointers.show();
     this.backButton?.setDepth(DEPTH.active + 2);
   }
