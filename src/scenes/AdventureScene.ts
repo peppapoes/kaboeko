@@ -2,6 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { Sea, SEA, waveY } from './adventureSea';
@@ -267,40 +268,7 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, avonturiers!',
   subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
   stamp: 'avontuur',
-  books: [
-    {
-      key: 'av-rec-robinson',
-      file: `${PATH}recommendations/geronimostilton-deavonturenvanrobinsoncrusoe.jpg`,
-      title: 'Geronimo Stilton – De avonturen van Robinson Crusoe',
-      author: 'Geronimo Stilton',
-      text: 'Schipbreuk! Robinson strandt helemaal alleen op een onbewoond eiland. Hoe overleeft hij?',
-      age: '8+',
-    },
-    {
-      key: 'av-rec-peterpan',
-      file: `${PATH}recommendations/peterpan&wendy.jpg`,
-      title: 'Peter Pan & Wendy',
-      author: 'J.M. Barrie',
-      text: 'Wendy vliegt met Peter Pan naar Nooitgedachtland, vol piraten en de gemene Kapitein Haak!',
-      age: '8+',
-    },
-    {
-      key: 'av-rec-rikjesper',
-      file: `${PATH}recommendations/Rik en Jesper overleven op een onbewoond eiland.jpg`,
-      title: 'Rik en Jesper overleven op een onbewoond eiland',
-      author: 'Rik Kleeven & Jesper Weijs',
-      text: 'Rik en Jesper zitten vast op een onbewoond eiland. Lukt het hen om te overleven?',
-      age: '8+',
-    },
-    {
-      key: 'av-rec-hellgate',
-      file: `${PATH}recommendations/delegendarischeschatvanhellgate.jpg`,
-      title: 'De legendarische schat van Hell Gate',
-      author: 'Davide Morosinotto',
-      text: 'Ergens bij Hell Gate ligt een legendarische schat verborgen. Wie durft hem te zoeken?',
-      age: '12+',
-    },
-  ],
+  books: recommendations.avontuur,
 };
 
 /** Player 1's keys for testing (positions: ZQSD on AZERTY) and the arrows. */

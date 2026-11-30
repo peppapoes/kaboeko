@@ -1,6 +1,7 @@
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
@@ -89,40 +90,7 @@ const BOOK_PAGES: BookPages = {
   stamp: 'mystery',
   // Taller than the others: the notes sticking out at the top.
   book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
-  books: [
-    {
-      key: 'dt-rec-sherlock',
-      file: `${PATH}sherlockholmes-eenstudieinrood.jpg`,
-      title: 'Sherlock Holmes – Een studie in rood',
-      author: 'Arthur Conan Doyle',
-      text: 'De eerste zaak van de beroemdste detective ooit. Sherlock ziet wat niemand anders ziet!',
-      age: '12+',
-    },
-    {
-      key: 'dt-rec-pierre',
-      file: `${PATH}pierededoolhofdetective.webp`,
-      title: 'Pierre de doolhofdetective – Op zoek naar de gestolen doolhofsteen',
-      author: 'Hiro Kamigaki',
-      text: 'Zoek mee in grote, drukke doolhofplaten. Vind jij de gestolen steen?',
-      age: '10+',
-    },
-    {
-      key: 'dt-rec-kat',
-      file: `${PATH}Detectivekat en het grote verjaardagsmysterie.jpg`,
-      title: 'Detectivekat en het grote verjaardagsmysterie',
-      author: 'Laura Anderson',
-      text: 'Op het verjaardagsfeest loopt iets mis. Detectivekat zoekt het uit!',
-      age: '8+',
-    },
-    {
-      key: 'dt-rec-schoolplein',
-      file: `${PATH}deschoolpleindetectieves-endesleutelvanniets.jpg`,
-      title: 'De schoolpleindetectives en de sleutel van niets',
-      author: 'Julie de Graaf',
-      text: 'Een vreemde sleutel op het schoolplein. Waar past hij op? De detectives gaan op onderzoek!',
-      age: '10+',
-    },
-  ],
+  books: recommendations.mysterie,
 };
 
 /** Draw order (higher = on top). */

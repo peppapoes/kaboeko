@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 
@@ -166,40 +167,7 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
   stamp: 'geschiedenis',
   book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
-  books: [
-    {
-      key: 'gs-rec-dinos',
-      file: `${PATH}hetdikkeboekvanallebijzonderedino's.jpg`,
-      title: "Het dikke boek van alle bijzondere dino's",
-      author: 'Anusuya Chinsamy-Turan',
-      text: "Van piepklein tot reuzegroot: ontdek de gekste dino's die ooit op aarde leefden!",
-      age: '10+',
-    },
-    {
-      key: 'gs-rec-asterix',
-      file: `${PATH}asterixendenoormannen.jpg`,
-      title: 'Asterix – De Noormannen',
-      author: 'Goscinny & Uderzo',
-      text: 'De Noormannen varen naar Gallië om te leren wat bang zijn is. Asterix en Obelix helpen graag!',
-      age: '8+',
-    },
-    {
-      key: 'gs-rec-mummie',
-      file: `${PATH}geronimostilton-demysterieuzemummie.jpg`,
-      title: 'Geronimo Stilton – De mysterieuze mummie',
-      author: 'Geronimo Stilton',
-      text: 'Geronimo reist naar Egypte, het land van de piramides. Wat is het geheim van de mummie?',
-      age: '8+',
-    },
-    {
-      key: 'gs-rec-arthur',
-      file: `${PATH}geronimostilton-koningarthur.jpg`,
-      title: 'Geronimo Stilton – Koning Arthur',
-      author: 'Geronimo Stilton',
-      text: 'Een zwaard zit vast in een steen. Wie het eruit trekt, wordt koning van Engeland. Wie is de gelukkige?',
-      age: '8+',
-    },
-  ],
+  books: recommendations.geschiedenis,
 };
 
 /**

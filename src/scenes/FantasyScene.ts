@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 
@@ -157,40 +158,7 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, tovenaars!',
   subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
   stamp: 'fantasie',
-  books: [
-    {
-      key: 'fantasy-rec-harrypotter',
-      file: `${PATH}harrypotterendesteenderwijzen.jpg`,
-      title: 'Harry Potter en de Steen der Wijzen',
-      author: 'J.K. Rowling',
-      text: 'Harry hoort dat hij een tovenaar is! Hij mag naar Zweinstein, de school voor hekserij en toverkunst.',
-      age: '10+',
-    },
-    {
-      key: 'fantasy-rec-deheksen',
-      file: `${PATH}deheksen.jpg`,
-      title: 'De heksen – de graphic novel',
-      author: 'Roald Dahl',
-      text: 'Echte heksen zien er heel gewoon uit... maar ze haten kinderen! Kan één jongen ze tegenhouden?',
-      age: '9+',
-    },
-    {
-      key: 'fantasy-rec-oz',
-      file: `${PATH}geronimostilton-detovenaarvanoz.jpg`,
-      title: 'Geronimo Stilton – De tovenaar van Oz',
-      author: 'naar L. Frank Baum',
-      text: 'Een storm blaast Geronimo naar het land van Oz. Kan hij de grote tovenaar vinden?',
-      age: '8+',
-    },
-    {
-      key: 'fantasy-rec-dolfje',
-      file: `${PATH}dolfjeweerwolfje-degeheimeweerwolf.jpg`,
-      title: 'Dolfje Weerwolfje – De geheime weerwolf',
-      author: 'Paul van Loon',
-      text: 'Dolfje is een gewone jongen. Tot het volle maan is: dan krijgt hij een vacht en een staart!',
-      age: '8+',
-    },
-  ],
+  books: recommendations.fantasie,
 };
 /**
  * The witch's disappearing act (ms): how long she holds her face, and how long

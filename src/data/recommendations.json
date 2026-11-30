@@ -1,0 +1,172 @@
+{
+  "mysterie": [
+    {
+      "key": "dt-rec-sherlock",
+      "file": "assets/minigame-mysterie/recommendations/sherlock-holmes-een-studie-in-rood.jpg",
+      "title": "Sherlock Holmes – Een studie in rood",
+      "author": "Arthur Conan Doyle",
+      "text": "Sherlock Holmes en dokter Watson ontmoeten elkaar voor het eerst, en meteen wacht er een raadselachtige zaak. Wie zit erachter?",
+      "age": "12+"
+    },
+    {
+      "key": "dt-rec-pierre",
+      "file": "assets/minigame-mysterie/recommendations/pierre-de-doolhofdetective.webp",
+      "title": "Pierre de doolhofdetective – Op zoek naar de gestolen doolhofsteen",
+      "author": "Hiro Kamigaki",
+      "text": "De gemene Mr. X heeft de magische doolhofsteen gestolen. Volg Pierre door de gekste doolhoven en help hem de dief te vangen!",
+      "age": "8+"
+    },
+    {
+      "key": "dt-rec-geesten",
+      "file": "assets/minigame-mysterie/recommendations/geesten-in-het-landhuis.png",
+      "title": "Geesten in het landhuis",
+      "author": "Lucy Strange & Pam Smy",
+      "text": "Een meisje dat geesten ziet, gaat samen met een spookjongen op speurtocht in een griezelig landhuis.",
+      "age": "9+"
+    },
+    {
+      "key": "dt-rec-schoolplein",
+      "file": "assets/minigame-mysterie/recommendations/de-schoolpleindetectieves-en-de-sleutel-van-niets.jpg",
+      "title": "De schoolpleindetectives en de sleutel van niets",
+      "author": "Julie de Graaf",
+      "text": "Er is een sleutel gestolen uit het kantoor van de conciërge. Mats, Lisa en Ibi gaan op onderzoek, en die sleutel leidt naar een verborgen schat…",
+      "age": "8+"
+    }
+  ],
+  "avontuur": [
+    {
+      "key": "av-rec-hellgate",
+      "file": "assets/minigame-adventure/recommendations/de-legendarische-schat-van-hell-gate.jpg",
+      "title": "De legendarische schat van Hell Gate",
+      "author": "Davide Morosinotto",
+      "text": "Met een geheime schatkaart gaan Rico en zijn vrienden op zoek naar een gezonken schip vol goud.",
+      "age": "10+"
+    },
+    {
+      "key": "av-rec-robinson",
+      "file": "assets/minigame-adventure/recommendations/geronimo-stilton-de-avonturen-van-robinson-crusoe.jpg",
+      "title": "Geronimo Stilton – De avonturen van Robinson Crusoe",
+      "author": "Geronimo Stilton",
+      "text": "Robinson lijdt schipbreuk en moet helemaal alleen overleven op een verlaten eiland.",
+      "age": "8+"
+    },
+    {
+      "key": "av-rec-walvis",
+      "file": "assets/minigame-adventure/recommendations/de-verdwenen-walvis.png",
+      "title": "De verdwenen walvis",
+      "author": "Hannah Gold",
+      "text": "Rio raakt bevriend met een grote grijze walvis. Maar dan is de walvis plots spoorloos…",
+      "age": "9+"
+    },
+    {
+      "key": "av-rec-mus",
+      "file": "assets/minigame-adventure/recommendations/mus-en-kapitein-kwaadbaard-en-de-5-slangen.png",
+      "title": "Mus & kapitein Kwaadbaard en de 5 slangen",
+      "author": "Kevin Hassing",
+      "text": "Piraten overvallen de stad van weesmeisje Mus. Alleen kapitein Kwaadbaard kan helpen, maar hij wil zijn zwaard niet meer oppakken…",
+      "age": "8+"
+    }
+  ],
+  "geschiedenis": [
+    {
+      "key": "gs-rec-asterix",
+      "file": "assets/minigame-geschiedenis/recommendations/asterix-en-de-noormannen.jpg",
+      "title": "Asterix en de Noormannen",
+      "author": "René Goscinny & Albert Uderzo",
+      "text": "De Noormannen zijn nergens bang voor. Daarom komen ze naar het dorp van Asterix en Obelix om te leren wat angst is.",
+      "age": "8+"
+    },
+    {
+      "key": "gs-rec-arthur",
+      "file": "assets/minigame-geschiedenis/recommendations/geronimo-stilton-koning-arthur.jpg",
+      "title": "Geronimo Stilton – Koning Arthur",
+      "author": "Geronimo Stilton",
+      "text": "Een zwaard zit vast in een steen. Wie het eruit trekt, wordt koning van Engeland. Wie is de gelukkige?",
+      "age": "8+"
+    },
+    {
+      "key": "gs-rec-mummie",
+      "file": "assets/minigame-geschiedenis/recommendations/geronimo-stilton-de-mysterieuze-mummie.jpg",
+      "title": "Geronimo Stilton – De mysterieuze mummie",
+      "author": "Geronimo Stilton",
+      "text": "Geronimo komt terecht in de wereld van koning Arthur, de ridders van de Ronde Tafel en het zwaard Excalibur.",
+      "age": "8+"
+    },
+    {
+      "key": "gs-rec-dinos",
+      "file": "assets/minigame-geschiedenis/recommendations/het-dikke-boek-van-alle-bijzondere-dinos.jpg",
+      "title": "Het dikke boek van alle bijzondere dino's",
+      "author": "Anusuya Chinsamy-Turan",
+      "text": "Van piepklein tot reuzegroot: ontdek de gekste dino's die ooit op aarde leefden!",
+      "age": "8+"
+    }
+  ],
+  "fantasie": [
+    {
+      "key": "fantasy-rec-harrypotter",
+      "file": "assets/minigame-fantasie/recommendations/harry-potter-en-de-steen-der-wijzen.jpg",
+      "title": "Harry Potter en de Steen der Wijzen",
+      "author": "J.K. Rowling",
+      "text": "Op zijn elfde verjaardag hoort Harry dat hij een tovenaar is. Op Zweinstein wacht een wereld vol magie, en een groot geheim.",
+      "age": "10+"
+    },
+    {
+      "key": "fantasy-rec-deheksen",
+      "file": "assets/minigame-fantasie/recommendations/de-heksen.png",
+      "title": "De heksen - de graphic novel",
+      "author": "Roald Dahl",
+      "text": "Echte heksen bestaan, en ze willen alle kinderen in muizen veranderen! Kan één jongen hen tegenhouden?",
+      "age": "9+"
+    },
+    {
+      "key": "fantasy-rec-percy",
+      "file": "assets/minigame-fantasie/recommendations/percy-jackson-en-de-olympiers-de-bliksemdief.png",
+      "title": "Percy Jackson – De bliksemdief",
+      "author": "Rick Riordan",
+      "text": "Percy ontdekt dat zijn vader een Griekse god is. Dan wordt hij ervan beschuldigd de bliksemschicht van Zeus te hebben gestolen…",
+      "age": "10+"
+    },
+    {
+      "key": "fantasy-rec-oz",
+      "file": "assets/minigame-fantasie/recommendations/geronimo-stilton-de-tovenaar-van-oz.jpg",
+      "title": "Geronimo Stilton – De tovenaar van Oz",
+      "author": "naar L. Frank Baum",
+      "text": "Een tornado blaast Dorothy naar het land van Oz. Samen met een vogelverschrikker, een blikken man en een leeuw zoekt ze de tovenaar.",
+      "age": "8+"
+    }
+  ],
+  "komedie": [
+    {
+      "key": "km-rec-dogman",
+      "file": "assets/minigame-komedie/recommendations/dog-man.png",
+      "title": "Dog Man",
+      "author": "Dav Pilkey",
+      "text": "Een politieagent en zijn hond raken gewond bij een ongeluk en worden samen één held: half hond, half agent.",
+      "age": "7+"
+    },
+    {
+      "key": "km-rec-toilet",
+      "file": "assets/minigame-komedie/recommendations/operatie-toilet.png",
+      "title": "Operatie TOILET",
+      "author": "Timon Verbeeck",
+      "text": "Timon heeft nul superkrachten. Toch wordt hij per ongeluk ontvoerd naar een geheime school voor superhelden.",
+      "age": "9+"
+    },
+    {
+      "key": "km-rec-lambik",
+      "file": "assets/minigame-komedie/recommendations/suske-en-wiske-lambik-plastiek.jpg",
+      "title": "Suske en Wiske – Lambik Plastiek",
+      "author": "Willy Vandersteen",
+      "text": "Wanneer de uitvinding van Lambik tegen de plasticsoep in handen valt van de wraakzuchtige Polly Ettileen, dreigt de hele wereld in plastic te veranderen.",
+      "age": "8+"
+    },
+    {
+      "key": "km-rec-loser",
+      "file": "assets/minigame-komedie/recommendations/het-leven-van-een-loser-partypooper.jpg",
+      "title": "Het leven van een Loser – Partypooper",
+      "author": "Jeff Kinney",
+      "text": "Greg plant het beste verjaardagsfeest ooit, voor zichzelf. Maar alles loopt mis, tot de taart toe.",
+      "age": "8+"
+    }
+  ]
+}
