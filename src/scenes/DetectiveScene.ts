@@ -1,6 +1,7 @@
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
@@ -31,7 +32,7 @@ import { loadSvgParts } from '../svgParts';
  * controller both tools follow the mouse, so one person can test it.
  */
 
-const PATH = 'assets/minigame-detectieve/';
+const PATH = 'assets/minigame-mysterie/';
 
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
@@ -56,11 +57,11 @@ const TOOL_SPOTS = {
 /** Cards stand with the end of their stick below the screen. */
 const BOTTOM_Y = GAME_HEIGHT + 40;
 const CARDS = {
-  p1: { key: 'dt-card-p1', file: 'speler1-stap1.svg', x: 395, scale: 0.885 },
-  p2: { key: 'dt-card-p2', file: 'speler2-stap1.svg', x: 1525, scale: 0.885 },
+  p1: { key: 'dt-card-p1', file: 'tutorial/speler1-stap1.svg', x: 395, scale: 0.885 },
+  p2: { key: 'dt-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1525, scale: 0.885 },
 };
 /** The "Help!" sign hangs from the top (its post goes up off the screen). */
-const SIGN = { key: 'dt-sign-help', file: 'sign-help.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
+const SIGN = { key: 'dt-sign-help', file: 'signs/sign-help.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
 /**
  * The mini tutorial, below the cards: player 1 finds the hidden clue with the glass,
  * player 2 catches the suspect (walking between minX and maxX, feet at y) with the net.
@@ -88,41 +89,8 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
   stamp: 'mystery',
   // Taller than the others: the notes sticking out at the top.
-  book: { file: `${PATH}book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
-  books: [
-    {
-      key: 'dt-rec-sherlock',
-      file: `${PATH}sherlockholmes-eenstudieinrood.jpg`,
-      title: 'Sherlock Holmes – Een studie in rood',
-      author: 'Arthur Conan Doyle',
-      text: 'De eerste zaak van de beroemdste detective ooit. Sherlock ziet wat niemand anders ziet!',
-      age: '12+',
-    },
-    {
-      key: 'dt-rec-pierre',
-      file: `${PATH}pierededoolhofdetective.webp`,
-      title: 'Pierre de doolhofdetective – Op zoek naar de gestolen doolhofsteen',
-      author: 'Hiro Kamigaki',
-      text: 'Zoek mee in grote, drukke doolhofplaten. Vind jij de gestolen steen?',
-      age: '10+',
-    },
-    {
-      key: 'dt-rec-kat',
-      file: `${PATH}Detectivekat en het grote verjaardagsmysterie.jpg`,
-      title: 'Detectivekat en het grote verjaardagsmysterie',
-      author: 'Laura Anderson',
-      text: 'Op het verjaardagsfeest loopt iets mis. Detectivekat zoekt het uit!',
-      age: '8+',
-    },
-    {
-      key: 'dt-rec-schoolplein',
-      file: `${PATH}deschoolpleindetectieves-endesleutelvanniets.jpg`,
-      title: 'De schoolpleindetectives en de sleutel van niets',
-      author: 'Julie de Graaf',
-      text: 'Een vreemde sleutel op het schoolplein. Waar past hij op? De detectives gaan op onderzoek!',
-      age: '10+',
-    },
-  ],
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
+  books: recommendations.mysterie,
 };
 
 /** Draw order (higher = on top). */
@@ -148,17 +116,17 @@ const DEPTH = {
 
 /** The two bookcases: center and height on screen. */
 const BOOKCASES = [
-  { key: 'dt-case-l', file: 'boekenkast L.svg', x: 546, y: 612, height: 1063 },
-  { key: 'dt-case-r', file: 'boekenkast R.svg', x: 1388, y: 612, height: 1063 },
+  { key: 'dt-case-l', file: 'background/boekenkast-L.svg', x: 546, y: 612, height: 1063 },
+  { key: 'dt-case-r', file: 'background/boekenkast-R.svg', x: 1388, y: 612, height: 1063 },
 ];
 
 type ClueId = 'footprints' | 'cloth' | 'moustache';
 
 /** The clues: where they are hidden (center, width on screen) and their line in the notebook. */
 const CLUES: { id: ClueId; key: string; file: string; x: number; y: number; width: number; tipKey: string; tipFile: string }[] = [
-  { id: 'cloth', key: 'dt-clue-cloth', file: 'stukje-textiel.svg', x: 738, y: 160, width: 185, tipKey: 'dt-tip-cloth', tipFile: 'stof-tip.svg' },
-  { id: 'footprints', key: 'dt-clue-footprints', file: 'voetstappen.svg', x: 430, y: 1200, width: 430, tipKey: 'dt-tip-footprints', tipFile: 'voetafdruk-tip.svg' },
-  { id: 'moustache', key: 'dt-clue-moustache', file: 'kamensnorwax.svg', x: 1580, y: 726, width: 165, tipKey: 'dt-tip-moustache', tipFile: 'snor-tip.svg' },
+  { id: 'cloth', key: 'dt-clue-cloth', file: 'clues/stukje-textiel.svg', x: 738, y: 160, width: 185, tipKey: 'dt-tip-cloth', tipFile: 'clues/stof-tip.svg' },
+  { id: 'footprints', key: 'dt-clue-footprints', file: 'clues/voetstappen.svg', x: 430, y: 1200, width: 430, tipKey: 'dt-tip-footprints', tipFile: 'clues/voetafdruk-tip.svg' },
+  { id: 'moustache', key: 'dt-clue-moustache', file: 'clues/kamensnorwax.svg', x: 1580, y: 726, width: 165, tipKey: 'dt-tip-moustache', tipFile: 'clues/snor-tip.svg' },
 ];
 
 /**
@@ -180,10 +148,10 @@ const SUSPECTS: {
   quote?: string;
   clues: Record<ClueId, boolean>;
 }[] = [
-  { key: 'dt-moriarty', file: 'professor-moriarty.svg', height: 568, clues: { footprints: true, cloth: false, moustache: false } },
-  { key: 'dt-wolf', file: 'wolf.svg', height: 490, quote: 'quote-wolf.svg', clues: { footprints: false, cloth: false, moustache: false } },
-  { key: 'dt-bowler', file: 'man-bolhoed.svg', height: 545, thief: true, quote: 'quote-emil.svg', clues: { footprints: true, cloth: true, moustache: true } },
-  { key: 'dt-hook', file: 'kapitein-haak.svg', height: 545, quote: 'quote-haak.svg', clues: { footprints: true, cloth: false, moustache: true } },
+  { key: 'dt-moriarty', file: 'characters/professor-moriarty.svg', height: 568, clues: { footprints: true, cloth: false, moustache: false } },
+  { key: 'dt-wolf', file: 'characters/wolf.svg', height: 490, quote: 'quotes/quote-wolf.svg', clues: { footprints: false, cloth: false, moustache: false } },
+  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-emil.svg', clues: { footprints: true, cloth: true, moustache: true } },
+  { key: 'dt-hook', file: 'characters/kapitein-haak.svg', height: 545, quote: 'quotes/quote-haak.svg', clues: { footprints: true, cloth: false, moustache: true } },
 ];
 
 /**
@@ -203,7 +171,7 @@ const CHOICE_HAND = { height: 90, dx: 34, aboveHead: 55 };
 const ENDING = {
   thief: { x: 380, y: 1160, height: 930 },
   quote: { x: 840, y: 280, width: 610 },
-  sign: { key: 'dt-sign-proficiat', file: 'sign-proficiat.svg', x: 1410, bottomY: GAME_HEIGHT + 60, width: 780 },
+  sign: { key: 'dt-sign-proficiat', file: 'signs/sign-proficiat.svg', x: 1410, bottomY: GAME_HEIGHT + 60, width: 780 },
   /** Time before the thief drops the book (ms). */
   bookDelay: 2200,
 };
@@ -231,7 +199,7 @@ const WALK = {
  */
 const SUSPECT_SIGN = {
   key: 'dt-sign-suspects',
-  file: 'verdachtes-sign.svg',
+  file: 'signs/verdachtes-sign.svg',
   width: 699,
   height: 888,
   /**
@@ -260,7 +228,7 @@ const SUSPECT_SIGN = {
 /** Notebook (search): small in the corner, or big in front. Fractions are of the notebook image. */
 const NOTEBOOK = {
   key: 'dt-notebook',
-  file: 'notitieboekje.svg',
+  file: 'signs/notitieboekje.svg',
   width: 578,
   height: 860,
   /** In the corner: only the top shows. When a clue is found it comes up a bit, to the new line. */
@@ -277,8 +245,8 @@ const NOTEBOOK = {
 
 /** Explanation cards that show once during the search (on a stick, from the bottom). */
 const SEARCH_CARDS = {
-  p1: { key: 'dt-card-p1-clue', file: 'speler1-stap2.svg', x: 300, scale: 0.85 },
-  p2: { key: 'dt-card-p2-catch', file: 'speler2-stap2.svg', x: 830, scale: 0.85 },
+  p1: { key: 'dt-card-p1-clue', file: 'tutorial/speler1-stap2.svg', x: 300, scale: 0.85 },
+  p2: { key: 'dt-card-p2-catch', file: 'tutorial/speler2-stap2.svg', x: 830, scale: 0.85 },
 };
 /** A search card goes away after this long (ms), or when the player does it. */
 const SEARCH_CARD_TIME = 5000;
@@ -286,8 +254,8 @@ const SEARCH_CARD_TIME = 5000;
 /** Accusation: the suspects in a row (x = center, feet at y). */
 const LINEUP = { xs: [239, 632, 1133, 1604], y: 990 };
 /** The sign hangs from the top: its post is partly above the screen. */
-const ACCUSE_SIGN = { key: 'dt-sign2', file: 'sign2.svg', y: -235, scale: 0.9 };
-const NOTEBOOK_ROW = { key: 'dt-notebook-row', file: 'notitieboek-horizontaal.svg', y: 1059, width: 1818 };
+const ACCUSE_SIGN = { key: 'dt-sign2', file: 'signs/sign2.svg', y: -235, scale: 0.9 };
+const NOTEBOOK_ROW = { key: 'dt-notebook-row', file: 'signs/notitieboek-horizontaal.svg', y: 1059, width: 1818 };
 
 /** The tools as cursors: width on screen, and the point (fraction of the image) that is the cursor. */
 const GLASS_TOOL = { width: 340, originX: 0.36, originY: 0.33 };
@@ -376,15 +344,15 @@ export class DetectiveScene extends Scene {
   }
 
   preload() {
-    this.load.image('dt-background', PATH + 'background.png');
-    this.load.svg('dt-net', PATH + 'net.svg', { scale: RENDER_SCALE });
-    this.load.svg('dt-glass', PATH + 'vergrootglas.svg', { scale: RENDER_SCALE });
+    this.load.image('dt-background', PATH + 'background/background.png');
+    this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
+    this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
     this.load.svg(SIGN.key, PATH + SIGN.file, { scale: RENDER_SCALE });
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts).
-    this.load.text('dt-title', PATH + 'detectieve.svg');
+    this.load.text('dt-title', PATH + 'background/detectieve.svg');
     // Shared with the geschiedenis game.
-    this.load.image('dt-back', 'assets/minigame-geschiedenis/back-button.png');
+    this.load.image('dt-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
 
     // Game
@@ -400,11 +368,11 @@ export class DetectiveScene extends Scene {
     Object.values(SEARCH_CARDS).forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
     svg(ACCUSE_SIGN.key, ACCUSE_SIGN.file);
-    svg('dt-fout', 'fout.svg');
+    svg('dt-fout', 'signs/fout.svg');
     svg(ENDING.sign.key, ENDING.sign.file);
     SUSPECTS.forEach((c) => c.quote && svg(quoteKey(c.key), c.quote));
     // The stolen book (the same as in the menu).
-    this.load.svg('dt-stolen-book', PATH + 'detectieve-boek.svg', { width: 600 * RENDER_SCALE });
+    this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
     // The open book at the end, with the recommendations.
     preloadBookPages(this, BOOK_PAGES);
   }
