@@ -56,6 +56,14 @@ const DUST_SIZE = 210;
 const DUST_MIN_DISTANCE = 190;
 /** How far (px) the brush has to move over a dust spot to remove it. */
 const BRUSH_EFFORT = 700;
+/**
+ * The little bar that shows how far digging or brushing is, so the players see when
+ * it's almost done (like the witch's health bar in fantasy, but with a white rim).
+ * Digging: above the spot (digOffsetY from the find). Brushing: under the find (cleanY).
+ */
+const PROGRESS_BAR = { digWidth: 220, cleanWidth: 360, height: 20, border: 5, digOffsetY: -175, cleanY: GAME_HEIGHT / 2 + 445 };
+/** Fill: light blue for digging (player 1's trowel), red for brushing (player 2's brush). */
+const PROGRESS_COLOR = { border: 0xffffff, track: 0x03314e, dig: 0xa8e4f0, clean: 0xd23636 };
 
 // Title screen.
 const TITLE = { x: GAME_WIDTH / 2, y: 645, scale: 0.87 };
@@ -258,6 +266,8 @@ export class GeschiedenisScene extends Scene {
   private introBrush?: GameObjects.Image;
   private introTrowel?: GameObjects.Image;
   private practice?: Practice;
+  /** The progress bar while digging or brushing (undefined when there is none). */
+  private progress?: { bar: GameObjects.Container; fill: GameObjects.Graphics; width: number; color: number };
   /**
    * From the tutorial until the countdown is over: two players at the same time,
    * the trowel on player 1's pointer and the brush on the mouse (see updateSplitTools).
@@ -321,6 +331,7 @@ export class GeschiedenisScene extends Scene {
     this.queue = this.makeQueue();
     this.buried = undefined;
     this.active = undefined;
+    this.progress = undefined;
     this.signs = [];
     this.seenCard = { pickUp: false, place: false };
     this.lastActivity = this.time.now;
@@ -998,8 +1009,15 @@ export class GeschiedenisScene extends Scene {
     const effort = find.def.kind === 'fake' ? FAKE_DIG_EFFORT : DIG_EFFORT;
     container.setAlpha(Math.min(find.effort / effort, 1));
 
+    // The bar comes up above the spot as soon as they dig there.
+    if (!this.progress && find.effort > 0) {
+      this.showProgress(container.x, container.y + PROGRESS_BAR.digOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.dig);
+    }
+    this.drawProgress(find.effort / effort);
+
     if (find.effort >= effort) {
       this.buried = undefined;
+      this.hideProgress();
       this.unearth(find);
     }
   }
@@ -1102,6 +1120,7 @@ export class GeschiedenisScene extends Scene {
       onComplete: () => {
         this.state = 'clean';
         this.setTool('brush');
+        this.showProgress(GAME_WIDTH / 2, PROGRESS_BAR.cleanY, PROGRESS_BAR.cleanWidth, PROGRESS_COLOR.clean);
       },
     });
   }
@@ -1126,11 +1145,16 @@ export class GeschiedenisScene extends Scene {
     }
     find.dust = find.dust.filter((spot) => spot.dirt > 0);
 
+    // How much dust is gone, of all the dust the find had.
+    const dirtLeft = find.dust.reduce((sum, spot) => sum + spot.dirt, 0);
+    this.drawProgress(1 - dirtLeft / (DUST_PER_FIND * BRUSH_EFFORT));
+
     if (find.dust.length === 0) this.finishCleaning(find);
   }
 
   private finishCleaning(find: Find) {
     this.state = 'busy';
+    this.hideProgress();
 
     // Small "clean!" pop.
     this.tweens.add({
@@ -1151,6 +1175,64 @@ export class GeschiedenisScene extends Scene {
           }
         }
       },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Progress bar (digging and brushing)
+  // ---------------------------------------------------------------------------
+
+  /** An empty progress bar pops up, centered on (x, y); color = its fill. */
+  private showProgress(x: number, y: number, width: number, color: number) {
+    this.progress?.bar.destroy();
+    const { height, border } = PROGRESS_BAR;
+    const left = -width / 2;
+    const frame = this.add
+      .graphics()
+      .fillStyle(PROGRESS_COLOR.border, 1)
+      .fillRoundedRect(left - border, -height / 2 - border, width + border * 2, height + border * 2, height / 2 + border)
+      .fillStyle(PROGRESS_COLOR.track, 1)
+      .fillRoundedRect(left, -height / 2, width, height, height / 2);
+    const fill = this.add.graphics();
+    // Keep the whole bar on screen.
+    const margin = width / 2 + border + 20;
+    const bar = this.add
+      .container(PMath.Clamp(x, margin, GAME_WIDTH - margin), y, [frame, fill])
+      .setDepth(DEPTH.quote);
+    this.progress = { bar, fill, width, color };
+    popIn(this, bar, { duration: 250 });
+  }
+
+  /** Fill the bar to fraction (0 = empty, 1 = full). */
+  private drawProgress(fraction: number) {
+    const progress = this.progress;
+    if (!progress) return;
+    const { height } = PROGRESS_BAR;
+    const width = progress.width * PMath.Clamp(fraction, 0, 1);
+    progress.fill.clear();
+    if (width <= 0) return;
+    progress.fill
+      .fillStyle(progress.color, 1)
+      .fillRoundedRect(-progress.width / 2, -height / 2, Math.max(width, height), height, height / 2);
+  }
+
+  /** Done: the bar fills up, gives a little bounce and fades away. */
+  private hideProgress() {
+    const progress = this.progress;
+    if (!progress) return;
+    this.drawProgress(1);
+    this.progress = undefined;
+    const { bar } = progress;
+    // It may still be popping in.
+    this.tweens.killTweensOf(bar);
+    bar.setScale(1);
+    this.tweens.add({
+      targets: bar,
+      scale: 1.15,
+      duration: 120,
+      yoyo: true,
+      onComplete: () =>
+        this.tweens.add({ targets: bar, alpha: 0, delay: 150, duration: 250, onComplete: () => bar.destroy() }),
     });
   }
 
