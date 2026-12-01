@@ -177,8 +177,8 @@ const ENDING = {
   thief: { x: 380, y: 1160, height: 930 },
   quote: { x: 840, y: 280, width: 610 },
   sign: { key: 'dt-sign-proficiat', file: 'signs/sign-proficiat.svg', x: 1410, bottomY: GAME_HEIGHT + 60, width: 780 },
-  /** Time before the thief drops the book (ms). */
-  bookDelay: 2200,
+  /** Time before the thief drops the book (ms): long enough to read his quote and the sign. */
+  bookDelay: 5500,
 };
 
 /**
