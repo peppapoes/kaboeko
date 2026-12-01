@@ -4,6 +4,7 @@ import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } fro
 import { inputManager } from '../input/InputManager';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 
@@ -369,8 +370,8 @@ export class GeschiedenisScene extends Scene {
       .setAlpha(0);
 
     // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
-    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 274, 'gs-player1', 230, 50);
-    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 245, 'gs-player2', 170, -250);
+    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 274, 'gs-player1', 326, 50);
+    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 245, 'gs-player2', 300, -265);
     this.setTool('none');
 
     // Hands as the cursor until the game starts (then the trowel and brush take over).
@@ -424,13 +425,6 @@ export class GeschiedenisScene extends Scene {
     if (this.splitTools) return;
     this.trowel.setPosition(x, y);
     this.brush.setPosition(x, y);
-
-    // Near the right edge the player label moves to the left of the tool, so it stays visible.
-    const flip = x > GAME_WIDTH - 420;
-    for (const tool of [this.trowel, this.brush]) {
-      const label = tool.getAt(1) as GameObjects.Image;
-      label.setOrigin(flip ? 1 : 0, 0.5).setX(flip ? -40 : (label.getData('x') as number));
-    }
 
     if (this.state === 'dig') this.dig(x, y, moved);
     else if (this.state === 'clean') this.brushAt(x, y, moved);
@@ -882,6 +876,7 @@ export class GeschiedenisScene extends Scene {
   /** Every frame: bring the explanation back when the players seem stuck. */
   update() {
     this.updateSplitTools();
+    this.placeToolLabels();
     // Whose turn is it? Player 1 digs and picks up, player 2 brushes and places.
     const player =
       this.state === 'dig' || this.state === 'pickUp'
@@ -958,10 +953,19 @@ export class GeschiedenisScene extends Scene {
     const tool = this.add.image(0, 0, key).setOrigin(tipX, tipY);
     tool.setScale(width / tool.width);
 
-    const label = this.add.image(labelX, labelY, labelKey).setOrigin(0, 0.5).setData('x', labelX);
-    label.setScale(193 / label.width);
+    const label = addPlayerLabel(this, labelKey).setPosition(labelX, labelY).setData('offset', { x: labelX, y: labelY });
 
     return this.add.container(0, 0, [tool, label]).setDepth(DEPTH.tool);
+  }
+
+  /** Every frame: keep the players' labels on screen. */
+  private placeToolLabels() {
+    for (const tool of [this.trowel, this.brush]) {
+      const label = tool.getAt(1) as GameObjects.Image;
+      // On the other side the label sits close to the tool: its right end 40 left of the tip.
+      const at = playerLabelOffset(tool, label.getData('offset') as { x: number; y: number }, -136);
+      label.setPosition(at.x, at.y);
+    }
   }
 
   private setTool(tool: 'trowel' | 'brush' | 'none') {
