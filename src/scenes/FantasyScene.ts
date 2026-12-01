@@ -4,6 +4,7 @@ import { inputManager } from '../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 
@@ -191,8 +192,6 @@ const PLAYER_PROPS = {
   umbrella: { openWidth: 315, closedHeight: 355, badge: { x: 68, y: 180 }, openBadgeY: 215 },
   wand: { height: 210, badge: { x: 190, y: 197 } },
 };
-/** The "speler 1 / 2" labels: the same images (and size) as in the other minigames. */
-const BADGE = { width: 193, height: 61 };
 /** Where the tip of the wand is in its image (0..1). */
 const WAND_TIP = { x: 0.15, y: 0.04 };
 
@@ -935,7 +934,7 @@ export class FantasyScene extends Scene {
     // The closed umbrella and the wand start (in the tutorial) as big as next to the cards; startGame gives them their game size.
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
     this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
-    this.umbrellaBadge = this.addPlayerBadge('fantasy-label-p1');
+    this.umbrellaBadge = addPlayerLabel(this, 'fantasy-label-p1').setDepth(DEPTH.players);
     this.isUmbrellaOpen = false;
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
@@ -943,7 +942,7 @@ export class FantasyScene extends Scene {
     // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
     this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
-    this.wandBadge = this.addPlayerBadge('fantasy-label-p2');
+    this.wandBadge = addPlayerLabel(this, 'fantasy-label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
     this.placeWand(wandAt.x, wandAt.y);
 
@@ -967,17 +966,10 @@ export class FantasyScene extends Scene {
     this.input.off('pointermove', this.moveWand, this);
   }
 
-  private addPlayerBadge(key: string) {
-    const badge = this.add.image(0, 0, key).setDepth(DEPTH.players);
-    return badge.setScale(BADGE.width / badge.width);
-  }
-
-  /** Put a badge below its prop, but always fully on screen. */
-  private positionBadge(badge: GameObjects.Image, x: number, y: number) {
-    badge.setPosition(
-      PMath.Clamp(x, BADGE.width / 2 + 10, GAME_WIDTH - BADGE.width / 2 - 10),
-      PMath.Clamp(y, BADGE.height / 2 + 10, GAME_HEIGHT - BADGE.height / 2 - 10),
-    );
+  /** Put a badge next to its prop (see playerLabel.ts). */
+  private positionBadge(badge: GameObjects.Image, prop: Point, offset: Point, flippedX?: number) {
+    const at = playerLabelOffset(prop, offset, flippedX);
+    badge.setPosition(prop.x + at.x, prop.y + at.y);
   }
 
   // ---------------------------------------------------------------------------
@@ -1008,8 +1000,7 @@ export class FantasyScene extends Scene {
 
   private positionUmbrellaBadge() {
     const { badge, openBadgeY } = PLAYER_PROPS.umbrella;
-    const { x, y } = this.umbrellaAt;
-    this.positionBadge(this.umbrellaBadge, x + badge.x, y + (this.isUmbrellaOpen ? openBadgeY : badge.y));
+    this.positionBadge(this.umbrellaBadge, this.umbrellaAt, { x: badge.x, y: this.isUmbrellaOpen ? openBadgeY : badge.y });
   }
 
   // ---------------------------------------------------------------------------
@@ -1028,7 +1019,8 @@ export class FantasyScene extends Scene {
 
   private placeWand(x: number, y: number) {
     this.wand.setPosition(x, y);
-    this.positionBadge(this.wandBadge, x + PLAYER_PROPS.wand.badge.x, y + PLAYER_PROPS.wand.badge.y);
+    // The wand points down and to the right of its tip, so on the other side the label sits close to the tip.
+    this.positionBadge(this.wandBadge, { x, y }, PLAYER_PROPS.wand.badge, -136);
   }
 
   /** Show a new movement to copy (never the same one twice in a row). */

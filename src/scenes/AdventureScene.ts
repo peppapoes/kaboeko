@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { Sea, SEA, waveY } from './adventureSea';
@@ -147,7 +148,6 @@ const LABEL_OFFSET = {
   bucket: { x: d(200) * TOOL_SCALE, y: d(-182) * TOOL_SCALE },
   hand: { x: d(207) * TOOL_SCALE, y: d(-120) * TOOL_SCALE },
 };
-const LABEL_WIDTH = 190;
 
 // Title and intro.
 
@@ -376,7 +376,7 @@ export class AdventureScene extends Scene {
   private practice?: Practice;
   private introSign?: GameObjects.Image;
   private introObjects: GameObjects.Image[] = [];
-  /** The "speler 1 / 2" labels next to the bucket and the hand (shown during the game). */
+  /** The "speler 1 / 2" labels next to the bucket and the hand (shown from the mini tutorial on). */
   private toolLabels: GameObjects.Image[] = [];
   private sea!: Sea;
   private boat!: GameObjects.Container;
@@ -576,10 +576,7 @@ export class AdventureScene extends Scene {
   private buildTools() {
     this.makeFullBucket();
 
-    const label = (key: string, offset: { x: number; y: number }) => {
-      const image = this.add.image(offset.x, offset.y, key);
-      return image.setScale(LABEL_WIDTH / image.width);
-    };
+    const label = (key: string, offset: { x: number; y: number }) => addPlayerLabel(this, key).setPosition(offset.x, offset.y);
 
     this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.bucket = this.add
@@ -591,7 +588,7 @@ export class AdventureScene extends Scene {
       .container(HAND_START.x, HAND_START.y, [this.handImage, label('av-label-p2', LABEL_OFFSET.hand)])
       .setDepth(DEPTH.tools + 1);
 
-    // On the title and intro the cards say who is who: no labels, and the tools come in later.
+    // No labels until the tools are the players' cursors (see startTutorial); the tools come in later.
     this.toolLabels = [this.bucket.getAt(1), this.hand.getAt(1)] as GameObjects.Image[];
     this.toolLabels.forEach((image) => image.setVisible(false));
     this.bucket.setVisible(false);
@@ -755,6 +752,11 @@ export class AdventureScene extends Scene {
     this.handMoved = false;
     this.pointers.hide();
     this.input.setDefaultCursor('none');
+    // Now the bucket and the hand are the players' cursors: show who has which.
+    this.toolLabels.forEach((image) => {
+      image.setVisible(true);
+      popIn(this, image, { duration: 350 });
+    });
 
     const puddle = this.add
       .image(PRACTICE.puddle.x, PRACTICE.puddle.y, PUDDLE_KEYS[1])
@@ -916,10 +918,6 @@ export class AdventureScene extends Scene {
         // Player 2's hand waits at the wheel until the mouse moves.
         this.handRest = HAND_START;
         this.handMoved = false;
-        this.toolLabels.forEach((image) => {
-          image.setVisible(true);
-          popIn(this, image, { duration: 350 });
-        });
         this.showVoyageBar();
       }),
     );
@@ -1210,6 +1208,12 @@ export class AdventureScene extends Scene {
     image.src = url;
   }
 
+  /** Keep a player's label on screen (see playerLabel.ts). */
+  private placeToolLabel(tool: GameObjects.Container, offset: { x: number; y: number }) {
+    const at = playerLabelOffset(tool, offset);
+    (tool.getAt(1) as GameObjects.Image).setPosition(at.x, at.y);
+  }
+
   // ---------------------------------------------------------------------------
   // Player 1: the bucket
   // ---------------------------------------------------------------------------
@@ -1229,6 +1233,7 @@ export class AdventureScene extends Scene {
     if (this.state === 'done') return;
     const { x, y } = this.bucketTarget(dt);
     this.bucket.setPosition(x, y);
+    this.placeToolLabel(this.bucket, LABEL_OFFSET.bucket);
 
     let angle = 0;
     const inTutorial = this.state === 'tutorial' && this.practice && !this.practice.p1Done;
@@ -1382,6 +1387,7 @@ export class AdventureScene extends Scene {
     if (this.state === 'done') return;
     const { x, y } = this.handPosition();
     this.hand.setPosition(x, y);
+    this.placeToolLabel(this.hand, LABEL_OFFSET.hand);
     // A bit smaller while holding the wheel, like a closing hand.
     this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
