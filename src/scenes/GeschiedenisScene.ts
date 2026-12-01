@@ -176,7 +176,8 @@ const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, tijdreizers!',
   subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
   stamp: 'geschiedenis',
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1427 },
+  // Taller than the others: the bookmark hangs further down (2086 x 1545).
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1545 },
   books: recommendations.geschiedenis,
 };
 

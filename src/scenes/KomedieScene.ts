@@ -199,7 +199,7 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
   stamp: 'komedie',
   // Wider than the others: the tabs on the right.
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2122, fileHeight: 1417 },
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2137, fileHeight: 1417 },
   books: recommendations.komedie,
 };
 
