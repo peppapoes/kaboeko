@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
 import { loadSvgParts } from '../svgParts';
@@ -191,6 +192,8 @@ const TEAM_MARK = { width: 70, dx: 40 };
 const LAUNCH = { 1: { x: 700, y: 1250 }, 2: { x: 1213, y: 1250 } } as const;
 const LAUNCH_WIDTH = 190;
 const AIM_WIDTH = 110;
+/** Where a player's label is, from the middle of their aim (below it, to the right). */
+const AIM_LABEL_OFFSET = { x: 130, y: 70 };
 /** The cannon (bottom left); muzzle = where things come out, as a fraction of the image. */
 const CANNON = { x: 205, y: 1090, width: 650, muzzle: { x: 0.84, y: 0.19 } };
 /** Shot from the cannon: a curve from the muzzle, bent towards `control`, to `end` (off the screen on the right). */
@@ -308,6 +311,8 @@ export class KomedieScene extends Scene {
   private hintActor?: Actor;
   private quoteSign?: Body;
   private aims!: Record<Player, GameObjects.Image>;
+  /** The "speler 1 / 2" label next to each aim. */
+  private aimLabels!: Record<Player, GameObjects.Image>;
   private lastThrow: Record<Player, number> = { 1: -Infinity, 2: -Infinity };
   private cannon?: GameObjects.Image;
   private practice?: Practice;
@@ -336,6 +341,8 @@ export class KomedieScene extends Scene {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
     svg('km-aim-1', 'controllers/aim-blue.svg');
     svg('km-aim-2', 'controllers/aim-red.svg');
+    this.load.image('km-label-p1', 'assets/general/player1.png');
+    this.load.image('km-label-p2', 'assets/general/player2.png');
     svg('km-splash', 'effects/splash.svg');
     svg('km-ball', 'props/bal.svg');
     svg('km-swing', 'props/swing.svg');
@@ -396,6 +403,9 @@ export class KomedieScene extends Scene {
       return aim.setScale(AIM_WIDTH / aim.width);
     };
     this.aims = { 1: makeAim(1), 2: makeAim(2) };
+    // Just under the aims, so a label never covers the other player's aim.
+    const makeAimLabel = (player: Player) => addPlayerLabel(this, `km-label-p${player}`).setDepth(DEPTH.aim - 1).setVisible(false);
+    this.aimLabels = { 1: makeAimLabel(1), 2: makeAimLabel(2) };
 
     this.addBackButton();
 
@@ -1226,10 +1236,14 @@ export class KomedieScene extends Scene {
       // Player 1 only has an aim when a controller is in use.
       const show = playing && (player === 2 || inputManager.getMode() === 'tilt');
       const aim = this.aims[player];
+      const label = this.aimLabels[player];
       aim.setVisible(show);
+      label.setVisible(show);
       if (show) {
         const { x, y } = this.aimOf(player);
         aim.setPosition(x, y);
+        const at = playerLabelOffset({ x, y }, AIM_LABEL_OFFSET);
+        label.setPosition(x + at.x, y + at.y);
       }
     }
   }
