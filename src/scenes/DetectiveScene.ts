@@ -26,7 +26,7 @@ import { loadSvgParts } from '../svgParts';
  *       is on them). Caught = to a row at the bottom.
  *  3. Accusation: the 4 suspects in a row and the notebook with the clues.
  *     Click on the one you think is the thief. Wrong = try again.
- *  4. The thief (the man with the bowler hat) drops the stolen book.
+ *  4. The thief (Meneer Grondijs, the man with the bowler hat) drops the stolen book.
  *
  * Controls: player 1 = controller, player 2 = mouse/trackpad. Without a
  * controller both tools follow the mouse, so one person can test it.
