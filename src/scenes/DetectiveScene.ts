@@ -94,7 +94,7 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
   stamp: 'mysterie',
   // Taller than the others: the notes sticking out at the top.
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1508, offsetY: 43 },
   books: recommendations.mysterie,
 };
 
