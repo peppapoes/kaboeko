@@ -1,6 +1,6 @@
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
@@ -309,6 +309,8 @@ interface SuspectState {
 }
 
 export class DetectiveScene extends Scene {
+  /** The back button (top left), to press it when the end book is left alone. */
+  private backButton?: GameObjects.Image;
   private state: State = 'title';
   private letters: { image: GameObjects.Image; svgX: number; svgY: number }[] = [];
   private net?: GameObjects.Image;
@@ -462,6 +464,7 @@ export class DetectiveScene extends Scene {
         this.cameras.main.fadeOut(400, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene', { skipTitle: true }));
       });
+    this.backButton = button;
     popIn(this, button, { delay: 300 });
   }
 
@@ -1523,6 +1526,8 @@ export class DetectiveScene extends Scene {
     if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
     void showBookPages(this, BOOK_PAGES, DEPTH.message + 1);
+    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+    void addEndButton(this, DEPTH.message + 2, this.backButton);
 
     // The back button goes on top, so it can be seen and clicked.
     this.children.list

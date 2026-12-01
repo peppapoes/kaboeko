@@ -1,7 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
@@ -206,7 +206,6 @@ const BOOK_PAGES: BookPages = {
 /** Draw order (higher = on top). */
 const DEPTH = {
   background: 0,
-  tent: 1,
   decor: 2,
   actors: 3,
   content: 5,
@@ -280,6 +279,8 @@ interface Actor {
 }
 
 export class KomedieScene extends Scene {
+  /** The back button (top left), to press it when the end book is left alone. */
+  private backButton?: GameObjects.Image;
   private state: State = 'title';
   private letters: GameObjects.Image[] = [];
   /** The red balloon of the title and intro (player 2). */
@@ -314,7 +315,6 @@ export class KomedieScene extends Scene {
   }
 
   preload() {
-    this.load.image('km-background', PATH + 'background/background.jpg');
     this.load.image('km-tent', PATH + 'background/background-color.png');
     this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
@@ -378,7 +378,8 @@ export class KomedieScene extends Scene {
     this.practice = undefined;
     this.aiming = false;
 
-    this.add.image(0, 0, 'km-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
+    // The circus tent of the game, already on the title and intro screens.
+    this.add.image(0, 0, 'km-tent').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
 
     // The players' hands as the cursor (during the game: the aims instead).
     this.pointers = new PlayerPointers(this);
@@ -444,6 +445,7 @@ export class KomedieScene extends Scene {
         this.cameras.main.fadeOut(400, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene', { skipTitle: true }));
       });
+    this.backButton = button;
     popIn(this, button, { delay: 300 });
   }
 
@@ -739,7 +741,7 @@ export class KomedieScene extends Scene {
   // Start of the game
   // ---------------------------------------------------------------------------
 
-  /** The intro goes (sign, cards, tutorial), the circus tent comes, then the countdown. */
+  /** The intro goes (sign, cards, tutorial), the podium comes, then the countdown. */
   private startGame() {
     this.state = 'busy';
     this.removePractice();
@@ -755,10 +757,6 @@ export class KomedieScene extends Scene {
       }
     });
 
-    // The circus tent.
-    const tent = this.add.image(0, 0, 'km-tent').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.tent);
-    tent.setAlpha(0);
-    this.tweens.add({ targets: tent, alpha: 1, duration: 700, delay: 300 });
 
     this.cannon = this.add.image(CANNON.x, CANNON.y, 'km-cannon').setDepth(DEPTH.decor);
     this.cannon.setScale(CANNON.width / this.cannon.width);
@@ -1615,6 +1613,8 @@ export class KomedieScene extends Scene {
             // ...and the open book with the recommendations takes over.
             book.destroy();
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+            void addEndButton(this, DEPTH.book + 1, this.backButton);
             this.finish();
           },
         });

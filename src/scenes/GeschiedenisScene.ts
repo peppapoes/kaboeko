@@ -2,7 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
@@ -1427,6 +1427,8 @@ export class GeschiedenisScene extends Scene {
 
     // The book opens with four history books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
+    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+    void addEndButton(this, DEPTH.active + 2, this.backButton);
 
     // Both players' hands come back (to click the back button; the game itself had one pointer),
     // and the back button goes on top.

@@ -1,7 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
@@ -31,8 +31,9 @@ import { Sea, SEA, waveY } from './adventureSea';
  *       obstacles. Hold the mouse button and drag in a circle (or click once to
  *       grab and click again to let go).
  *     No game over: a hit shakes the boat and splashes extra water in.
- *  2. After VOYAGE_TIME the island comes closer. A press or click (either
- *     player) opens the treasure chest; the book comes out and opens.
+ *  2. After VOYAGE_TIME the island comes closer; the bucket and the red hand go
+ *     and the normal hands come back. A press or click (either player) opens the
+ *     treasure chest; the book comes out and opens.
  *
  * Players: player 1 = controller, player 2 = mouse (or player 2's controller).
  * Testing without a controller: player 1 on the keyboard (ZQSD/arrows to move,
@@ -1413,6 +1414,9 @@ export class AdventureScene extends Scene {
 
     // No more water: the bucket empties and the puddles dry up.
     this.emptyBucket();
+    // The bucket and the red hand are done: the normal hands come back (to open the chest).
+    this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 400 });
+    this.pointers.show();
     const puddles = this.puddles;
     this.puddles = [];
     puddles.forEach((puddle) => {
@@ -1512,8 +1516,6 @@ export class AdventureScene extends Scene {
 
   /** The book grows, then opens (squash shut, then the open book with the recommendations). */
   private openBook(book: GameObjects.Image) {
-    // The bucket and the hand make room for the book.
-    this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 300 });
     const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(DEPTH.overlay).setAlpha(0);
     this.tweens.add({ targets: overlay, alpha: 0.55, duration: 500 });
 
@@ -1535,6 +1537,8 @@ export class AdventureScene extends Scene {
             // The open book with the recommendations takes over.
             book.destroy();
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+            void addEndButton(this, DEPTH.book + 1, this.backButton);
             this.finish();
           },
         });
@@ -1544,8 +1548,7 @@ export class AdventureScene extends Scene {
 
   private finish() {
     this.state = 'done';
-    // The normal hands come back (to click the back button).
-    this.pointers.show();
+    // (The normal hands are back since the arrival.)
     this.backButton.setDepth(DEPTH.backButton);
   }
 }

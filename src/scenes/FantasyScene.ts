@@ -2,7 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens, type 
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
@@ -364,6 +364,8 @@ export class FantasyScene extends Scene {
   private witchHealth = WITCH.health;
   /** Which of WITCH_PHASES she looks like now (from 0). */
   private witchPhase = 0;
+  /** The pose she shows now. */
+  private witchPose: WitchPose = 'idle';
   /** Counts pose changes, so an old "back to standing" timer doesn't undo a newer pose. */
   private poseId = 0;
   private healthBar!: GameObjects.Container;
@@ -901,6 +903,7 @@ export class FantasyScene extends Scene {
       .setScale(WITCH.scale / RENDER_SCALE)
       .setDepth(DEPTH.witch);
     this.witchPhase = 0;
+    this.witchPose = 'idle';
     this.showWitchPose('idle');
     riseIn(this, this.witch, { distance: 900, overshoot: false });
     this.witchHealth = WITCH.health;
@@ -1343,6 +1346,9 @@ export class FantasyScene extends Scene {
     if (this.state !== 'playing' || this.witchHealth >= WITCH.health) return;
     this.witchHealth = Math.min(WITCH.health, this.witchHealth + amount);
     this.slideHealthBar();
+    // With enough health back she looks better again (an earlier phase), right away.
+    this.updateWitchPhase();
+    this.showWitchPose(this.witchPose);
     // A green glow and a few sparkles on the witch.
     this.witch.setTint(0xa8f0a0);
     this.time.delayedCall(350, () => this.witch.clearTint());
@@ -1381,15 +1387,15 @@ export class FantasyScene extends Scene {
 
   /**
    * The less health, the further the phase (each phase is an equal part of the health bar).
-   * She never goes back to an earlier phase, also not when she heals.
+   * When she heals enough, she goes back to an earlier phase (she looks better again).
    */
   private updateWitchPhase() {
     const lost = 1 - this.witchHealth / WITCH.health;
-    const phase = Math.min(WITCH_PHASES.length - 1, Math.floor(lost * WITCH_PHASES.length));
-    this.witchPhase = Math.max(this.witchPhase, phase);
+    this.witchPhase = PMath.Clamp(Math.floor(lost * WITCH_PHASES.length), 0, WITCH_PHASES.length - 1);
   }
 
   private showWitchPose(pose: WitchPose) {
+    this.witchPose = pose;
     this.witch.setTexture(witchKey(this.witchPhase, pose));
     const feet = WITCH_PHASES[this.witchPhase][pose];
     this.witch.setOrigin((feet - WITCH_FEET_OFFSET) / (this.witch.width / RENDER_SCALE), 1);
@@ -1614,6 +1620,8 @@ export class FantasyScene extends Scene {
 
     // The book opens with four fantasy books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.book + 1);
+    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+    void addEndButton(this, DEPTH.book + 2, this.backButton);
 
     // The back button goes on top, to go back to the menu.
     this.backButton?.setDepth(DEPTH.book + 2);
