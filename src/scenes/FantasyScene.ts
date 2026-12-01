@@ -72,8 +72,6 @@ const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!
 const PRACTICE = {
   circle: { x: 640, y: 1050 },
   line: { x: 1240, y: 1040, size: 320 },
-  /** How wide the open umbrella is during the tutorial (it is bigger than in the game). */
-  openUmbrellaWidth: 340,
   waitText: { text: 'Probeer het eerst allebei even!', y: 1200 },
   /** After both are done, this long (ms) before the cards go and the countdown starts. */
   doneDelay: 700,
@@ -104,13 +102,15 @@ const SIGN = {
 const SIGN_FONT = 'Andika';
 
 /**
- * The end: the book that comes out of the "poef" cloud. The same book as at
- * the end of geschiedenis (the last thing you dig up there), closed and open.
+ * The end: the book that comes out of the "poef" cloud: the fantasy book,
+ * closed and then open.
  */
 const BOOK = {
   closedKey: 'fantasy-book',
-  closedFile: 'assets/minigame-fantasie/background/book.png',
-  /** Height of the closed book on screen. */
+  closedFile: 'assets/minigame-fantasie/background/fantasie-boek.svg',
+  /** Size of the closed book drawing (the SVG's own size) and its height on screen. */
+  fileWidth: 1457,
+  fileHeight: 1448,
   closedHeight: 420,
   /** The book opens by itself this long (ms) after it appeared (when the clouds are gone). */
   openDelay: 2200,
@@ -148,7 +148,7 @@ const POOF_CLOUDS = [
 
 
 /** The witch: where her feet are, her size, and how much she can take. */
-const WITCH = { x: 960, bottomY: 960, scale: 0.68, health: 100 };
+const WITCH = { x: 960, bottomY: 900, scale: 0.68, health: 100 };
 /**
  * Her phases, from not hurt (1) to almost defeated (4). Each phase has the same
  * poses (all drawn at the same scale, so they can be swapped). `feet` is where
@@ -181,12 +181,18 @@ const HEAL_ON_MISS = 8;
  */
 const HEALTH_BAR = { x: 960 - 230 + 20, y: 165, width: 460, height: 28, border: 5, heartSize: 76 };
 
-/** The props the players hold while playing. Sizes in game pixels. */
+/**
+ * The props the players hold while playing. Sizes in game pixels (of the whole
+ * drawing, white edge included), based on the design, a little smaller.
+ * badge: where the player label's middle is, from the umbrella's middle or the
+ * wand's tip. The open umbrella reaches lower, so its label does too.
+ */
 const PLAYER_PROPS = {
-  umbrella: { startX: 300, startY: 1000, openWidth: 250, closedHeight: 190, badgeY: 175 },
-  wand: { startX: 1300, startY: 1050, height: 200, badgeX: 10, badgeY: 235 },
+  umbrella: { openWidth: 315, closedHeight: 355, badge: { x: 68, y: 180 }, openBadgeY: 215 },
+  wand: { height: 210, badge: { x: 190, y: 197 } },
 };
-const BADGE = { width: 150, height: 48 };
+/** The "speler 1 / 2" labels: the same images (and size) as in the other minigames. */
+const BADGE = { width: 193, height: 61 };
 /** Where the tip of the wand is in its image (0..1). */
 const WAND_TIP = { x: 0.15, y: 0.04 };
 
@@ -352,9 +358,9 @@ export class FantasyScene extends Scene {
 
   private umbrellaClosed!: GameObjects.Image;
   private umbrellaOpen!: GameObjects.Image;
-  private umbrellaBadge!: GameObjects.Container;
+  private umbrellaBadge!: GameObjects.Image;
   private wand!: GameObjects.Image;
-  private wandBadge!: GameObjects.Container;
+  private wandBadge!: GameObjects.Image;
   private isUmbrellaOpen = false;
   /** Where the umbrella and the tip of the wand are. */
   private umbrellaAt = { x: 0, y: 0 };
@@ -407,7 +413,12 @@ export class FantasyScene extends Scene {
     svg(PATRONUS_KEY, 'spells/hert.svg');
     svg(PEN_SWORD.penKey, 'spells/pen.svg');
     svg(PEN_SWORD.swordKey, 'spells/sword.svg');
-    this.load.image(BOOK.closedKey, BOOK.closedFile);
+    this.load.svg(BOOK.closedKey, BOOK.closedFile, {
+      width: (BOOK.closedHeight * RENDER_SCALE * BOOK.fileWidth) / BOOK.fileHeight,
+      height: BOOK.closedHeight * RENDER_SCALE,
+    });
+    this.load.image('fantasy-label-p1', 'assets/general/player1.png');
+    this.load.image('fantasy-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     Object.values(CARDS).forEach((card) => svg(card.key, card.file));
     // Shared with the geschiedenis game.
@@ -920,11 +931,11 @@ export class FantasyScene extends Scene {
   private createPlayers(umbrellaAt: Point, wandAt: Point) {
     // Player 1: the umbrella (follows the controller). Origin = middle of the canopy.
     this.umbrellaOpen = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-open').setOrigin(0.5, 0.33).setDepth(DEPTH.players);
-    // They start (in the tutorial) as big as next to the cards; startGame makes them smaller.
-    this.umbrellaOpen.setScale(PRACTICE.openUmbrellaWidth / this.umbrellaOpen.width);
+    this.umbrellaOpen.setScale(PLAYER_PROPS.umbrella.openWidth / this.umbrellaOpen.width);
+    // The closed umbrella and the wand start (in the tutorial) as big as next to the cards; startGame gives them their game size.
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
     this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
-    this.umbrellaBadge = this.addPlayerBadge('SPELER 1', PLAYER_COLOR.p1);
+    this.umbrellaBadge = this.addPlayerBadge('fantasy-label-p1');
     this.isUmbrellaOpen = false;
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
@@ -932,7 +943,7 @@ export class FantasyScene extends Scene {
     // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
     this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
-    this.wandBadge = this.addPlayerBadge('SPELER 2', PLAYER_COLOR.p2);
+    this.wandBadge = this.addPlayerBadge('fantasy-label-p2');
     this.wandAt = { ...wandAt };
     this.placeWand(wandAt.x, wandAt.y);
 
@@ -956,26 +967,13 @@ export class FantasyScene extends Scene {
     this.input.off('pointermove', this.moveWand, this);
   }
 
-  private addPlayerBadge(text: string, color: number) {
-    const { width, height } = BADGE;
-    const background = this.add
-      .graphics()
-      .fillStyle(color, 1)
-      .fillRoundedRect(-width / 2, -height / 2, width, height, height / 2);
-    const label = this.add
-      .text(0, 0, text, {
-        fontFamily: 'Oswald',
-        fontStyle: '500',
-        fontSize: '26px',
-        color: '#ffffff',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5);
-    return this.add.container(0, 0, [background, label]).setDepth(DEPTH.players);
+  private addPlayerBadge(key: string) {
+    const badge = this.add.image(0, 0, key).setDepth(DEPTH.players);
+    return badge.setScale(BADGE.width / badge.width);
   }
 
   /** Put a badge below its prop, but always fully on screen. */
-  private positionBadge(badge: GameObjects.Container, x: number, y: number) {
+  private positionBadge(badge: GameObjects.Image, x: number, y: number) {
     badge.setPosition(
       PMath.Clamp(x, BADGE.width / 2 + 10, GAME_WIDTH - BADGE.width / 2 - 10),
       PMath.Clamp(y, BADGE.height / 2 + 10, GAME_HEIGHT - BADGE.height / 2 - 10),
@@ -991,7 +989,7 @@ export class FantasyScene extends Scene {
     this.umbrellaAt = { x, y };
     this.umbrellaOpen.setPosition(x, y);
     this.umbrellaClosed.setPosition(x, y);
-    this.positionBadge(this.umbrellaBadge, x, y + PLAYER_PROPS.umbrella.badgeY);
+    this.positionUmbrellaBadge();
     this.checkPracticeUmbrella();
   }
 
@@ -999,12 +997,19 @@ export class FantasyScene extends Scene {
     this.isUmbrellaOpen = !this.isUmbrellaOpen;
     this.umbrellaClosed.setVisible(!this.isUmbrellaOpen);
     this.umbrellaOpen.setVisible(this.isUmbrellaOpen);
+    this.positionUmbrellaBadge();
     this.updateSpellLock();
     this.checkPracticeUmbrella();
     // A little pop, so you see it change.
     const shown = this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
     const scale = shown.scale;
     this.tweens.add({ targets: shown, scale: { from: scale * 0.8, to: scale }, duration: 220, ease: 'Back.Out' });
+  }
+
+  private positionUmbrellaBadge() {
+    const { badge, openBadgeY } = PLAYER_PROPS.umbrella;
+    const { x, y } = this.umbrellaAt;
+    this.positionBadge(this.umbrellaBadge, x + badge.x, y + (this.isUmbrellaOpen ? openBadgeY : badge.y));
   }
 
   // ---------------------------------------------------------------------------
@@ -1023,7 +1028,7 @@ export class FantasyScene extends Scene {
 
   private placeWand(x: number, y: number) {
     this.wand.setPosition(x, y);
-    this.positionBadge(this.wandBadge, x + PLAYER_PROPS.wand.badgeX, y + PLAYER_PROPS.wand.badgeY);
+    this.positionBadge(this.wandBadge, x + PLAYER_PROPS.wand.badge.x, y + PLAYER_PROPS.wand.badge.y);
   }
 
   /** Show a new movement to copy (never the same one twice in a row). */
@@ -1142,13 +1147,13 @@ export class FantasyScene extends Scene {
   }
 
   /**
-   * A movement to follow: white dots with a dark edge (so they show on any
-   * background), an arrow at the end, and a pulsing red circle where to start.
+   * A movement to follow: white dots, an arrow at the end, and a pulsing red
+   * circle where to start.
    * `traced` is for the part that has been done (see drawTraced).
    */
   private drawSpellDots(local: Point[]) {
     const dots = this.add.graphics();
-    local.forEach((d) => dots.fillStyle(0x03314e, 0.9).fillCircle(d.x, d.y, 10).fillStyle(0xffffff, 1).fillCircle(d.x, d.y, 7));
+    local.forEach((d) => dots.fillStyle(0xffffff, 1).fillCircle(d.x, d.y, 7));
     this.drawArrowHead(dots, local[local.length - 2], local[local.length - 1]);
     const traced = this.add.graphics();
     const start = this.add.circle(local[0].x, local[0].y, 26, SPELL_COLOR, 0.9);
