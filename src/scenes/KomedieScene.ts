@@ -112,11 +112,11 @@ const TOOL_SPOTS = {
 /** Cards stand with the end of their stick below the screen. */
 const BOTTOM_Y = GAME_HEIGHT + 40;
 const CARDS = {
-  p1: { key: 'km-card-p1', file: 'tutorial/speler2-stap1-1.svg', x: 326, scale: 0.875 },
-  p2: { key: 'km-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1660, scale: 0.875 },
+  p1: { key: 'km-card-p1', file: 'tutorial/speler1-stap1.svg', x: 356, scale: 0.875 },
+  p2: { key: 'km-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1570, scale: 0.875 },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
-const SIGN = { x: GAME_WIDTH / 2, y: -8, scale: 0.88 };
+const SIGN = { x: GAME_WIDTH / 2, y: -80, scale: 0.88 };
 /**
  * The mini tutorial: a target for each player (in the middle, between the cards).
  * Throw a balloon at the target of your colour. width = size on screen.
@@ -323,7 +323,7 @@ export class KomedieScene extends Scene {
     this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
     this.load.text('km-balloon-svg', PATH + 'controllers/ballon.svg');
-    this.load.svg('km-sign', PATH + 'signs/sign.svg', { scale: RENDER_SCALE });
+    this.load.svg('km-sign', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-1', PATH + 'controllers/target-blue.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-2', PATH + 'controllers/target-red.svg', { scale: RENDER_SCALE });
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).

@@ -72,31 +72,6 @@ De Arduino-sketch staat in `hardware/kaboeko_mpu6050/`.
   Fantasie gebruikt dit ook. `T` gaat terug naar alleen de muis. Een echte
   controller neemt het over zodra die data stuurt. Avontuur heeft zijn eigen
   toetsenbordbesturing.
-- **Genrescherm:** twee handjes. Speler 1 = controller (+ spatie om te kiezen),
-  speler 2 = muis (gewoon klikken).
-- **Fantasiescherm:** de titel *Fantasie* en de twee bewegende props verdwijnen
-  vanzelf. Daarna verschijnen de spelersuitleg en het houten bord met het
-  speldoel. Dan worden de paraplu en de toverstaf meteen de cursors: speler 1
-  (controller) heeft de paraplu, speler 2 (muis) de toverstaf. De controllerknop
-  (of spatie) klapt de paraplu open of dicht. Eerst is er een mini-tutorial:
-  speler 1 opent de paraplu op een blauwe cirkel, speler 2 trekt een korte
-  stippellijn na. Als ze het allebei gedaan hebben, verdwijnen de bordjes, komt
-  "Hou je klaar!", 3, 2, 1 en "Start!", en start het spel vanzelf.
-  De heks gooit vliegende apen en gifflesjes; een blauwe cirkel toont waar ze
-  landen. Houdt speler 1 daar de open paraplu als de aanval aankomt, dan kaatst die
-  terug naar de heks en klapt de paraplu vanzelf dicht. Mist de paraplu, dan krijgt de heks wat leven terug. Speler 2 trekt met de toverstaf de
-  stippellijn van een spreuk na (rood = start). Boven de stippellijn staat een
-  quote-kaartje (zoals bij geschiedenis) met de spreuk en uit welk boek die komt.
-  Dan vuurt de spreuk op de heks. Zolang de paraplu open is,
-  kan speler 2 geen spreuk doen ("Wacht! De paraplu is open"). Elke treffer laat haar
-  levensbalk zakken. Bij nul verdwijnt de heks in rook, komt het
-  boek van geschiedenis tevoorschijn, dat even later vanzelf opengaat.
-  **Testen zonder controller:** speler 1 speelt met `ZQSD`/pijltjes en
-  `Spatie`/`Enter` (zie hierboven).
-  Spreuken staan in `src/scenes/fantasySpells.ts`, moeilijkheid bovenaan
-  `FantasyScene.ts` (`ATTACK`, `SPELL`, `DAMAGE`).
-- **Overal anders:** één cursor. Met controller volgt die de controller en
-  telt een trackpadklik op de plek van de controllercursor.
 
 ### Wijzen of kantelen (`CONTROL_MODE`)
 
