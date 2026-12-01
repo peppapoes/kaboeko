@@ -1,19 +1,35 @@
-<svg width="220" height="200" viewBox="0 0 220 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-<!-- Small sailboat for the voyage bar. White rim first (sticker style), then the boat on top. -->
-<g stroke="white" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
-<path d="M104 22 L104 142"/>
-<path d="M110 30 L170 128 L110 128 Z" fill="white"/>
-<path d="M98 46 L52 128 L98 128 Z" fill="white"/>
-<path d="M104 22 L134 32 L104 42 Z" fill="white"/>
-<path d="M24 138 L196 138 L174 178 L46 178 Z" fill="white"/>
+<svg width="230" height="210" viewBox="0 0 230 210" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Small pirate ship for the voyage bar. White rim first (sticker style), then the ship on top. -->
+<g stroke="white" stroke-width="18" stroke-linejoin="round" stroke-linecap="round" fill="white">
+<path d="M112 16 L112 146"/>
+<path d="M112 16 L152 28 L112 40 Z"/>
+<path d="M70 48 L154 48 L148 86 L76 86 Z"/>
+<path d="M76 94 L148 94 L152 134 L72 134 Z"/>
+<path d="M150 120 L196 120 L196 146 L150 146 Z"/>
+<path d="M18 142 L206 142 L184 190 L44 190 Z"/>
 </g>
-<path d="M104 22 L104 142" stroke="#7D4425" stroke-width="8" stroke-linecap="round"/>
-<path d="M104 22 L134 32 L104 42 Z" fill="#D23636"/>
-<path d="M110 30 L170 128 L110 128 Z" fill="#FFFFFF" stroke="#E8D5CC" stroke-width="3" stroke-linejoin="round"/>
-<path d="M98 46 L52 128 L98 128 Z" fill="#E8D5CC"/>
-<path d="M24 138 L196 138 L174 178 L46 178 Z" fill="#965E3F"/>
-<path d="M30 138 L190 138 L184 150 L36 150 Z" fill="#7D4425"/>
-<circle cx="80" cy="160" r="6" fill="#E8D5CC"/>
-<circle cx="110" cy="160" r="6" fill="#E8D5CC"/>
-<circle cx="140" cy="160" r="6" fill="#E8D5CC"/>
+<!-- Mast and the black flag with a skull -->
+<path d="M112 16 L112 146" stroke="#5C3018" stroke-width="8" stroke-linecap="round"/>
+<path d="M112 16 L152 28 L112 40 Z" fill="#03314E"/>
+<circle cx="125" cy="27" r="5.5" fill="white"/>
+<circle cx="123" cy="26.5" r="1.4" fill="#03314E"/>
+<circle cx="127.5" cy="26.5" r="1.4" fill="#03314E"/>
+<!-- Square sails, a bit patched -->
+<path d="M70 48 L154 48 L148 86 L76 86 Z" fill="#E8D5CC"/>
+<path d="M76 94 L148 94 L152 134 L72 134 Z" fill="#E8D5CC"/>
+<path d="M126 56 L142 56 L141 70 L127 70 Z" fill="#D9BFB2"/>
+<path d="M84 104 L98 104 L98 116 L84 116 Z" fill="#D9BFB2"/>
+<path d="M70 48 L154 48" stroke="#5C3018" stroke-width="5" stroke-linecap="round"/>
+<path d="M74 94 L150 94" stroke="#5C3018" stroke-width="5" stroke-linecap="round"/>
+<!-- Cabin at the back -->
+<path d="M150 120 L196 120 L196 146 L150 146 Z" fill="#7D4425"/>
+<rect x="164" y="127" width="16" height="12" rx="2" fill="#E9C46A"/>
+<!-- Hull -->
+<path d="M18 142 L206 142 L184 190 L44 190 Z" fill="#965E3F"/>
+<path d="M24 142 L200 142 L194 156 L30 156 Z" fill="#7D4425"/>
+<path d="M40 172 L190 172" stroke="#7D4425" stroke-width="4" stroke-linecap="round"/>
+<circle cx="72" cy="164" r="6" fill="#03314E"/>
+<circle cx="102" cy="164" r="6" fill="#03314E"/>
+<circle cx="132" cy="164" r="6" fill="#03314E"/>
+<circle cx="162" cy="164" r="6" fill="#03314E"/>
 </svg>

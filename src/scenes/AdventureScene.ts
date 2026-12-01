@@ -141,7 +141,12 @@ const PUDDLE_REACH = { x: 200, y: 170 };
 const HAND_START = { x: d(1210), y: d(986) };
 const BUCKET_START = { x: d(565), y: d(1150) };
 /** The player labels next to the bucket and the hand. */
-const LABEL_OFFSET = { bucket: { x: d(200), y: d(-182) }, hand: { x: d(207), y: d(-120) } };
+/** The bucket and the hand are this much of their drawn size (a bit smaller, so they cover less). */
+const TOOL_SCALE = 0.85;
+const LABEL_OFFSET = {
+  bucket: { x: d(200) * TOOL_SCALE, y: d(-182) * TOOL_SCALE },
+  hand: { x: d(207) * TOOL_SCALE, y: d(-120) * TOOL_SCALE },
+};
 const LABEL_WIDTH = 190;
 
 // Title and intro.
@@ -261,7 +266,7 @@ const ARRIVE_TIME = 5;
  * The voyage bar at the top: how far it still is to the island. A small boat sails
  * along on the water (the fill) to the chest at the end. x/y = the middle of the bar.
  */
-const VOYAGE_BAR = { x: GAME_WIDTH / 2, y: 118, width: 560, height: 20, border: 5, boatWidth: 92, chestWidth: 78 };
+const VOYAGE_BAR = { x: GAME_WIDTH / 2, y: 118, width: 560, height: 20, border: 5, boatWidth: 116, chestWidth: 78 };
 /** The water is the blue of the sea (the light blue of the other bars would vanish against the sky). */
 const VOYAGE_BAR_COLOR = { border: 0xffffff, track: 0x03314e, water: 0x3d9fd0 };
 /**
@@ -444,7 +449,11 @@ export class AdventureScene extends Scene {
     svg('av-cloud2', 'background/wolk02.svg');
     svg('av-chest-closed', 'background/schatkist-dicht.svg');
     svg('av-chest-open', 'background/schatkist-open.svg');
-    this.load.svg('av-boat-icon', PATH + 'controllers/bootje-klein.svg', { width: VOYAGE_BAR.boatWidth * RENDER_SCALE });
+    // bootje-klein.svg is 230 x 210.
+    this.load.svg('av-boat-icon', PATH + 'controllers/bootje-klein.svg', {
+      width: VOYAGE_BAR.boatWidth * RENDER_SCALE,
+      height: ((VOYAGE_BAR.boatWidth * 210) / 230) * RENDER_SCALE,
+    });
     this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
@@ -572,12 +581,12 @@ export class AdventureScene extends Scene {
       return image.setScale(LABEL_WIDTH / image.width);
     };
 
-    this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale(DESIGN / RENDER_SCALE);
+    this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.bucket = this.add
       .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('av-label-p1', LABEL_OFFSET.bucket)])
       .setDepth(DEPTH.tools);
 
-    this.handImage = this.add.image(0, 0, 'av-hand').setScale(DESIGN / RENDER_SCALE);
+    this.handImage = this.add.image(0, 0, 'av-hand').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.hand = this.add
       .container(HAND_START.x, HAND_START.y, [this.handImage, label('av-label-p2', LABEL_OFFSET.hand)])
       .setDepth(DEPTH.tools + 1);
@@ -1273,7 +1282,7 @@ export class AdventureScene extends Scene {
   private emptyBucket() {
     this.bucketFull = false;
     this.tweens.killTweensOf(this.bucketImage);
-    this.bucketImage.setTexture('av-bucket').setScale(DESIGN / RENDER_SCALE);
+    this.bucketImage.setTexture('av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
   /** Player 1's button (or a shake) while sailing or practising: throw the water overboard, wherever the bucket is. */
@@ -1374,7 +1383,7 @@ export class AdventureScene extends Scene {
     const { x, y } = this.handPosition();
     this.hand.setPosition(x, y);
     // A bit smaller while holding the wheel, like a closing hand.
-    this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN) / RENDER_SCALE);
+    this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
   // ---------------------------------------------------------------------------
@@ -1477,7 +1486,8 @@ export class AdventureScene extends Scene {
     const chest = this.add.image(B.width / 2 + 18, 4, 'av-chest-closed').setOrigin(0.5, 0.75);
     chest.setScale(B.chestWidth / chest.width);
     // The boat sits on the bar, its hull on the water.
-    const boat = this.add.image(left, B.height / 2 + 2, 'av-boat-icon').setOrigin(0.5, 1).setScale(1 / RENDER_SCALE);
+    const boat = this.add.image(left, B.height / 2 + 2, 'av-boat-icon').setOrigin(0.5, 1);
+    boat.setScale(B.boatWidth / boat.width);
     const bar = this.add.container(B.x, B.y, [frame, fill, chest, boat]).setDepth(DEPTH.hud);
     this.voyageBar = { bar, fill, boat };
     popIn(this, bar, { duration: 400 });
