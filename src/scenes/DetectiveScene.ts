@@ -155,7 +155,7 @@ const SUSPECTS: {
 }[] = [
   { key: 'dt-moriarty', file: 'characters/professor-moriarty.svg', height: 568, clues: { footprints: true, cloth: false, moustache: false } },
   { key: 'dt-wolf', file: 'characters/wolf.svg', height: 490, quote: 'quotes/quote-wolf.svg', clues: { footprints: false, cloth: false, moustache: false } },
-  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-emil.svg', clues: { footprints: true, cloth: true, moustache: true } },
+  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-grondijs.svg', clues: { footprints: true, cloth: true, moustache: true } },
   { key: 'dt-hook', file: 'characters/kapitein-haak.svg', height: 545, quote: 'quotes/quote-haak.svg', clues: { footprints: true, cloth: false, moustache: true } },
 ];
 
