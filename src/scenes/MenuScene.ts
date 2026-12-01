@@ -81,7 +81,7 @@ const GENRES: Genre[] = [
   genre('komedie', 'KomedieScene', 228, 495, 161.5, 1014, 1160),
   genre('geschiedenis', 'GeschiedenisScene', 639, 909, 228, 1034, 1170),
   genre('avontuur', 'AdventureScene', 1097, 601, 214, 1042, 1180),
-  genre('mysterie', 'DetectiveScene', 1505, 881, 176, 1006, 1170),
+  genre('detective', 'DetectiveScene', 1505, 881, 176, 1006, 1170),
   genre('fantasie', 'FantasyScene', 1922, 497, 232, 1017, 1160),
 ];
 
