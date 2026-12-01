@@ -113,10 +113,12 @@ const INTRO_SIGN = { key: 'gs-sign-archeoloog', file: 'tutorial/sign-archeoloog.
 /**
  * The mini tutorial, below the cards: player 1 digs away the sand spot, player 2
  * brushes the dust off the find. effort = how far (px) the tool has to move over it.
+ * barOffsetY (and barOffsetX) = where its progress bar goes, from its center
+ * (the find's bar is a bit to the left, so player 2's card doesn't cover it).
  */
 const PRACTICE = {
-  sand: { x: 640, y: 1040, width: 300, radius: 160, effort: 900 },
-  find: { key: 'gs-helmet', x: 1250, y: 1010, size: 300, dust: 3, dustSize: 110, radius: 70, effort: 450 },
+  sand: { x: 640, y: 1040, width: 300, radius: 160, effort: 900, barOffsetY: -170 },
+  find: { key: 'gs-helmet', x: 1250, y: 1010, size: 300, dust: 3, dustSize: 110, radius: 70, effort: 450, barOffsetY: -190, barOffsetX: -110 },
   waitText: { text: 'Probeer het eerst allebei even!', textOne: 'Probeer het eerst even!', y: 1215 },
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
@@ -222,6 +224,14 @@ interface Sign {
 
 type State = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'busy' | 'dig' | 'pickUp' | 'clean' | 'place' | 'done';
 
+/** A progress bar (see makeBar). */
+interface ProgressBar {
+  bar: GameObjects.Container;
+  fill: GameObjects.Graphics;
+  width: number;
+  color: number;
+}
+
 /** The mini tutorial in the intro. */
 interface Practice {
   /** Player 1: the sand spot (a few sand blobs together) and how much is dug away. */
@@ -233,6 +243,9 @@ interface Practice {
   waitText: GameObjects.Text;
   checks: GameObjects.Container[];
   done: { p1: boolean; p2: boolean };
+  /** The progress bars of player 1 (digging) and player 2 (brushing), once they have started. */
+  digBar?: ProgressBar;
+  brushBar?: ProgressBar;
   /** Where each tool was last frame (to know how far it moved). */
   last: { trowel?: PMath.Vector2; brush?: PMath.Vector2 };
 }
@@ -267,7 +280,7 @@ export class GeschiedenisScene extends Scene {
   private introTrowel?: GameObjects.Image;
   private practice?: Practice;
   /** The progress bar while digging or brushing (undefined when there is none). */
-  private progress?: { bar: GameObjects.Container; fill: GameObjects.Graphics; width: number; color: number };
+  private progress?: ProgressBar;
   /**
    * From the tutorial until the countdown is over: two players at the same time,
    * the trowel on player 1's pointer and the brush on the mouse (see updateSplitTools).
@@ -690,9 +703,14 @@ export class GeschiedenisScene extends Scene {
     const left = Math.max(1 - practice.dug / PRACTICE.sand.effort, 0);
     this.tweens.killTweensOf(sand);
     sand.setAlpha(left).setScale(0.6 + 0.4 * left);
+    // The bar above the sand spot, like in the game.
+    practice.digBar ??= this.makeBar(sand.x, sand.y + PRACTICE.sand.barOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.dig);
+    this.fillBar(practice.digBar, 1 - left);
     if (left > 0) return;
 
     practice.done.p1 = true;
+    this.finishBar(practice.digBar);
+    practice.digBar = undefined;
     this.addCheck(sand.x, sand.y, PLAYER_COLOR.p1);
     this.checkPracticeDone();
   }
@@ -710,9 +728,19 @@ export class GeschiedenisScene extends Scene {
       if (spot.dirt <= 0) spot.image.destroy();
     }
     practice.dust = practice.dust.filter((spot) => spot.dirt > 0);
+
+    // The bar above the find, like in the game (once they start brushing).
+    const dirtLeft = practice.dust.reduce((sum, spot) => sum + spot.dirt, 0);
+    const total = PRACTICE.find.dust * PRACTICE.find.effort;
+    if (!practice.brushBar && dirtLeft < total) {
+      practice.brushBar = this.makeBar(find.x + PRACTICE.find.barOffsetX, find.y + PRACTICE.find.barOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.clean);
+    }
+    if (practice.brushBar) this.fillBar(practice.brushBar, 1 - dirtLeft / total);
     if (practice.dust.length > 0) return;
 
     practice.done.p2 = true;
+    if (practice.brushBar) this.finishBar(practice.brushBar);
+    practice.brushBar = undefined;
     // A small "clean!" pop, like in the game.
     this.tweens.add({ targets: find, scale: 1.1, duration: 150, yoyo: true });
     this.addCheck(find.x, find.y - PRACTICE.find.size / 2, PLAYER_COLOR.p2);
@@ -751,6 +779,8 @@ export class GeschiedenisScene extends Scene {
     const practice = this.practice;
     this.practice = undefined;
     if (!practice) return;
+    practice.digBar?.bar.destroy();
+    practice.brushBar?.bar.destroy();
     for (const object of [practice.sand, practice.find, practice.waitText, ...practice.checks]) {
       this.tweens.killTweensOf(object);
       this.tweens.add({ targets: object, alpha: 0, scale: object.scale * 0.6, duration: 300, onComplete: () => object.destroy() });
@@ -1182,9 +1212,8 @@ export class GeschiedenisScene extends Scene {
   // Progress bar (digging and brushing)
   // ---------------------------------------------------------------------------
 
-  /** An empty progress bar pops up, centered on (x, y); color = its fill. */
-  private showProgress(x: number, y: number, width: number, color: number) {
-    this.progress?.bar.destroy();
+  /** A new, empty progress bar pops up, centered on (x, y); color = its fill. */
+  private makeBar(x: number, y: number, width: number, color: number): ProgressBar {
     const { height, border } = PROGRESS_BAR;
     const left = -width / 2;
     const frame = this.add
@@ -1199,14 +1228,12 @@ export class GeschiedenisScene extends Scene {
     const bar = this.add
       .container(PMath.Clamp(x, margin, GAME_WIDTH - margin), y, [frame, fill])
       .setDepth(DEPTH.quote);
-    this.progress = { bar, fill, width, color };
     popIn(this, bar, { duration: 250 });
+    return { bar, fill, width, color };
   }
 
-  /** Fill the bar to fraction (0 = empty, 1 = full). */
-  private drawProgress(fraction: number) {
-    const progress = this.progress;
-    if (!progress) return;
+  /** Fill a bar to fraction (0 = empty, 1 = full). */
+  private fillBar(progress: ProgressBar, fraction: number) {
     const { height } = PROGRESS_BAR;
     const width = progress.width * PMath.Clamp(fraction, 0, 1);
     progress.fill.clear();
@@ -1217,11 +1244,8 @@ export class GeschiedenisScene extends Scene {
   }
 
   /** Done: the bar fills up, gives a little bounce and fades away. */
-  private hideProgress() {
-    const progress = this.progress;
-    if (!progress) return;
-    this.drawProgress(1);
-    this.progress = undefined;
+  private finishBar(progress: ProgressBar) {
+    this.fillBar(progress, 1);
     const { bar } = progress;
     // It may still be popping in.
     this.tweens.killTweensOf(bar);
@@ -1234,6 +1258,22 @@ export class GeschiedenisScene extends Scene {
       onComplete: () =>
         this.tweens.add({ targets: bar, alpha: 0, delay: 150, duration: 250, onComplete: () => bar.destroy() }),
     });
+  }
+
+  /** The game's one bar (digging or brushing). */
+  private showProgress(x: number, y: number, width: number, color: number) {
+    this.progress?.bar.destroy();
+    this.progress = this.makeBar(x, y, width, color);
+  }
+
+  private drawProgress(fraction: number) {
+    if (this.progress) this.fillBar(this.progress, fraction);
+  }
+
+  private hideProgress() {
+    if (!this.progress) return;
+    this.finishBar(this.progress);
+    this.progress = undefined;
   }
 
   /** The quote of a clean find pops up next to it (e.g. "Rare jongens, die Kaboeko lezertjes..."). */

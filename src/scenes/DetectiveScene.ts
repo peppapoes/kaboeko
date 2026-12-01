@@ -8,9 +8,9 @@ import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet'
 import { loadSvgParts } from '../svgParts';
 
 /*
- * Minigame "detectieve".
+ * Minigame "detective".
  *
- *  0. Title: "DETECTIEVE" with the letters falling in one by one, then the
+ *  0. Title: "DETECTIVE" with the letters falling in one by one, then the
  *     net and the magnifying glass come in.
  *  1. Intro: the title goes, the tools move to their player's card, and the
  *     cards and the sign come up. Then a mini tutorial: the glass and net become
@@ -38,8 +38,8 @@ const PATH = 'assets/minigame-mysterie/';
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
 
-/** Center of the letters of "DETECTIEVE" inside detectieve.svg (in SVG pixels). */
-const TITLE_SVG_CENTER = { x: 933, y: 370 };
+/** Center of the letters of "DETECTIVE" inside detective.svg (in SVG pixels). */
+const TITLE_SVG_CENTER = { x: 837, y: 371 };
 /** The title on the title screen (in the intro it goes away). */
 const TITLE_BIG = { x: 965, y: 588, scale: 0.89 };
 /** Time between two letters falling in. */
@@ -70,6 +70,11 @@ const PRACTICE = {
   clue: { key: 'dt-clue-moustache', x: 650, y: 1040, width: 150 },
   suspect: { key: 'dt-wolf', minX: 1080, maxX: 1360, y: 1210, height: 330, time: 2600 },
   waitText: { text: 'Probeer het eerst allebei even!', y: 1235 },
+  /**
+   * When player 1 doesn't find the clue: after `delay` ms it lights up (`blinks` times,
+   * each `time` ms up and down, with a white glow of `glowSize` px), then again every `every` ms.
+   */
+  hint: { delay: 6000, every: 4500, time: 450, blinks: 2, glowSize: 130 },
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
 };
@@ -283,6 +288,9 @@ interface Practice {
   done: { p1: boolean; p2: boolean };
   /** Is the glass on the clue? */
   hover: boolean;
+  /** The white glow under the clue when it lights up, and how much it lights up now (0 to 1). */
+  glow: GameObjects.Graphics;
+  shine: number;
 }
 
 interface ClueState {
@@ -350,7 +358,7 @@ export class DetectiveScene extends Scene {
     this.load.svg(SIGN.key, PATH + SIGN.file, { scale: RENDER_SCALE });
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts).
-    this.load.text('dt-title', PATH + 'background/detectieve.svg');
+    this.load.text('dt-title', PATH + 'background/detective.svg');
     // Shared with the geschiedenis game.
     this.load.image('dt-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
@@ -666,7 +674,21 @@ export class DetectiveScene extends Scene {
       .setAlpha(0);
     this.tweens.add({ targets: waitText, alpha: 1, duration: 400, delay: 500 });
 
-    this.practice = { clue, suspect, walk, bounce, waitText, checks: [], done: { p1: false, p2: false }, hover: false };
+    // A soft white glow under the clue, for when it lights up (see flashClue).
+    const H = PRACTICE.hint;
+    const glow = this.add
+      .graphics({ x: C.x, y: C.y })
+      .fillStyle(0xffffff, 0.25)
+      .fillCircle(0, 0, H.glowSize / 2)
+      .fillStyle(0xffffff, 0.45)
+      .fillCircle(0, 0, H.glowSize / 3)
+      .setDepth(DEPTH.content - 0.1)
+      .setAlpha(0);
+
+    this.practice = { clue, suspect, walk, bounce, waitText, checks: [], done: { p1: false, p2: false }, hover: false, glow, shine: 0 };
+    // Player 1 doesn't find the clue: after a while it lights up.
+    const practice = this.practice;
+    this.time.delayedCall(H.delay, () => this.flashClue(practice));
   }
 
   /** Tutorial, every frame: the clue shows as the glass comes near, and grows when the glass is on it. */
@@ -676,7 +698,9 @@ export class DetectiveScene extends Scene {
     const { full, none } = CLUE_HOVER.reveal;
     const { clue } = practice;
     const distance = distanceToRect(glass, clue.getData('bounds') as Geom.Rectangle);
-    clue.setAlpha(PMath.Clamp((none - distance) / (none - full), 0, 1));
+    // Shows as the glass comes near, or while it lights up as a hint.
+    clue.setAlpha(Math.max(PMath.Clamp((none - distance) / (none - full), 0, 1), practice.shine));
+    practice.glow.setAlpha(practice.shine).setScale(0.8 + 0.3 * practice.shine);
     const hover = distance <= CLUE_HOVER.distance;
     if (hover === practice.hover) return;
     practice.hover = hover;
@@ -697,6 +721,8 @@ export class DetectiveScene extends Scene {
     if ((isPlayer1 || !controller) && practice.hover && !practice.done.p1) {
       practice.done.p1 = true;
       practice.hover = false;
+      practice.shine = 0;
+      this.tweens.add({ targets: practice.glow, alpha: 0, duration: 200 });
       const { clue } = practice;
       this.tweens.killTweensOf(clue);
       clue.setAlpha(1);
@@ -749,12 +775,38 @@ export class DetectiveScene extends Scene {
     this.practice?.checks.push(check);
   }
 
+  /**
+   * Hint for player 1: the hidden clue lights up a few times (with a white glow),
+   * then again a while later, until it's found. practiceClue draws it.
+   */
+  private flashClue(practice: Practice) {
+    if (this.practice !== practice || practice.done.p1) return;
+    const H = PRACTICE.hint;
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: H.time,
+      yoyo: true,
+      repeat: H.blinks - 1,
+      ease: 'Sine.InOut',
+      onUpdate: (tween) => {
+        if (!practice.done.p1) practice.shine = tween.getValue() ?? 0;
+      },
+      onComplete: () => {
+        practice.shine = 0;
+        this.time.delayedCall(H.every, () => this.flashClue(practice));
+      },
+    });
+  }
+
   private removePractice() {
     const practice = this.practice;
     this.practice = undefined;
     if (!practice) return;
     practice.walk.stop();
     practice.bounce.stop();
+    practice.shine = 0;
+    practice.glow.destroy();
     for (const object of [practice.clue, practice.suspect, practice.waitText, ...practice.checks]) {
       this.tweens.killTweensOf(object);
       this.tweens.add({ targets: object, alpha: 0, scale: object.scale * 0.6, duration: 300, onComplete: () => object.destroy() });
