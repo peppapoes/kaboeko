@@ -1,7 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
@@ -31,8 +31,9 @@ import { Sea, SEA, waveY } from './adventureSea';
  *       obstacles. Hold the mouse button and drag in a circle (or click once to
  *       grab and click again to let go).
  *     No game over: a hit shakes the boat and splashes extra water in.
- *  2. After VOYAGE_TIME the island comes closer. A press or click (either
- *     player) opens the treasure chest; the book comes out and opens.
+ *  2. After VOYAGE_TIME the island comes closer; the bucket and the red hand go
+ *     and the normal hands come back. A press or click (either player) opens the
+ *     treasure chest; the book comes out and opens.
  *
  * Players: player 1 = controller, player 2 = mouse (or player 2's controller).
  * Testing without a controller: player 1 on the keyboard (ZQSD/arrows to move,
@@ -140,7 +141,12 @@ const PUDDLE_REACH = { x: 200, y: 170 };
 const HAND_START = { x: d(1210), y: d(986) };
 const BUCKET_START = { x: d(565), y: d(1150) };
 /** The player labels next to the bucket and the hand. */
-const LABEL_OFFSET = { bucket: { x: d(200), y: d(-182) }, hand: { x: d(207), y: d(-120) } };
+/** The bucket and the hand are this much of their drawn size (a bit smaller, so they cover less). */
+const TOOL_SCALE = 0.85;
+const LABEL_OFFSET = {
+  bucket: { x: d(200) * TOOL_SCALE, y: d(-182) * TOOL_SCALE },
+  hand: { x: d(207) * TOOL_SCALE, y: d(-120) * TOOL_SCALE },
+};
 const LABEL_WIDTH = 190;
 
 // Title and intro.
@@ -255,6 +261,14 @@ const CHEST_BOOK = { x: d(1083), y: d(575) + ISLAND_DOWN };
 const ARRIVE_BOAT_DROP = d(520);
 /** How long (seconds) the island takes to come closer. */
 const ARRIVE_TIME = 5;
+
+/**
+ * The voyage bar at the top: how far it still is to the island. A small boat sails
+ * along on the water (the fill) to the chest at the end. x/y = the middle of the bar.
+ */
+const VOYAGE_BAR = { x: GAME_WIDTH / 2, y: 118, width: 560, height: 20, border: 5, boatWidth: 116, chestWidth: 78 };
+/** The water is the blue of the sea (the light blue of the other bars would vanish against the sky). */
+const VOYAGE_BAR_COLOR = { border: 0xffffff, track: 0x03314e, water: 0x3d9fd0 };
 /**
  * The island comes closer between the waves, like a wave itself (0 = horizon, 1 = off the screen).
  * When it stops, the wave in front of it is always here: below the chest, over the island's bottom
@@ -281,6 +295,8 @@ const DEPTH = {
   clouds: 1,
   boat: 20,
   splash: 22,
+  /** The voyage bar at the top. */
+  hud: 26,
   overlay: 30,
   book: 31,
   intro: 35,
@@ -414,6 +430,8 @@ export class AdventureScene extends Scene {
   // Ending
   private island?: GameObjects.Container;
   private chest?: GameObjects.Image;
+  /** The voyage bar while sailing (see showVoyageBar). */
+  private voyageBar?: { bar: GameObjects.Container; fill: GameObjects.Graphics; boat: GameObjects.Image };
   private arriveTime = 0;
   /** How close the island is, and where it will stop (see SHORE_WAVE_P). */
   private islandP = 0;
@@ -431,6 +449,11 @@ export class AdventureScene extends Scene {
     svg('av-cloud2', 'background/wolk02.svg');
     svg('av-chest-closed', 'background/schatkist-dicht.svg');
     svg('av-chest-open', 'background/schatkist-open.svg');
+    // bootje-klein.svg is 230 x 210.
+    this.load.svg('av-boat-icon', PATH + 'controllers/bootje-klein.svg', {
+      width: VOYAGE_BAR.boatWidth * RENDER_SCALE,
+      height: ((VOYAGE_BAR.boatWidth * 210) / 230) * RENDER_SCALE,
+    });
     this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
@@ -469,6 +492,7 @@ export class AdventureScene extends Scene {
     this.practice = undefined;
     this.time0 = 0;
     this.voyageTime = 0;
+    this.voyageBar = undefined;
     this.boatX = 0;
     this.sink = 0;
     this.boatDrop = BOAT_HIDDEN_DROP;
@@ -557,12 +581,12 @@ export class AdventureScene extends Scene {
       return image.setScale(LABEL_WIDTH / image.width);
     };
 
-    this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale(DESIGN / RENDER_SCALE);
+    this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.bucket = this.add
       .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('av-label-p1', LABEL_OFFSET.bucket)])
       .setDepth(DEPTH.tools);
 
-    this.handImage = this.add.image(0, 0, 'av-hand').setScale(DESIGN / RENDER_SCALE);
+    this.handImage = this.add.image(0, 0, 'av-hand').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.hand = this.add
       .container(HAND_START.x, HAND_START.y, [this.handImage, label('av-label-p2', LABEL_OFFSET.hand)])
       .setDepth(DEPTH.tools + 1);
@@ -896,6 +920,7 @@ export class AdventureScene extends Scene {
           image.setVisible(true);
           popIn(this, image, { duration: 350 });
         });
+        this.showVoyageBar();
       }),
     );
   }
@@ -944,7 +969,10 @@ export class AdventureScene extends Scene {
       if (this.state === 'tutorial') this.updateTutorial(dt);
       return;
     }
-    if (this.state === 'sailing') this.voyageTime += dt;
+    if (this.state === 'sailing') {
+      this.voyageTime += dt;
+      this.updateVoyageBar(this.voyageTime / CONFIG.VOYAGE_TIME);
+    }
 
     this.updateWheel(dt);
     // How far the waves come closer this frame. At the island they stop (the boat has arrived).
@@ -1254,7 +1282,7 @@ export class AdventureScene extends Scene {
   private emptyBucket() {
     this.bucketFull = false;
     this.tweens.killTweensOf(this.bucketImage);
-    this.bucketImage.setTexture('av-bucket').setScale(DESIGN / RENDER_SCALE);
+    this.bucketImage.setTexture('av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
   /** Player 1's button (or a shake) while sailing or practising: throw the water overboard, wherever the bucket is. */
@@ -1355,7 +1383,7 @@ export class AdventureScene extends Scene {
     const { x, y } = this.handPosition();
     this.hand.setPosition(x, y);
     // A bit smaller while holding the wheel, like a closing hand.
-    this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN) / RENDER_SCALE);
+    this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
   // ---------------------------------------------------------------------------
@@ -1411,8 +1439,12 @@ export class AdventureScene extends Scene {
     this.arriveTime = 0;
     this.grab = undefined;
 
+    this.finishVoyageBar();
     // No more water: the bucket empties and the puddles dry up.
     this.emptyBucket();
+    // The bucket and the red hand are done: the normal hands come back (to open the chest).
+    this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 400 });
+    this.pointers.show();
     const puddles = this.puddles;
     this.puddles = [];
     puddles.forEach((puddle) => {
@@ -1434,6 +1466,65 @@ export class AdventureScene extends Scene {
     const gap = PMath.Wrap(SHORE_WAVE_P - this.sea.progress(0), 0, spacing);
     this.islandStopP = SHORE_WAVE_P - spacing + PMath.Wrap(gap - SHORE_WAVE_P, 0, spacing);
     this.placeIsland();
+  }
+
+  // ---------------------------------------------------------------------------
+  // The voyage bar
+  // ---------------------------------------------------------------------------
+
+  /** The bar at the top pops in: water (empty for now), the boat at the start, the chest at the end. */
+  private showVoyageBar() {
+    const B = VOYAGE_BAR;
+    const left = -B.width / 2;
+    const frame = this.add
+      .graphics()
+      .fillStyle(VOYAGE_BAR_COLOR.border, 1)
+      .fillRoundedRect(left - B.border, -B.height / 2 - B.border, B.width + B.border * 2, B.height + B.border * 2, B.height / 2 + B.border)
+      .fillStyle(VOYAGE_BAR_COLOR.track, 1)
+      .fillRoundedRect(left, -B.height / 2, B.width, B.height, B.height / 2);
+    const fill = this.add.graphics();
+    const chest = this.add.image(B.width / 2 + 18, 4, 'av-chest-closed').setOrigin(0.5, 0.75);
+    chest.setScale(B.chestWidth / chest.width);
+    // The boat sits on the bar, its hull on the water.
+    const boat = this.add.image(left, B.height / 2 + 2, 'av-boat-icon').setOrigin(0.5, 1);
+    boat.setScale(B.boatWidth / boat.width);
+    const bar = this.add.container(B.x, B.y, [frame, fill, chest, boat]).setDepth(DEPTH.hud);
+    this.voyageBar = { bar, fill, boat };
+    popIn(this, bar, { duration: 400 });
+    this.updateVoyageBar(0);
+  }
+
+  /** The water fills up to how far the voyage is (0 to 1), and the boat sails along, rocking on the waves. */
+  private updateVoyageBar(fraction: number) {
+    const voyage = this.voyageBar;
+    if (!voyage) return;
+    const B = VOYAGE_BAR;
+    const width = B.width * PMath.Clamp(fraction, 0, 1);
+    voyage.fill.clear();
+    if (width > 0) {
+      voyage.fill
+        .fillStyle(VOYAGE_BAR_COLOR.water, 1)
+        .fillRoundedRect(-B.width / 2, -B.height / 2, Math.max(width, B.height), B.height, B.height / 2);
+    }
+    voyage.boat
+      .setX(-B.width / 2 + width)
+      .setY(B.height / 2 + 2 + Math.sin(this.time0 * 3) * 3)
+      .setAngle(Math.sin(this.time0 * 2.2) * 6);
+  }
+
+  /** Arrived: the water fills up, the boat hops at the chest, then the bar goes. */
+  private finishVoyageBar() {
+    const voyage = this.voyageBar;
+    if (!voyage) return;
+    this.voyageBar = undefined;
+    const B = VOYAGE_BAR;
+    voyage.fill
+      .clear()
+      .fillStyle(VOYAGE_BAR_COLOR.water, 1)
+      .fillRoundedRect(-B.width / 2, -B.height / 2, B.width, B.height, B.height / 2);
+    voyage.boat.setX(B.width / 2).setAngle(0);
+    this.tweens.add({ targets: voyage.boat, y: voyage.boat.y - 24, duration: 200, yoyo: true, repeat: 1, ease: 'Quad.Out' });
+    this.tweens.add({ targets: voyage.bar, alpha: 0, delay: 1000, duration: 500, onComplete: () => voyage.bar.destroy() });
   }
 
   /** The island comes closer, together with the waves. Returns how far the waves move this frame. */
@@ -1512,8 +1603,6 @@ export class AdventureScene extends Scene {
 
   /** The book grows, then opens (squash shut, then the open book with the recommendations). */
   private openBook(book: GameObjects.Image) {
-    // The bucket and the hand make room for the book.
-    this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 300 });
     const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(DEPTH.overlay).setAlpha(0);
     this.tweens.add({ targets: overlay, alpha: 0.55, duration: 500 });
 
@@ -1535,6 +1624,8 @@ export class AdventureScene extends Scene {
             // The open book with the recommendations takes over.
             book.destroy();
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+            void addEndButton(this, DEPTH.book + 1, this.backButton);
             this.finish();
           },
         });
@@ -1544,8 +1635,7 @@ export class AdventureScene extends Scene {
 
   private finish() {
     this.state = 'done';
-    // The normal hands come back (to click the back button).
-    this.pointers.show();
+    // (The normal hands are back since the arrival.)
     this.backButton.setDepth(DEPTH.backButton);
   }
 }

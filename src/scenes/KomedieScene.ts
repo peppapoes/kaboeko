@@ -1,7 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
@@ -166,8 +166,12 @@ const FLY = { x: 820, y: 640, rangeX: 420, rangeY: 130 };
  * rope = distance from there to the bar (game pixels). The bar passes the middle at y + rope.
  */
 const TRAPEZE = { x: GAME_WIDTH / 2, y: -1300, rope: 1920 };
-/** In swing.svg (shown at its own size): the middle between the ropes, the top of the bar, and the ropes. */
-const SWING_SVG = { width: 309, height: 663, ropesX: 153, barY: 607, ropeLefts: [38.4, 255.5], ropeWidth: 12.5, color: 0x41a1c5 };
+/**
+ * swing.svg (302 x 1029): the middle between the ropes, the top of the bar, and where the
+ * ropes start at the top (their middles), their width and colour. scale = how big it is
+ * shown, compared to its own size.
+ */
+const SWING_SVG = { width: 302, height: 1029, ropesX: 152, barY: 990, ropeXs: [25, 279], ropeWidth: 12, color: 0xead323, scale: 1.15 };
 /** The quote sign hangs from the top (its post goes up off the screen). */
 const QUOTE_SIGN = { x: GAME_WIDTH / 2, y: -14, width: 700 };
 /** Quote bubble after a hit, next to the character (up and to the left, like in the design). */
@@ -199,14 +203,13 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
   stamp: 'komedie',
   // Wider than the others: the tabs on the right.
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2122, fileHeight: 1417 },
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2137, fileHeight: 1417 },
   books: recommendations.komedie,
 };
 
 /** Draw order (higher = on top). */
 const DEPTH = {
   background: 0,
-  tent: 1,
   decor: 2,
   actors: 3,
   content: 5,
@@ -280,6 +283,8 @@ interface Actor {
 }
 
 export class KomedieScene extends Scene {
+  /** The back button (top left), to press it when the end book is left alone. */
+  private backButton?: GameObjects.Image;
   private state: State = 'title';
   private letters: GameObjects.Image[] = [];
   /** The red balloon of the title and intro (player 2). */
@@ -314,7 +319,6 @@ export class KomedieScene extends Scene {
   }
 
   preload() {
-    this.load.image('km-background', PATH + 'background/background.jpg');
     this.load.image('km-tent', PATH + 'background/background-color.png');
     this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
@@ -378,7 +382,8 @@ export class KomedieScene extends Scene {
     this.practice = undefined;
     this.aiming = false;
 
-    this.add.image(0, 0, 'km-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
+    // The circus tent of the game, already on the title and intro screens.
+    this.add.image(0, 0, 'km-tent').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
 
     // The players' hands as the cursor (during the game: the aims instead).
     this.pointers = new PlayerPointers(this);
@@ -444,6 +449,7 @@ export class KomedieScene extends Scene {
         this.cameras.main.fadeOut(400, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene', { skipTitle: true }));
       });
+    this.backButton = button;
     popIn(this, button, { delay: 300 });
   }
 
@@ -739,7 +745,7 @@ export class KomedieScene extends Scene {
   // Start of the game
   // ---------------------------------------------------------------------------
 
-  /** The intro goes (sign, cards, tutorial), the circus tent comes, then the countdown. */
+  /** The intro goes (sign, cards, tutorial), the podium comes, then the countdown. */
   private startGame() {
     this.state = 'busy';
     this.removePractice();
@@ -755,10 +761,6 @@ export class KomedieScene extends Scene {
       }
     });
 
-    // The circus tent.
-    const tent = this.add.image(0, 0, 'km-tent').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.tent);
-    tent.setAlpha(0);
-    this.tweens.add({ targets: tent, alpha: 1, duration: 700, delay: 300 });
 
     this.cannon = this.add.image(CANNON.x, CANNON.y, 'km-cannon').setDepth(DEPTH.decor);
     this.cannon.setScale(CANNON.width / this.cannon.width);
@@ -840,16 +842,16 @@ export class KomedieScene extends Scene {
         baseY = height / 2;
         break;
       case 'swing': {
-        // The trapeze at its own size, with the bar `rope` below the point it hangs from.
-        const top = TRAPEZE.rope - SWING_SVG.barY;
-        prop = this.add.image(0, top, 'km-swing').setOrigin(SWING_SVG.ropesX / SWING_SVG.width, 0);
-        prop.setScale(SWING_SVG.height / prop.height);
-        // Longer ropes, up to the hanging point (white sticker edge + blue, like in swing.svg).
-        ropes = this.add.graphics();
-        for (const left of SWING_SVG.ropeLefts) {
-          const x = left - SWING_SVG.ropesX;
-          ropes.fillStyle(0xffffff, 1).fillRect(x - 9, 0, SWING_SVG.ropeWidth + 18, top + 4);
-          ropes.fillStyle(SWING_SVG.color, 1).fillRect(x, 0, SWING_SVG.ropeWidth, top + 4);
+        // The trapeze (SWING_SVG.scale x its own size), with the bar `rope` below the point it hangs from.
+        const S = SWING_SVG;
+        const top = TRAPEZE.rope - S.barY * S.scale;
+        prop = this.add.image(0, top, 'km-swing').setOrigin(S.ropesX / S.width, 0);
+        prop.setScale((S.height * S.scale) / prop.height);
+        // Longer ropes, up to the hanging point (yellow, like in swing.svg).
+        ropes = this.add.graphics().fillStyle(S.color, 1);
+        const ropeWidth = S.ropeWidth * S.scale;
+        for (const ropeX of S.ropeXs) {
+          ropes.fillRect((ropeX - S.ropesX) * S.scale - ropeWidth / 2, 0, ropeWidth, top + 4);
         }
         // Lying over the bar: the bar crosses the lower quarter of the character.
         baseY = TRAPEZE.rope + height * 0.25;
@@ -1615,6 +1617,8 @@ export class KomedieScene extends Scene {
             // ...and the open book with the recommendations takes over.
             book.destroy();
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
+            // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+            void addEndButton(this, DEPTH.book + 1, this.backButton);
             this.finish();
           },
         });

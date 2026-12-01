@@ -1,6 +1,6 @@
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
@@ -26,7 +26,7 @@ import { loadSvgParts } from '../svgParts';
  *       is on them). Caught = to a row at the bottom.
  *  3. Accusation: the 4 suspects in a row and the notebook with the clues.
  *     Click on the one you think is the thief. Wrong = try again.
- *  4. The thief (the man with the bowler hat) drops the stolen book.
+ *  4. The thief (Meneer Grondijs, the man with the bowler hat) drops the stolen book.
  *
  * Controls: player 1 = controller, player 2 = mouse/trackpad. Without a
  * controller both tools follow the mouse, so one person can test it.
@@ -94,7 +94,7 @@ const BOOK_PAGES: BookPages = {
   subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
   stamp: 'mysterie',
   // Taller than the others: the notes sticking out at the top.
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1440, offsetY: 13 },
+  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1508, offsetY: 43 },
   books: recommendations.mysterie,
 };
 
@@ -155,7 +155,7 @@ const SUSPECTS: {
 }[] = [
   { key: 'dt-moriarty', file: 'characters/professor-moriarty.svg', height: 568, clues: { footprints: true, cloth: false, moustache: false } },
   { key: 'dt-wolf', file: 'characters/wolf.svg', height: 490, quote: 'quotes/quote-wolf.svg', clues: { footprints: false, cloth: false, moustache: false } },
-  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-emil.svg', clues: { footprints: true, cloth: true, moustache: true } },
+  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-grondijs.svg', clues: { footprints: true, cloth: true, moustache: true } },
   { key: 'dt-hook', file: 'characters/kapitein-haak.svg', height: 545, quote: 'quotes/quote-haak.svg', clues: { footprints: true, cloth: false, moustache: true } },
 ];
 
@@ -177,8 +177,8 @@ const ENDING = {
   thief: { x: 380, y: 1160, height: 930 },
   quote: { x: 840, y: 280, width: 610 },
   sign: { key: 'dt-sign-proficiat', file: 'signs/sign-proficiat.svg', x: 1410, bottomY: GAME_HEIGHT + 60, width: 780 },
-  /** Time before the thief drops the book (ms). */
-  bookDelay: 2200,
+  /** Time before the thief drops the book (ms): long enough to read his quote and the sign. */
+  bookDelay: 5500,
 };
 
 /**
@@ -273,7 +273,6 @@ type State =
   | 'intro'
   | 'tutorial'
   | 'search'
-  | 'notebook'
   | 'accuse'
   | 'done';
 
@@ -309,6 +308,8 @@ interface SuspectState {
 }
 
 export class DetectiveScene extends Scene {
+  /** The back button (top left), to press it when the end book is left alone. */
+  private backButton?: GameObjects.Image;
   private state: State = 'title';
   private letters: { image: GameObjects.Image; svgX: number; svgY: number }[] = [];
   private net?: GameObjects.Image;
@@ -329,6 +330,11 @@ export class DetectiveScene extends Scene {
   private notebook?: GameObjects.Container;
   /** The clue under the magnifying glass (search). */
   private hoverClue?: ClueState;
+  /**
+   * A found clue is going into the notebook: player 1 waits until it is in, but
+   * player 2 can go on catching suspects in the meantime.
+   */
+  private notebookBusy = false;
   /** Search cards: shown once each; the one that is up now. */
   private seenSearchCard = { p1: false, p2: false };
   private searchCard: Partial<Record<'p1' | 'p2', GameObjects.Image>> = {};
@@ -418,6 +424,7 @@ export class DetectiveScene extends Scene {
     this.accuseChoice = {};
     this.choiceHands = {};
     this.hoverClue = undefined;
+    this.notebookBusy = false;
     this.seenSearchCard = { p1: false, p2: false };
     this.searchCard = {};
     this.practice = undefined;
@@ -462,6 +469,7 @@ export class DetectiveScene extends Scene {
         this.cameras.main.fadeOut(400, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene', { skipTitle: true }));
       });
+    this.backButton = button;
     popIn(this, button, { delay: 300 });
   }
 
@@ -938,7 +946,7 @@ export class DetectiveScene extends Scene {
     this.glassTool.setPosition(glass.x, glass.y);
     this.netTool.setPosition(net.x, net.y);
 
-    if (this.state === 'search') this.searchClues(glass);
+    if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
     else if (this.state === 'tutorial') this.practiceClue(glass);
   }
 
@@ -975,8 +983,7 @@ export class DetectiveScene extends Scene {
     clue.found = true;
     this.hoverClue = undefined;
     this.foundCount++;
-    this.state = 'notebook';
-    this.pauseSuspect(true);
+    this.notebookBusy = true;
 
     this.hideSearchCard('p1');
 
@@ -1014,8 +1021,7 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(2300, () => {
       this.tweens.add({ targets: notebook, ...NOTEBOOK.corner, duration: 500, ease: 'Cubic.InOut' });
       this.time.delayedCall(500, () => {
-        this.state = 'search';
-        this.pauseSuspect(false);
+        this.notebookBusy = false;
         this.checkSearchDone();
       });
     });
@@ -1079,7 +1085,7 @@ export class DetectiveScene extends Scene {
 
   /** The next suspect shows up somewhere in the library. */
   private walkNext() {
-    if (this.state !== 'search' && this.state !== 'notebook') return;
+    if (this.state !== 'search') return;
     const suspect = this.walkQueue.shift();
     if (!suspect) return;
     this.walking = suspect;
@@ -1167,15 +1173,6 @@ export class DetectiveScene extends Scene {
   }
 
   /** Stop / go on with the suspect's movement (while the notebook is open). */
-  private pauseSuspect(pause: boolean) {
-    const image = this.walking?.image;
-    if (!image) return;
-    for (const tween of this.tweens.getTweensOf(image)) {
-      if (pause) tween.pause();
-      else tween.resume();
-    }
-  }
-
   /**
    * A click. Player 1 (controller button) finds the clue under the glass;
    * player 2 (mouse) throws the net. Without a controller, the mouse does both.
@@ -1187,7 +1184,7 @@ export class DetectiveScene extends Scene {
     if (this.state === 'tutorial') {
       this.practiceSelect(isPlayer1);
     } else if (this.state === 'search') {
-      if ((isPlayer1 || !controller) && this.hoverClue) {
+      if ((isPlayer1 || !controller) && this.hoverClue && !this.notebookBusy) {
         this.findClue(this.hoverClue);
         return;
       }
@@ -1302,7 +1299,8 @@ export class DetectiveScene extends Scene {
   }
 
   private checkSearchDone() {
-    if (this.state !== 'search') return;
+    // Wait for the last clue to be in the notebook.
+    if (this.state !== 'search' || this.notebookBusy) return;
     if (this.foundCount < CLUES.length || this.caughtCount < SUSPECTS.length) return;
     this.state = 'busy';
     this.time.delayedCall(900, () => this.buildAccusation());
@@ -1523,6 +1521,8 @@ export class DetectiveScene extends Scene {
     if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
     void showBookPages(this, BOOK_PAGES, DEPTH.message + 1);
+    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
+    void addEndButton(this, DEPTH.message + 2, this.backButton);
 
     // The back button goes on top, so it can be seen and clicked.
     this.children.list

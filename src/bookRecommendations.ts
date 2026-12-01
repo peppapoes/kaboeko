@@ -1,5 +1,6 @@
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
+import { inputManager } from './input/InputManager';
 
 /*
  * The open book at the end of every minigame: four book recommendations, with
@@ -250,4 +251,131 @@ function addBook(scene: Scene, recommended: RecommendedBook, spot: { x: number; 
 
   const texts: GameObjects.Text[] = author ? [title, author, text] : [title, text];
   return { card, texts };
+}
+
+/**
+ * When nobody touches anything for this long (ms) while the book is open,
+ * the game goes back to the start by itself.
+ */
+const BOOK_IDLE_TIME = 30_000;
+/** A pointer has to move at least this far (px) to count as "touched" (not just a shaky controller). */
+const BOOK_IDLE_MOVE = 30;
+
+/**
+ * The "Terug naar start" button at the end (bottom right, on the edge of the book):
+ * a red pill with a white rim, like the "speler" labels. x/y = its middle.
+ */
+const END_BUTTON = {
+  text: 'Terug naar start',
+  x: GAME_WIDTH / 2 + 520,
+  y: 1190,
+  height: 84,
+  paddingX: 48,
+  border: 6,
+  fontSize: 40,
+  color: 0xd23636,
+  /** It pops in this long (ms) after the book. */
+  delay: 900,
+};
+
+/**
+ * At the end, with the book: the "Terug naar start" button instead of the back
+ * button. Pressing it (or leaving the book alone for BOOK_IDLE_TIME) fades out and
+ * goes back to the start screen, ready for the next players.
+ */
+export async function addEndButton(scene: Scene, depth: number, backButton?: GameObjects.Image) {
+  // The back button goes away: this button takes over.
+  if (backButton) {
+    backButton.disableInteractive();
+    scene.tweens.add({ targets: backButton, alpha: 0, duration: 300 });
+  }
+
+  await document.fonts.load(`700 ${END_BUTTON.fontSize}px ${FONT}`);
+  if (!scene.sys.isActive()) return;
+
+  const B = END_BUTTON;
+  const text = scene.add
+    .text(0, 0, B.text, {
+      fontFamily: FONT,
+      fontStyle: '700',
+      fontSize: `${B.fontSize}px`,
+      color: '#FFFFFF',
+      resolution: RENDER_SCALE,
+    })
+    .setOrigin(0.5);
+  const width = text.width + B.paddingX * 2;
+  const outer = { w: width + B.border * 2, h: B.height + B.border * 2 };
+  const pill = scene.add
+    .graphics()
+    // A soft shadow, the white rim, then the red pill.
+    .fillStyle(0x000000, 0.15)
+    .fillRoundedRect(-outer.w / 2 + 3, -outer.h / 2 + 6, outer.w, outer.h, outer.h / 2)
+    .fillStyle(0xffffff, 1)
+    .fillRoundedRect(-outer.w / 2, -outer.h / 2, outer.w, outer.h, outer.h / 2)
+    .fillStyle(B.color, 1)
+    .fillRoundedRect(-width / 2, -B.height / 2, width, B.height, B.height / 2);
+  const button = scene.add.container(B.x, B.y, [pill, text]).setDepth(depth).setSize(outer.w, outer.h);
+
+  let left = false;
+  const leave = () => {
+    if (left || !scene.input.enabled) return;
+    left = true;
+    scene.input.enabled = false;
+    scene.cameras.main.fadeOut(400, 0, 0, 0);
+    // No skipTitle: the start screen of the menu.
+    scene.cameras.main.once('camerafadeoutcomplete', () => scene.scene.start('MenuScene'));
+  };
+
+  button
+    .setInteractive()
+    .on('pointerover', () => scene.tweens.add({ targets: button, scale: 1.07, duration: 150, ease: 'Sine.Out' }))
+    .on('pointerout', () => scene.tweens.add({ targets: button, scale: 1, duration: 150, ease: 'Sine.Out' }))
+    .on('pointerup', (_pointer: unknown, _x: number, _y: number, event?: { stopPropagation(): void }) => {
+      // Don't let this click also count as a click in the game.
+      event?.stopPropagation();
+      leave();
+    });
+
+  button.setScale(0);
+  scene.tweens.add({ targets: button, scale: 1, delay: B.delay, duration: 450, ease: 'Back.Out' });
+
+  returnWhenIdle(scene, leave);
+}
+
+/**
+ * Calls `leave` when the book has been left alone for BOOK_IDLE_TIME.
+ * Any movement of a pointer, click, button, shake or key starts the wait again.
+ */
+function returnWhenIdle(scene: Scene, leave: () => void) {
+  let lastActivity = scene.time.now;
+  const cursors = [inputManager.getPlayerCursor(1), inputManager.getPlayerCursor(2)];
+  const touched = () => (lastActivity = scene.time.now);
+
+  const update = () => {
+    // A pointer that moved far enough counts as touching.
+    [1, 2].forEach((player, i) => {
+      const at = inputManager.getPlayerCursor(player);
+      if (Math.hypot(at.x - cursors[i].x, at.y - cursors[i].y) >= BOOK_IDLE_MOVE) {
+        cursors[i] = at;
+        touched();
+      }
+    });
+    if (scene.time.now - lastActivity < BOOK_IDLE_TIME) return;
+    stop();
+    leave();
+  };
+
+  const stop = () => {
+    scene.events.off('update', update);
+    inputManager.off('select', touched);
+    inputManager.off('button', touched);
+    inputManager.off('shake', touched);
+    scene.input.keyboard?.off('keydown', touched);
+  };
+  scene.events.on('update', update);
+  inputManager.on('select', touched);
+  inputManager.on('button', touched);
+  inputManager.on('shake', touched);
+  scene.input.keyboard?.on('keydown', touched);
+  scene.events.once('shutdown', stop);
 }
