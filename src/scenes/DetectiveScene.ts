@@ -273,7 +273,6 @@ type State =
   | 'intro'
   | 'tutorial'
   | 'search'
-  | 'notebook'
   | 'accuse'
   | 'done';
 
@@ -331,6 +330,11 @@ export class DetectiveScene extends Scene {
   private notebook?: GameObjects.Container;
   /** The clue under the magnifying glass (search). */
   private hoverClue?: ClueState;
+  /**
+   * A found clue is going into the notebook: player 1 waits until it is in, but
+   * player 2 can go on catching suspects in the meantime.
+   */
+  private notebookBusy = false;
   /** Search cards: shown once each; the one that is up now. */
   private seenSearchCard = { p1: false, p2: false };
   private searchCard: Partial<Record<'p1' | 'p2', GameObjects.Image>> = {};
@@ -420,6 +424,7 @@ export class DetectiveScene extends Scene {
     this.accuseChoice = {};
     this.choiceHands = {};
     this.hoverClue = undefined;
+    this.notebookBusy = false;
     this.seenSearchCard = { p1: false, p2: false };
     this.searchCard = {};
     this.practice = undefined;
@@ -941,7 +946,7 @@ export class DetectiveScene extends Scene {
     this.glassTool.setPosition(glass.x, glass.y);
     this.netTool.setPosition(net.x, net.y);
 
-    if (this.state === 'search') this.searchClues(glass);
+    if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
     else if (this.state === 'tutorial') this.practiceClue(glass);
   }
 
@@ -978,8 +983,7 @@ export class DetectiveScene extends Scene {
     clue.found = true;
     this.hoverClue = undefined;
     this.foundCount++;
-    this.state = 'notebook';
-    this.pauseSuspect(true);
+    this.notebookBusy = true;
 
     this.hideSearchCard('p1');
 
@@ -1017,8 +1021,7 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(2300, () => {
       this.tweens.add({ targets: notebook, ...NOTEBOOK.corner, duration: 500, ease: 'Cubic.InOut' });
       this.time.delayedCall(500, () => {
-        this.state = 'search';
-        this.pauseSuspect(false);
+        this.notebookBusy = false;
         this.checkSearchDone();
       });
     });
@@ -1082,7 +1085,7 @@ export class DetectiveScene extends Scene {
 
   /** The next suspect shows up somewhere in the library. */
   private walkNext() {
-    if (this.state !== 'search' && this.state !== 'notebook') return;
+    if (this.state !== 'search') return;
     const suspect = this.walkQueue.shift();
     if (!suspect) return;
     this.walking = suspect;
@@ -1170,15 +1173,6 @@ export class DetectiveScene extends Scene {
   }
 
   /** Stop / go on with the suspect's movement (while the notebook is open). */
-  private pauseSuspect(pause: boolean) {
-    const image = this.walking?.image;
-    if (!image) return;
-    for (const tween of this.tweens.getTweensOf(image)) {
-      if (pause) tween.pause();
-      else tween.resume();
-    }
-  }
-
   /**
    * A click. Player 1 (controller button) finds the clue under the glass;
    * player 2 (mouse) throws the net. Without a controller, the mouse does both.
@@ -1190,7 +1184,7 @@ export class DetectiveScene extends Scene {
     if (this.state === 'tutorial') {
       this.practiceSelect(isPlayer1);
     } else if (this.state === 'search') {
-      if ((isPlayer1 || !controller) && this.hoverClue) {
+      if ((isPlayer1 || !controller) && this.hoverClue && !this.notebookBusy) {
         this.findClue(this.hoverClue);
         return;
       }
@@ -1305,7 +1299,8 @@ export class DetectiveScene extends Scene {
   }
 
   private checkSearchDone() {
-    if (this.state !== 'search') return;
+    // Wait for the last clue to be in the notebook.
+    if (this.state !== 'search' || this.notebookBusy) return;
     if (this.foundCount < CLUES.length || this.caughtCount < SUSPECTS.length) return;
     this.state = 'busy';
     this.time.delayedCall(900, () => this.buildAccusation());
