@@ -171,7 +171,7 @@ const TRAPEZE = { x: GAME_WIDTH / 2, y: -1300, rope: 1920 };
  * ropes start at the top (their middles), their width and colour. scale = how big it is
  * shown, compared to its own size.
  */
-const SWING_SVG = { width: 302, height: 1029, ropesX: 152, barY: 990, ropeXs: [25, 279], ropeWidth: 12, color: 0xead323, scale: 1.25 };
+const SWING_SVG = { width: 302, height: 1029, ropesX: 152, barY: 990, ropeXs: [25, 279], ropeWidth: 12, color: 0xead323, scale: 1.15 };
 /** The quote sign hangs from the top (its post goes up off the screen). */
 const QUOTE_SIGN = { x: GAME_WIDTH / 2, y: -14, width: 700 };
 /** Quote bubble after a hit, next to the character (up and to the left, like in the design). */
