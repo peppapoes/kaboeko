@@ -1144,13 +1144,13 @@ export class FantasyScene extends Scene {
   }
 
   /**
-   * A movement to follow: white dots with a dark edge (so they show on any
-   * background), an arrow at the end, and a pulsing red circle where to start.
+   * A movement to follow: white dots, an arrow at the end, and a pulsing red
+   * circle where to start.
    * `traced` is for the part that has been done (see drawTraced).
    */
   private drawSpellDots(local: Point[]) {
     const dots = this.add.graphics();
-    local.forEach((d) => dots.fillStyle(0x03314e, 0.9).fillCircle(d.x, d.y, 10).fillStyle(0xffffff, 1).fillCircle(d.x, d.y, 7));
+    local.forEach((d) => dots.fillStyle(0xffffff, 1).fillCircle(d.x, d.y, 7));
     this.drawArrowHead(dots, local[local.length - 2], local[local.length - 1]);
     const traced = this.add.graphics();
     const start = this.add.circle(local[0].x, local[0].y, 26, SPELL_COLOR, 0.9);
