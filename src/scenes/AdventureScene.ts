@@ -256,6 +256,14 @@ const CHEST_BOOK = { x: d(1083), y: d(575) + ISLAND_DOWN };
 const ARRIVE_BOAT_DROP = d(520);
 /** How long (seconds) the island takes to come closer. */
 const ARRIVE_TIME = 5;
+
+/**
+ * The voyage bar at the top: how far it still is to the island. A small boat sails
+ * along on the water (the fill) to the chest at the end. x/y = the middle of the bar.
+ */
+const VOYAGE_BAR = { x: GAME_WIDTH / 2, y: 118, width: 560, height: 20, border: 5, boatWidth: 92, chestWidth: 78 };
+/** The water is the blue of the sea (the light blue of the other bars would vanish against the sky). */
+const VOYAGE_BAR_COLOR = { border: 0xffffff, track: 0x03314e, water: 0x3d9fd0 };
 /**
  * The island comes closer between the waves, like a wave itself (0 = horizon, 1 = off the screen).
  * When it stops, the wave in front of it is always here: below the chest, over the island's bottom
@@ -282,6 +290,8 @@ const DEPTH = {
   clouds: 1,
   boat: 20,
   splash: 22,
+  /** The voyage bar at the top. */
+  hud: 26,
   overlay: 30,
   book: 31,
   intro: 35,
@@ -415,6 +425,8 @@ export class AdventureScene extends Scene {
   // Ending
   private island?: GameObjects.Container;
   private chest?: GameObjects.Image;
+  /** The voyage bar while sailing (see showVoyageBar). */
+  private voyageBar?: { bar: GameObjects.Container; fill: GameObjects.Graphics; boat: GameObjects.Image };
   private arriveTime = 0;
   /** How close the island is, and where it will stop (see SHORE_WAVE_P). */
   private islandP = 0;
@@ -432,6 +444,7 @@ export class AdventureScene extends Scene {
     svg('av-cloud2', 'background/wolk02.svg');
     svg('av-chest-closed', 'background/schatkist-dicht.svg');
     svg('av-chest-open', 'background/schatkist-open.svg');
+    this.load.svg('av-boat-icon', PATH + 'controllers/bootje-klein.svg', { width: VOYAGE_BAR.boatWidth * RENDER_SCALE });
     this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
@@ -470,6 +483,7 @@ export class AdventureScene extends Scene {
     this.practice = undefined;
     this.time0 = 0;
     this.voyageTime = 0;
+    this.voyageBar = undefined;
     this.boatX = 0;
     this.sink = 0;
     this.boatDrop = BOAT_HIDDEN_DROP;
@@ -897,6 +911,7 @@ export class AdventureScene extends Scene {
           image.setVisible(true);
           popIn(this, image, { duration: 350 });
         });
+        this.showVoyageBar();
       }),
     );
   }
@@ -945,7 +960,10 @@ export class AdventureScene extends Scene {
       if (this.state === 'tutorial') this.updateTutorial(dt);
       return;
     }
-    if (this.state === 'sailing') this.voyageTime += dt;
+    if (this.state === 'sailing') {
+      this.voyageTime += dt;
+      this.updateVoyageBar(this.voyageTime / CONFIG.VOYAGE_TIME);
+    }
 
     this.updateWheel(dt);
     // How far the waves come closer this frame. At the island they stop (the boat has arrived).
@@ -1412,6 +1430,7 @@ export class AdventureScene extends Scene {
     this.arriveTime = 0;
     this.grab = undefined;
 
+    this.finishVoyageBar();
     // No more water: the bucket empties and the puddles dry up.
     this.emptyBucket();
     // The bucket and the red hand are done: the normal hands come back (to open the chest).
@@ -1438,6 +1457,64 @@ export class AdventureScene extends Scene {
     const gap = PMath.Wrap(SHORE_WAVE_P - this.sea.progress(0), 0, spacing);
     this.islandStopP = SHORE_WAVE_P - spacing + PMath.Wrap(gap - SHORE_WAVE_P, 0, spacing);
     this.placeIsland();
+  }
+
+  // ---------------------------------------------------------------------------
+  // The voyage bar
+  // ---------------------------------------------------------------------------
+
+  /** The bar at the top pops in: water (empty for now), the boat at the start, the chest at the end. */
+  private showVoyageBar() {
+    const B = VOYAGE_BAR;
+    const left = -B.width / 2;
+    const frame = this.add
+      .graphics()
+      .fillStyle(VOYAGE_BAR_COLOR.border, 1)
+      .fillRoundedRect(left - B.border, -B.height / 2 - B.border, B.width + B.border * 2, B.height + B.border * 2, B.height / 2 + B.border)
+      .fillStyle(VOYAGE_BAR_COLOR.track, 1)
+      .fillRoundedRect(left, -B.height / 2, B.width, B.height, B.height / 2);
+    const fill = this.add.graphics();
+    const chest = this.add.image(B.width / 2 + 18, 4, 'av-chest-closed').setOrigin(0.5, 0.75);
+    chest.setScale(B.chestWidth / chest.width);
+    // The boat sits on the bar, its hull on the water.
+    const boat = this.add.image(left, B.height / 2 + 2, 'av-boat-icon').setOrigin(0.5, 1).setScale(1 / RENDER_SCALE);
+    const bar = this.add.container(B.x, B.y, [frame, fill, chest, boat]).setDepth(DEPTH.hud);
+    this.voyageBar = { bar, fill, boat };
+    popIn(this, bar, { duration: 400 });
+    this.updateVoyageBar(0);
+  }
+
+  /** The water fills up to how far the voyage is (0 to 1), and the boat sails along, rocking on the waves. */
+  private updateVoyageBar(fraction: number) {
+    const voyage = this.voyageBar;
+    if (!voyage) return;
+    const B = VOYAGE_BAR;
+    const width = B.width * PMath.Clamp(fraction, 0, 1);
+    voyage.fill.clear();
+    if (width > 0) {
+      voyage.fill
+        .fillStyle(VOYAGE_BAR_COLOR.water, 1)
+        .fillRoundedRect(-B.width / 2, -B.height / 2, Math.max(width, B.height), B.height, B.height / 2);
+    }
+    voyage.boat
+      .setX(-B.width / 2 + width)
+      .setY(B.height / 2 + 2 + Math.sin(this.time0 * 3) * 3)
+      .setAngle(Math.sin(this.time0 * 2.2) * 6);
+  }
+
+  /** Arrived: the water fills up, the boat hops at the chest, then the bar goes. */
+  private finishVoyageBar() {
+    const voyage = this.voyageBar;
+    if (!voyage) return;
+    this.voyageBar = undefined;
+    const B = VOYAGE_BAR;
+    voyage.fill
+      .clear()
+      .fillStyle(VOYAGE_BAR_COLOR.water, 1)
+      .fillRoundedRect(-B.width / 2, -B.height / 2, B.width, B.height, B.height / 2);
+    voyage.boat.setX(B.width / 2).setAngle(0);
+    this.tweens.add({ targets: voyage.boat, y: voyage.boat.y - 24, duration: 200, yoyo: true, repeat: 1, ease: 'Quad.Out' });
+    this.tweens.add({ targets: voyage.bar, alpha: 0, delay: 1000, duration: 500, onComplete: () => voyage.bar.destroy() });
   }
 
   /** The island comes closer, together with the waves. Returns how far the waves move this frame. */

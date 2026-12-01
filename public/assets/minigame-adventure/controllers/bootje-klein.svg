@@ -1,0 +1,19 @@
+<svg width="220" height="200" viewBox="0 0 220 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Small sailboat for the voyage bar. White rim first (sticker style), then the boat on top. -->
+<g stroke="white" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
+<path d="M104 22 L104 142"/>
+<path d="M110 30 L170 128 L110 128 Z" fill="white"/>
+<path d="M98 46 L52 128 L98 128 Z" fill="white"/>
+<path d="M104 22 L134 32 L104 42 Z" fill="white"/>
+<path d="M24 138 L196 138 L174 178 L46 178 Z" fill="white"/>
+</g>
+<path d="M104 22 L104 142" stroke="#7D4425" stroke-width="8" stroke-linecap="round"/>
+<path d="M104 22 L134 32 L104 42 Z" fill="#D23636"/>
+<path d="M110 30 L170 128 L110 128 Z" fill="#FFFFFF" stroke="#E8D5CC" stroke-width="3" stroke-linejoin="round"/>
+<path d="M98 46 L52 128 L98 128 Z" fill="#E8D5CC"/>
+<path d="M24 138 L196 138 L174 178 L46 178 Z" fill="#965E3F"/>
+<path d="M30 138 L190 138 L184 150 L36 150 Z" fill="#7D4425"/>
+<circle cx="80" cy="160" r="6" fill="#E8D5CC"/>
+<circle cx="110" cy="160" r="6" fill="#E8D5CC"/>
+<circle cx="140" cy="160" r="6" fill="#E8D5CC"/>
+</svg>
