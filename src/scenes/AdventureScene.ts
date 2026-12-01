@@ -16,17 +16,17 @@ import { Sea, SEA, waveY } from './adventureSea';
  *  Intro (mini tutorial): the letters go, the bucket and the hand move next to
  *     the cards, the sign comes down and the cards come up. Then both players
  *     try their job once, with the bucket and the hand as their cursors:
- *     - player 1 fills the bucket on a puddle, lifts it up and presses the
- *       button (or shakes);
+ *     - player 1 fills the bucket on a puddle and presses the button (or
+ *       shakes) to throw the water away;
  *     - player 2 grabs a small wheel and turns it to the left and to the right.
  *     When both did it, the intro goes, the boat comes up out of the sea,
  *     "Hou je klaar!" and 3, 2, 1, and the game starts.
  *  1. Sailing. Waves come towards the screen; new ones come up at the back,
  *     sometimes with a rock, the whale or the crocodile on them.
  *     - Player 1 (bucket): water splashes into the boat now and then. Hold the
- *       bucket on a puddle to fill it, move it over the railing and press the
- *       button (or shake) to throw the water overboard. More water = the boat
- *       sits lower.
+ *       bucket on a puddle to fill it, then press the button (or shake) to throw
+ *       the water overboard, wherever the bucket is. More water = the boat sits
+ *       lower.
  *     - Player 2 (red hand): grab the wheel and turn it to steer around the
  *       obstacles. Hold the mouse button and drag in a circle (or click once to
  *       grab and click again to let go).
@@ -121,7 +121,7 @@ const CLOUDS = [
   { key: 'av-cloud2', x: d(1724), y: d(-1070), originX: 226.5 / 424 },
 ];
 
-/** Top of the railing (game coordinates, boat not sunk). Water thrown from above it goes overboard. */
+/** Top of the railing (game coordinates, boat not sunk). Splashes come in over it. */
 const RAIL = [
   [0, 975], [267, 908], [756, 813], [960, 787], [1156, 809], [1644, 903], [1920, 975],
 ] as const;
@@ -182,18 +182,18 @@ const CARDS = [
   { key: 'av-card-p2', file: 'tutorial/bord-speler-2.svg', x: 1452, y: 1372, originX: 269 / 557, originY: 962 / 983, angle: 6.4 },
 ];
 /**
- * The mini tutorial, below the cards. Player 1: fill the bucket on the puddle,
- * lift it above `throwAbove` and press. Player 2: turn the small wheel at least
+ * The mini tutorial, below the cards. Player 1: fill the bucket on the puddle
+ * and press. Player 2: turn the small wheel at least
  * `turn` degrees to the left and to the right.
  */
 const PRACTICE = {
-  puddle: { x: 430, y: 1015, throwAbove: 820 },
+  puddle: { x: 430, y: 1015 },
   /** size = compared to the wheel on the boat. */
   wheel: { x: 1452, y: 1005, size: 0.55, grabRadius: 210, turn: 70 },
   hintY: 1185,
   hints: {
     fill: 'Hou de emmer op de plas',
-    throw: 'Til de emmer op en druk op de knop',
+    throw: 'Druk op de knop om het water weg te gooien',
     steer: 'Pak het stuur en draai links en rechts',
     done: 'Goed zo!',
   },
@@ -285,8 +285,9 @@ const DEPTH = {
   book: 31,
   intro: 35,
   practice: 36,
+  /** Under the bucket and the hand, so they stay in front when they go over it. */
+  backButton: 38,
   tools: 40,
-  backButton: 50,
 };
 
 /** The images that are bigger than the GPU allows at RENDER_SCALE are loaded a bit smaller. */
@@ -397,8 +398,6 @@ export class AdventureScene extends Scene {
   private bucketFull = false;
   /** How long (ms) the bucket has been on a puddle. */
   private filling = 0;
-  /** The bucket wiggles until this time (when the button is pressed in the wrong place). */
-  private bucketShakeUntil = 0;
   private keyboardPos = { ...BUCKET_START };
   private heldKeys = new Set<string>();
 
@@ -481,7 +480,6 @@ export class AdventureScene extends Scene {
     this.splashTimer = CONFIG.WATER.firstSplash;
     this.bucketFull = false;
     this.filling = 0;
-    this.bucketShakeUntil = 0;
     this.keyboardPos = { ...BUCKET_START };
     this.heldKeys.clear();
     this.handMoved = false;
@@ -1199,13 +1197,6 @@ export class AdventureScene extends Scene {
     return this.keyboardPos;
   }
 
-  /** Is the bucket above the railing, so the water goes into the sea? */
-  private isOverboard(): boolean {
-    // In the tutorial there is no boat yet: lifting the bucket is enough.
-    if (this.state === 'tutorial') return this.bucket.y < PRACTICE.puddle.throwAbove;
-    return this.bucket.y < railY(this.bucket.x) + this.boatOffset() - 20;
-  }
-
   private updateBucket(dt: number) {
     if (this.state === 'done') return;
     const { x, y } = this.bucketTarget(dt);
@@ -1228,11 +1219,10 @@ export class AdventureScene extends Scene {
       } else {
         this.filling = 0;
       }
-    } else if (playing && this.isOverboard()) {
-      // Full and over the sea: the bucket starts to tip, "now press!".
+    } else if (playing) {
+      // Full: the bucket starts to tip, "now press!".
       angle = (x < GAME_WIDTH / 2 ? -1 : 1) * (22 + Math.sin(this.time0 * 10) * 9);
     }
-    if (this.time.now < this.bucketShakeUntil) angle = Math.sin(this.time0 * 45) * 15;
     this.bucketImage.angle = angle;
   }
 
@@ -1267,13 +1257,9 @@ export class AdventureScene extends Scene {
     this.bucketImage.setTexture('av-bucket').setScale(DESIGN / RENDER_SCALE);
   }
 
-  /** Player 1's button (or a shake) while sailing or practising: throw the water overboard. */
+  /** Player 1's button (or a shake) while sailing or practising: throw the water overboard, wherever the bucket is. */
   private throwWater() {
     if (!this.bucketFull) return;
-    if (!this.isOverboard()) {
-      this.bucketShakeUntil = this.time.now + 350;
-      return;
-    }
     this.emptyBucket();
     if (this.state === 'tutorial') this.finishPracticeBucket();
 
