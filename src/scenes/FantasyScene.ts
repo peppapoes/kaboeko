@@ -104,13 +104,15 @@ const SIGN = {
 const SIGN_FONT = 'Andika';
 
 /**
- * The end: the book that comes out of the "poef" cloud. The same book as at
- * the end of geschiedenis (the last thing you dig up there), closed and open.
+ * The end: the book that comes out of the "poef" cloud: the fantasy book,
+ * closed and then open.
  */
 const BOOK = {
   closedKey: 'fantasy-book',
-  closedFile: 'assets/minigame-fantasie/background/book.png',
-  /** Height of the closed book on screen. */
+  closedFile: 'assets/minigame-fantasie/background/fantasie-boek.svg',
+  /** Size of the closed book drawing (the SVG's own size) and its height on screen. */
+  fileWidth: 1457,
+  fileHeight: 1448,
   closedHeight: 420,
   /** The book opens by itself this long (ms) after it appeared (when the clouds are gone). */
   openDelay: 2200,
@@ -405,7 +407,10 @@ export class FantasyScene extends Scene {
     svg(PATRONUS_KEY, 'spells/hert.svg');
     svg(PEN_SWORD.penKey, 'spells/pen.svg');
     svg(PEN_SWORD.swordKey, 'spells/sword.svg');
-    this.load.image(BOOK.closedKey, BOOK.closedFile);
+    this.load.svg(BOOK.closedKey, BOOK.closedFile, {
+      width: (BOOK.closedHeight * RENDER_SCALE * BOOK.fileWidth) / BOOK.fileHeight,
+      height: BOOK.closedHeight * RENDER_SCALE,
+    });
     preloadBookPages(this, BOOK_PAGES);
     Object.values(CARDS).forEach((card) => svg(card.key, card.file));
     // Shared with the geschiedenis game.
