@@ -166,8 +166,12 @@ const FLY = { x: 820, y: 640, rangeX: 420, rangeY: 130 };
  * rope = distance from there to the bar (game pixels). The bar passes the middle at y + rope.
  */
 const TRAPEZE = { x: GAME_WIDTH / 2, y: -1300, rope: 1920 };
-/** In swing.svg (shown at its own size): the middle between the ropes, the top of the bar, and the ropes. */
-const SWING_SVG = { width: 309, height: 663, ropesX: 153, barY: 607, ropeLefts: [38.4, 255.5], ropeWidth: 12.5, color: 0x41a1c5 };
+/**
+ * swing.svg (302 x 1029): the middle between the ropes, the top of the bar, and where the
+ * ropes start at the top (their middles), their width and colour. scale = how big it is
+ * shown, compared to its own size.
+ */
+const SWING_SVG = { width: 302, height: 1029, ropesX: 152, barY: 990, ropeXs: [25, 279], ropeWidth: 12, color: 0xead323, scale: 1.25 };
 /** The quote sign hangs from the top (its post goes up off the screen). */
 const QUOTE_SIGN = { x: GAME_WIDTH / 2, y: -14, width: 700 };
 /** Quote bubble after a hit, next to the character (up and to the left, like in the design). */
@@ -838,16 +842,16 @@ export class KomedieScene extends Scene {
         baseY = height / 2;
         break;
       case 'swing': {
-        // The trapeze at its own size, with the bar `rope` below the point it hangs from.
-        const top = TRAPEZE.rope - SWING_SVG.barY;
-        prop = this.add.image(0, top, 'km-swing').setOrigin(SWING_SVG.ropesX / SWING_SVG.width, 0);
-        prop.setScale(SWING_SVG.height / prop.height);
-        // Longer ropes, up to the hanging point (white sticker edge + blue, like in swing.svg).
-        ropes = this.add.graphics();
-        for (const left of SWING_SVG.ropeLefts) {
-          const x = left - SWING_SVG.ropesX;
-          ropes.fillStyle(0xffffff, 1).fillRect(x - 9, 0, SWING_SVG.ropeWidth + 18, top + 4);
-          ropes.fillStyle(SWING_SVG.color, 1).fillRect(x, 0, SWING_SVG.ropeWidth, top + 4);
+        // The trapeze (SWING_SVG.scale x its own size), with the bar `rope` below the point it hangs from.
+        const S = SWING_SVG;
+        const top = TRAPEZE.rope - S.barY * S.scale;
+        prop = this.add.image(0, top, 'km-swing').setOrigin(S.ropesX / S.width, 0);
+        prop.setScale((S.height * S.scale) / prop.height);
+        // Longer ropes, up to the hanging point (yellow, like in swing.svg).
+        ropes = this.add.graphics().fillStyle(S.color, 1);
+        const ropeWidth = S.ropeWidth * S.scale;
+        for (const ropeX of S.ropeXs) {
+          ropes.fillRect((ropeX - S.ropesX) * S.scale - ropeWidth / 2, 0, ropeWidth, top + 4);
         }
         // Lying over the bar: the bar crosses the lower quarter of the character.
         baseY = TRAPEZE.rope + height * 0.25;
