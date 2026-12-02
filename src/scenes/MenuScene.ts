@@ -125,8 +125,8 @@ export class MenuScene extends Scene {
 
     svg('menu-background', `${GENRE_PATH}achtergrond-keuzescherm.svg`, { width: 3840, height: 2560 });
     svg('menu-background-light', `${GENRE_PATH}achtergrond-intro.svg`, { width: 3840, height: 2560 });
-    svg('menu-paper-top', 'paper-top.svg', { width: 3840, height: Math.round((3840 * 147) / 2160) });
-    svg('menu-paper-bottom', 'paper-bottom.svg', { width: 3840, height: Math.round((3840 * 143) / 2160) });
+    svg('menu-paper-top', 'paper-top.svg', { width: 3840, height: Math.round((3840 * 141) / 2160) });
+    svg('menu-paper-bottom', 'paper-bottom.svg', { width: 3840, height: Math.round((3840 * 138) / 2160) });
     svg('menu-book', 'book.svg', { scale: RENDER_SCALE });
     svg('menu-ribbon', 'lint.svg', { scale: RENDER_SCALE });
     svg('menu-genre-sign', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
