@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
+import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
 import { loadSvgParts } from '../svgParts';
@@ -265,6 +266,12 @@ const NOTEBOOK_ROW = { key: 'dt-notebook-row', file: 'signs/notitieboek-horizont
 /** The tools as cursors: width on screen, and the point (fraction of the image) that is the cursor. */
 const GLASS_TOOL = { width: 340, originX: 0.36, originY: 0.33 };
 const NET_TOOL = { width: 380, originX: 0.55, originY: 0.28 };
+/**
+ * The "speler 1 / 2" labels next to the tools (see playerLabel.ts): where their middle
+ * is from the tool's point. Glass: below the lens, left of the handle. Net: below the
+ * hoop, right of the handle.
+ */
+const TOOL_LABEL = { glass: { x: -70, y: 160 }, net: { x: 110, y: 170 } };
 
 type State =
   | 'title'
@@ -321,6 +328,8 @@ export class DetectiveScene extends Scene {
   // Game
   private glassTool?: GameObjects.Image;
   private netTool?: GameObjects.Image;
+  private glassLabel?: GameObjects.Image;
+  private netLabel?: GameObjects.Image;
   private overlay?: GameObjects.Rectangle;
   private searchObjects: GameObjects.GameObject[] = [];
   private clues: ClueState[] = [];
@@ -361,6 +370,8 @@ export class DetectiveScene extends Scene {
     this.load.image('dt-background', PATH + 'background/background.png');
     this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
+    this.load.image('dt-label-p1', 'assets/general/player1.png');
+    this.load.image('dt-label-p2', 'assets/general/player2.png');
     this.load.svg(SIGN.key, PATH + SIGN.file, { scale: RENDER_SCALE });
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts).
@@ -407,6 +418,8 @@ export class DetectiveScene extends Scene {
     this.introObjects = [];
     this.glassTool = undefined;
     this.netTool = undefined;
+    this.glassLabel = undefined;
+    this.netLabel = undefined;
     this.overlay = undefined;
     this.searchObjects = [];
     this.clues = [];
@@ -642,7 +655,7 @@ export class DetectiveScene extends Scene {
     // On the keyboard, player 1's pointer starts at the glass.
     inputManager.setKeyboardCursor(glassAt);
     this.addCursorTools();
-    for (const tool of [this.glassTool, this.netTool]) if (tool) popIn(this, tool, { duration: 350 });
+    for (const tool of [this.glassTool, this.netTool, this.glassLabel, this.netLabel]) if (tool) popIn(this, tool, { duration: 350 });
 
     // Player 1: a clue, hidden until the glass comes near (like in the game).
     const C = PRACTICE.clue;
@@ -881,13 +894,14 @@ export class DetectiveScene extends Scene {
     this.glassTool.setScale(GLASS_TOOL.width / this.glassTool.width);
     this.netTool = this.add.image(0, 0, 'dt-net').setOrigin(NET_TOOL.originX, NET_TOOL.originY).setDepth(DEPTH.cursorTool);
     this.netTool.setScale(NET_TOOL.width / this.netTool.width);
+    this.glassLabel = addPlayerLabel(this, 'dt-label-p1').setDepth(DEPTH.cursorTool);
+    this.netLabel = addPlayerLabel(this, 'dt-label-p2').setDepth(DEPTH.cursorTool);
 
     // The tools are the cursors now, not the hands.
     this.pointers.hide();
     this.input.setDefaultCursor('none');
   }
 
-  /** Where player 1's glass points: the controller, or the mouse when there is no controller. */
   /**
    * Player 1's own pointer (controller or keyboard). Never the mouse: without a controller
    * the glass stays where it is until player 1 moves it (like the bucket in Avontuur).
@@ -898,6 +912,13 @@ export class DetectiveScene extends Scene {
 
   private netPoint(): { x: number; y: number } {
     return inputManager.getPlayerCursor(2);
+  }
+
+  /** Put a "speler 1 / 2" label next to its tool (it stays on screen, see playerLabel.ts). */
+  private placeLabel(label: GameObjects.Image | undefined, tool: { x: number; y: number }, offset: { x: number; y: number }) {
+    if (!label) return;
+    const at = playerLabelOffset(tool, offset);
+    label.setPosition(tool.x + at.x, tool.y + at.y);
   }
 
   private buildSearch() {
@@ -948,6 +969,8 @@ export class DetectiveScene extends Scene {
     const net = this.netPoint();
     this.glassTool.setPosition(glass.x, glass.y);
     this.netTool.setPosition(net.x, net.y);
+    this.placeLabel(this.glassLabel, glass, TOOL_LABEL.glass);
+    this.placeLabel(this.netLabel, net, TOOL_LABEL.net);
 
     if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
     else if (this.state === 'tutorial') this.practiceClue(glass);
@@ -1320,9 +1343,11 @@ export class DetectiveScene extends Scene {
     this.notebook = undefined;
 
     // The tools go: the players point with their hands again.
-    for (const tool of [this.glassTool, this.netTool]) tool?.destroy();
+    for (const tool of [this.glassTool, this.netTool, this.glassLabel, this.netLabel]) tool?.destroy();
     this.glassTool = undefined;
     this.netTool = undefined;
+    this.glassLabel = undefined;
+    this.netLabel = undefined;
     this.pointers.show();
 
     // "Wie is de dief?" hangs down from the top.
