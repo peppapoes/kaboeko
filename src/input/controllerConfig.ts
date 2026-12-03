@@ -16,6 +16,29 @@ export const CONTROLLER_CONFIG = {
   /** Back to mouse mode when no controller data arrived for this long (ms). */
   TIMEOUT_MS: 500,
 
+  /**
+   * Fastest real turn (degrees per second). The MPU-6050 measures at most 500 °/s (the sketch's
+   * default), so a bigger jump of the turning angle (z) between two messages is a bad reading
+   * (e.g. a glitch on a long cable), not a movement: the middle moves along with it, so the
+   * cursor stays where it was. Raise it if the sketch sets a bigger gyro range.
+   */
+  MAX_TURN_SPEED: 600,
+
+  /**
+   * Gyro drift: the turning angle z creeps by itself, even when the controller lies still (seen:
+   * thousands of degrees after a while), so the cursor slides to one side. While the cursor is held
+   * still (POINT_FEEL.HOLD), the game learns how fast z creeps and takes that off everywhere.
+   * LEARN_TIME: how fast it learns (seconds; lower = quicker but more nervous).
+   * MAX_RATE: creeping faster than this (degrees per second) is a real slow movement, not drift.
+   * FOLLOW_RATE: while held still, creeping slower than this (degrees per second) also moves the
+   * middle along, so drift from before it was learned doesn't stay behind as a shifted middle.
+   */
+  DRIFT: {
+    LEARN_TIME: 3,
+    MAX_RATE: 15,
+    FOLLOW_RATE: 6,
+  },
+
   /*
    * Wii Nunchuk (detected automatically: its messages have "jx").
    * Z = click, C = "back" (not used yet). CONTROL_MODE is only for the MPU-6050.
@@ -58,19 +81,54 @@ export const CONTROLLER_CONFIG = {
 
   /** Settings for CONTROL_MODE 'point'. */
   POINT: {
-    /** Which tilt angle is up/down: 'x' or 'y'. Left/right always comes from z (the gyro). */
-    PITCH_AXIS: 'x' as 'x' | 'y',
+    /**
+     * Which tilt angle is up/down: 'x' or 'y'. Left/right always comes from z (the gyro).
+     * 'y' for the official controllers: their sensor lies a quarter turn rotated, so 'x' measured
+     * twisting the wrist instead of pointing up/down. (The first MPU-6050 test controller used 'x'.)
+     */
+    PITCH_AXIS: 'y' as 'x' | 'y',
     /** Flip up/down or left/right if the cursor goes the wrong way. */
-    INVERT_PITCH: false,
+    // true for the official controllers (with PITCH_AXIS 'y'): pointing up moved the cursor down.
+    INVERT_PITCH: true,
+    // true: z goes down when turning right (measured on the official controllers).
     INVERT_YAW: true,
-    /** Degrees from the center to the left/right edge of the screen. */
-    YAW_RANGE: 45,
-    /** Degrees from the center to the top/bottom edge of the screen. */
-    PITCH_RANGE: 35,
-    /** Smoothing time in seconds: higher = calmer but slower to follow, 0 = none. */
-    SMOOTHING: 0.08,
-    /** Movements smaller than this (degrees) are ignored, against jitter. */
-    DEAD_ZONE: 1,
+  },
+
+  /**
+   * How calm the pointing feels (CONTROL_MODE 'point'): tweak these while testing.
+   * The angle from the center (set by calibrating) goes through, in this order:
+   * dead zone -> curve -> position on screen -> smoothing -> speed limit.
+   */
+  POINT_FEEL: {
+    /**
+     * Degrees around the center where the cursor stays in the middle: small tilts do nothing.
+     * X = left/right, Y = up/down. Up/down gets a smaller one: a wrist tilts up/down less far
+     * than it turns left/right.
+     */
+    DEAD_ZONE_X: 8,
+    DEAD_ZONE_Y: 4,
+    /** Degrees from the center to the left/right (X) and top/bottom (Y) edge of the screen. */
+    MAX_ANGLE_X: 55,
+    MAX_ANGLE_Y: 40,
+    /**
+     * Response curve: 1 = straight (every degree moves the cursor the same), 2 = quadratic
+     * (just past the dead zone the cursor moves little, towards MAX_ANGLE it moves a lot).
+     * Higher = calmer in the middle, but faster towards the edge. 1 feels the most natural: the
+     * cursor moves as much as the controller. Try 1 .. 2.
+     */
+    CURVE: 1,
+    /** The cursor moves at most this fast, in game pixels per second (the game is 1920 x 1280). */
+    MAX_SPEED: 1600,
+    /** Smoothing time in seconds (exponential): higher = calmer but slower to follow, 0 = none. */
+    SMOOTHING: 0.15,
+    /**
+     * Holding still on something: once the cursor has been calm for HOLD_TIME seconds, it stays
+     * put; trembling smaller than HOLD degrees then does nothing at all. A bigger movement lets go,
+     * and the cursor follows the hand again. Higher HOLD = harder to wobble off (but a bit more
+     * effort to start moving). Try 2 .. 5.
+     */
+    HOLD: 3,
+    HOLD_TIME: 0.25,
   },
 
   /** Recentering at the start of a minigame ("point at the circle": its ring fills while all players hold still together). */
