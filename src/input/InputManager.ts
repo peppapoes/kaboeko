@@ -61,7 +61,12 @@ export interface Point {
 
 /** Latest data from one controller. */
 /** Which controller a player uses: detected from the messages ("jx" = Nunchuk). */
-export type ControllerType = 'mpu' | 'nunchuk';
+/**
+ * mpu = a tilt sensor (and a button), nunchuk = a Wii Nunchuk, button = only a button: a line with
+ * "mpu":0 (the sketch for the official controllers sends that when a player's sensor isn't there).
+ * A player with only a button doesn't aim with it: the button is that player's click.
+ */
+export type ControllerType = 'mpu' | 'nunchuk' | 'button';
 
 export interface PlayerState {
   player: number;
@@ -175,6 +180,8 @@ class InputManager extends Events.EventEmitter {
   private readonly motion: Record<ControllerPlayer, Motion> = { 1: newMotion(), 2: newMotion() };
   /** Was player 2's controller in use last frame? (To notice when it starts or stops.) */
   private player2WasActive = false;
+  /** Did player 2's controller send only a button last frame? */
+  private player2WasButtonOnly = false;
 
   /** Player 1's tilt cursor. */
   private get cursor(): Point {
@@ -327,7 +334,7 @@ class InputManager extends Events.EventEmitter {
     if (CFG.CONTROL_MODE !== 'point' || this.controllers.size === 0) return;
     // The Nunchuk can't "point at the star" (no gyro): only needed when not every controller is a Nunchuk.
     const known = [...this.players.values()];
-    if (known.length > 0 && known.every((state) => state.type === 'nunchuk')) return;
+    if (known.length > 0 && known.every((state) => state.type !== 'mpu')) return;
     this.recentering = true;
     this.stillSamples.clear();
     this.centered.clear();
@@ -376,10 +383,18 @@ class InputManager extends Events.EventEmitter {
     this.emit('select', { ...this.cursor, player: TILT_PLAYER });
   }
 
-  /** Player 2's controller button: a mouse click at player 2's controller cursor (player 2 = the mouse). */
+  /**
+   * Player 2's controller button: a mouse click at player 2's controller cursor (player 2 = the mouse).
+   * With only a button (no sensor), player 2 aims with the mouse and the button clicks where the mouse is.
+   */
   private pressPlayer2Button() {
-    if (!this.player2DrivesPointer()) return;
-    this.clickAsPlayer2();
+    if (this.player2DrivesPointer()) {
+      this.clickAsPlayer2();
+    } else if (this.player2ButtonOnly() && this.player2HasMouse()) {
+      this.sendMouseEvent('mousedown', 0, this.mouse);
+      this.sendMouseEvent('mouseup', 0, this.mouse);
+      this.emit('select', { ...this.mouse, player: MOUSE_PLAYER });
+    }
   }
 
   private clickAsPlayer2(button = 0) {
@@ -392,7 +407,19 @@ class InputManager extends Events.EventEmitter {
 
   /** Is player 2's controller in use (sending data, and not switched to the mouse with T)? */
   private player2Active(): boolean {
-    return !this.preferMouse && this.isFresh(this.players.get(MOUSE_PLAYER));
+    const state = this.players.get(MOUSE_PLAYER);
+    return !this.preferMouse && this.isFresh(state) && state.type !== 'button';
+  }
+
+  /** Does player 2's controller send only a button (no sensor)? Then player 2 aims with the mouse. */
+  private player2ButtonOnly(): boolean {
+    const state = this.players.get(MOUSE_PLAYER);
+    return this.isFresh(state) && state.type === 'button';
+  }
+
+  /** Is the mouse pointer player 2's right now (two-player screens, player 2's turn, or no player 1 controller)? */
+  private player2HasMouse(): boolean {
+    return !!this.splitScene || this.mouseOwnsPointer() || this.mode === 'mouse';
   }
 
   /**
@@ -400,7 +427,7 @@ class InputManager extends Events.EventEmitter {
    * on two-player screens, when it is player 2's turn, and on screens without player 1's controller.
    */
   private player2DrivesPointer(): boolean {
-    return this.player2Active() && (!!this.splitScene || this.mouseOwnsPointer() || this.mode === 'mouse');
+    return this.player2Active() && this.player2HasMouse();
   }
 
   // ---------------------------------------------------------------------------
@@ -693,7 +720,7 @@ class InputManager extends Events.EventEmitter {
     if (p === undefined || typeof x !== 'number' || typeof y !== 'number') return;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const z = typeof message.z === 'number' && Number.isFinite(message.z) ? message.z : 0;
-    const type: ControllerType = 'jx' in message ? 'nunchuk' : 'mpu';
+    const type: ControllerType = 'jx' in message ? 'nunchuk' : message.mpu === 0 ? 'button' : 'mpu';
     const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
     const now = performance.now();
@@ -719,7 +746,8 @@ class InputManager extends Events.EventEmitter {
     }
     if (state.type !== type) {
       state.type = type;
-      this.resetMotion(p);
+      // Player 2's controller (a sensor found after all) takes over the mouse pointer where it is now.
+      this.resetMotion(p, p === MOUSE_PLAYER ? { ...this.mouse } : undefined);
       this.ui?.setControllerType(type, p);
       // The Nunchuk can't "point at the star" (no gyro).
       if (type === 'nunchuk' && this.recentering) this.finishRecenter(p);
@@ -761,7 +789,8 @@ class InputManager extends Events.EventEmitter {
     state.btn = btn;
     state.lastSeen = now;
 
-    if (p === TILT_PLAYER && this.mode === 'mouse' && !this.preferMouse) this.setMode('tilt');
+    // Only a button (no sensor): it can't move a cursor, so player 1 stays on the mouse/keyboard.
+    if (p === TILT_PLAYER && type !== 'button' && this.mode === 'mouse' && !this.preferMouse) this.setMode('tilt');
     if (this.recentering && type === 'mpu' && this.controllerInUse(p) && !this.centered.has(p)) this.checkStill(state, now);
   }
 
@@ -900,6 +929,12 @@ class InputManager extends Events.EventEmitter {
       if (!player2) this.ui?.setControllerType(undefined, MOUSE_PLAYER);
     }
     if (player2) this.movePlayer2Cursor(dt);
+    // Only a button for player 2: shown in the label while it sends, gone when it stops.
+    const buttonOnly = this.player2ButtonOnly() || (stalled && this.player2WasButtonOnly);
+    if (buttonOnly !== this.player2WasButtonOnly) {
+      this.player2WasButtonOnly = buttonOnly;
+      if (!buttonOnly && !player2) this.ui?.setControllerType(undefined, MOUSE_PLAYER);
+    }
 
     this.updatePointers();
     this.updateDebug(now);
@@ -1167,7 +1202,9 @@ class InputManager extends Events.EventEmitter {
       }
       const age = now - s.lastSeen;
       const seen = age > CFG.TIMEOUT_MS ? 'no data' : `${age.toFixed(0)} ms ago`;
-      if (s.type === 'nunchuk') {
+      if (s.type === 'button') {
+        lines.push(`P${player}  ${mode.padEnd(16)}  ${rate}   button only (no sensor: "mpu":0)  btn ${s.btn ? 1 : 0}   ${seen}`);
+      } else if (s.type === 'nunchuk') {
         lines.push(
           `P${player}  ${mode.padEnd(16)}  ${rate}   nunchuk  joy ${String(s.jx).padStart(4)}, ${String(s.jy).padStart(4)}  C ${s.bc ? 1 : 0}  Z ${s.bz ? 1 : 0}  shake ${s.shake ? 1 : 0}   ${seen}`,
           `    tilt x ${s.x.toFixed(1)}  y ${s.y.toFixed(1)}   from middle: ` +
