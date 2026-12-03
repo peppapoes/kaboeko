@@ -131,14 +131,19 @@ export const CONTROLLER_CONFIG = {
     HOLD_TIME: 0.25,
   },
 
-  /** Recentering at the start of a minigame ("point at the circle": its ring fills while all players hold still together). */
+  /**
+   * Recentering at the start of a minigame ("point at the circle": its ring fills while all players
+   * hold still together). Meanwhile the controller players' cursors are hidden: before calibrating,
+   * a cursor shows a meaningless spot, and kids would steer it to the circle instead of really
+   * pointing at the middle of the screen. Afterwards they come back, in the middle.
+   */
   RECENTER: {
     /** Text above the circle. */
     TEXT: 'Wijs naar de cirkel!',
-    /** How long the controllers must be held still, all at the same time (ms). */
-    STILL_TIME: 1000,
-    /** "Still" = pitch and yaw stay within this many degrees during STILL_TIME. */
-    STILL_TOLERANCE: 2.5,
+    /** How long the controllers must point at it and be held still, all at the same time (ms). */
+    STILL_TIME: 5000,
+    /** "Still" = pitch and yaw stay within this many degrees during STILL_TIME (a bit of trembling is fine). */
+    STILL_TOLERANCE: 4,
   },
 
   /** Settings for CONTROL_MODE 'rate'. */

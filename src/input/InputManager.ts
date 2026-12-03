@@ -892,10 +892,24 @@ class InputManager extends Events.EventEmitter {
         CFG.POINT.PITCH_AXIS === 'y' ? centerPitch : state.y,
         wrapDegrees(avg('yaw')),
       );
-      this.resetMotion(player);
+      // They pointed at the middle: that is where the cursor comes back.
+      const middle = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
+      this.resetMotion(player, middle);
+      if (player === MOUSE_PLAYER && this.player2DrivesPointer()) {
+        this.mouse = { ...middle };
+        this.sendMouseEvent('mousemove', 0, middle);
+      }
     }
     this.ui?.flash('calibrated');
     this.stopRecenter();
+  }
+
+  /**
+   * Is this player pointing at the circle to calibrate right now? Their cursor is hidden meanwhile
+   * (it means nothing yet, and they should point at the middle of the screen, not steer a cursor).
+   */
+  isCalibrating(player: number): boolean {
+    return this.recentering && this.recenterPlayers().includes(player as ControllerPlayer);
   }
 
   /** This player doesn't have to point at the circle (e.g. a Nunchuk); maybe the others are done now. */
@@ -1196,7 +1210,11 @@ class InputManager extends Events.EventEmitter {
     if (!ui || !canvas) return;
     const tip = this.toClient(this.cursor);
     const sceneHasOwnCursor = canvas.style.cursor === 'none';
-    ui.setArrow(tip.x, tip.y, this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor);
+    ui.setArrow(
+      tip.x,
+      tip.y,
+      this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor && !this.isCalibrating(TILT_PLAYER),
+    );
 
     // "Point at the circle", in the middle of the game. Only for an MPU-6050 (the Nunchuk has
     // no gyro: never a circle for it). The ring fills while everyone holds still together.

@@ -155,7 +155,8 @@ export class PlayerPointers {
     for (const player of [1, 2] as const) {
       const hand = this.hands[player];
       const shadow = this.shadows[player];
-      const at = show[player];
+      // While a player points at the circle to calibrate, their hand is hidden (it means nothing yet).
+      const at = inputManager.isCalibrating(player) ? undefined : show[player];
       hand.setVisible(this.visible && !!at);
       shadow.setVisible(hand.visible);
       if (at) {
