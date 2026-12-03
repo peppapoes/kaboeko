@@ -78,7 +78,7 @@ const genre = (name: string, scene: string, x: number, holeY: number, svgStringX
 
 /** From left to right. */
 const GENRES: Genre[] = [
-  genre('komedie', 'KomedieScene', 228, 495, 161.5, 1014, 1160),
+  genre('humor', 'KomedieScene', 228, 495, 161.5, 1014, 1160),
   genre('geschiedenis', 'GeschiedenisScene', 639, 909, 228, 1034, 1170),
   genre('avontuur', 'AdventureScene', 1097, 601, 214, 1042, 1180),
   genre('detective', 'DetectiveScene', 1505, 881, 176, 1006, 1170),
