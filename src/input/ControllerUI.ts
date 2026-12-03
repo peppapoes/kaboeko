@@ -195,8 +195,9 @@ export class ControllerUI {
   }
 
   /** Show which controller a player uses ('mpu', 'nunchuk' or the keyboard); undefined = player 2 has none (any more). */
-  setControllerType(type: 'mpu' | 'nunchuk' | 'keyboard' | undefined, player: number = 1) {
-    const names = { mpu: 'MPU-6050', nunchuk: 'Nunchuk', keyboard: 'keyboard' };
+  setControllerType(type: 'mpu' | 'nunchuk' | 'keyboard' | 'button' | undefined, player: number = 1) {
+    // 'button' = only a button (no sensor): that player aims with the mouse.
+    const names = { mpu: 'MPU-6050', nunchuk: 'Nunchuk', keyboard: 'keyboard', button: 'button + mouse' };
     const name = type && names[type];
     if (player === 2) this.player2Name = name;
     else if (name) this.controllerName = name;

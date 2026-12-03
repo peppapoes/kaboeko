@@ -6,7 +6,8 @@
 //   zwart  (GND) -> ESP32 GND
 //   blauw  (SDA) -> ESP32 GPIO 8
 //   geel   (SCL) -> ESP32 GPIO 9
-// Dezelfde pinnen als de MPU-6050: ze mogen allebei tegelijk aangesloten zijn.
+// Geen los knopje nodig: de Z-knop van de Nunchuk is de actieknop ("btn").
+// (Staat de MPU-6050 nog op het bord, dan mag die blijven zitten: ander I2C-adres.)
 //
 // Geen extra bibliotheek nodig.
 //
@@ -15,7 +16,7 @@
 //   jx / jy  = joystick, van -100 (links/onder) tot 100 (rechts/boven)
 //   x / y    = kantelen voor/achter en links/rechts, in graden
 //   c / z    = de C-knop en de Z-knop (1 = ingedrukt)
-//   btn      = zelfde als z, zodat de game-code van de MPU-6050 blijft werken
+//   btn      = de Z-knop, de actieknop die de game gebruikt
 //   shake    = 1 als je hard schudt
 // Let op: de Nunchuk heeft geen gyroscoop, dus "draaien" (links/rechts wijzen) meet hij niet.
 
