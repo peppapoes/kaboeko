@@ -51,7 +51,7 @@ const PATH = 'assets/minigame-adventure/';
 
 export const CONFIG = {
   /** How long (seconds) the players sail before the island shows up. */
-  VOYAGE_TIME: 75,
+  VOYAGE_TIME: 60,
   /** How fast the waves come closer (1 = from the horizon to off the screen in one second). */
   WAVE_SPEED: 0.09,
 
