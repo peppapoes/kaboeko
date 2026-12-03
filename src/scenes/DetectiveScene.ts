@@ -719,14 +719,13 @@ export class DetectiveScene extends Scene {
 
   /**
    * A click in the tutorial. Player 1's button on the clue finds it; player 2's
-   * net on the suspect catches him. (Without a controller the mouse does both.)
+   * net on the suspect catches him.
    */
   private practiceSelect(isPlayer1: boolean) {
     const practice = this.practice;
     if (!practice) return;
-    const controller = inputManager.getMode() === 'tilt';
 
-    if ((isPlayer1 || !controller) && practice.hover && !practice.done.p1) {
+    if (isPlayer1 && practice.hover && !practice.done.p1) {
       practice.done.p1 = true;
       practice.hover = false;
       practice.shine = 0;
@@ -889,8 +888,12 @@ export class DetectiveScene extends Scene {
   }
 
   /** Where player 1's glass points: the controller, or the mouse when there is no controller. */
+  /**
+   * Player 1's own pointer (controller or keyboard). Never the mouse: without a controller
+   * the glass stays where it is until player 1 moves it (like the bucket in Avontuur).
+   */
   private glassPoint(): { x: number; y: number } {
-    return inputManager.getMode() === 'tilt' ? inputManager.getPlayerCursor(1) : inputManager.getPlayerCursor(2);
+    return inputManager.getPlayerCursor(1);
   }
 
   private netPoint(): { x: number; y: number } {
@@ -1175,16 +1178,15 @@ export class DetectiveScene extends Scene {
   /** Stop / go on with the suspect's movement (while the notebook is open). */
   /**
    * A click. Player 1 (controller button) finds the clue under the glass;
-   * player 2 (mouse) throws the net. Without a controller, the mouse does both.
+   * player 2 (mouse) throws the net.
    */
   private onSelect(event: { x: number; y: number; player?: number }) {
-    const controller = inputManager.getMode() === 'tilt';
     const isPlayer1 = event.player === 1;
 
     if (this.state === 'tutorial') {
       this.practiceSelect(isPlayer1);
     } else if (this.state === 'search') {
-      if ((isPlayer1 || !controller) && this.hoverClue && !this.notebookBusy) {
+      if (isPlayer1 && this.hoverClue && !this.notebookBusy) {
         this.findClue(this.hoverClue);
         return;
       }
