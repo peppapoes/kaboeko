@@ -90,6 +90,11 @@ export interface PlayerState {
   neutralZ: number;
   /** performance.now() of the last message. */
   lastSeen: number;
+  /** How many impossible jumps of z were ignored (bad readings, see MAX_TURN_SPEED). */
+  glitches: number;
+  /** Gyro drift: how fast z creeps by itself (degrees per second, learned) and how much was taken off. */
+  zDrift: number;
+  zCorrection: number;
 }
 
 /** The controller player whose tilt moves the tilt cursor. */
@@ -124,8 +129,17 @@ interface Motion {
   cursor: Point;
   /** Rate and joystick control: current speed. */
   velocity: Point;
-  /** Point mode: pitch/yaw (degrees from the center) after the jitter filter. */
+  /** Point mode: the pitch/yaw (degrees from the center) the cursor shows; stays put while held still. */
   held: { pitch: number; yaw: number };
+  /** Point mode: following the hand (true), or held still on something (false; see POINT_FEEL.HOLD). */
+  moving: boolean;
+  /** Point mode, while moving: where the hand was when it started being calm, and for how long (s). */
+  calmFrom: { pitch: number; yaw: number };
+  calmTime: number;
+  /** Point mode: z of the previous frame, and how much z crept over how long, to learn the gyro drift. */
+  prevZ?: number;
+  creep: number;
+  creepTime: number;
   /** Nunchuk tilt: smoothing per direction. */
   tiltFilter: { x: OneEuroFilter; y: OneEuroFilter };
 }
@@ -135,6 +149,11 @@ function newMotion(cursor: Point = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 }): M
     cursor,
     velocity: { x: 0, y: 0 },
     held: { pitch: 0, yaw: 0 },
+    moving: true,
+    calmFrom: { pitch: 0, yaw: 0 },
+    calmTime: 0,
+    creep: 0,
+    creepTime: 0,
     tiltFilter: { x: new OneEuroFilter(), y: new OneEuroFilter() },
   };
 }
@@ -147,8 +166,6 @@ interface StillSample {
 }
 
 const DEBUG_REFRESH_MS = 250;
-/** Point mode: how fast (seconds) the jitter filter settles on the real angle when held still. */
-const JITTER_SETTLE_TIME = 0.4;
 /** A frame that took longer than this means the page was busy (e.g. loading): don't time out then. */
 const STALL_MS = 200;
 
@@ -719,7 +736,7 @@ class InputManager extends Events.EventEmitter {
     const p = this.playerFor(controller, message.p);
     if (p === undefined || typeof x !== 'number' || typeof y !== 'number') return;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const z = typeof message.z === 'number' && Number.isFinite(message.z) ? message.z : 0;
+    const zRaw = typeof message.z === 'number' && Number.isFinite(message.z) ? message.z : 0;
     const type: ControllerType = 'jx' in message ? 'nunchuk' : message.mpu === 0 ? 'button' : 'mpu';
     const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
@@ -730,10 +747,13 @@ class InputManager extends Events.EventEmitter {
     let state = this.players.get(p);
     // First data from this controller, or first after a gap: (re)calibrate.
     const freshStart = !state || now - state.lastSeen > CFG.TIMEOUT_MS;
+    // Take the learned gyro drift off z (see learnDrift).
+    if (state && !freshStart && type === 'mpu') state.zCorrection += state.zDrift * Math.min((now - state.lastSeen) / 1000, 0.1);
+    const z = zRaw - (state?.zCorrection ?? 0);
     if (!state) {
       state = {
         player: p, type, jx: 0, jy: 0, bc: false, bz: false,
-        x, y, z, shake: false, btn: false, neutralX: x, neutralY: y, neutralZ: z, lastSeen: now,
+        x, y, z, shake: false, btn: false, neutralX: x, neutralY: y, neutralZ: z, lastSeen: now, glitches: 0, zDrift: 0, zCorrection: 0,
       };
       this.players.set(p, state);
     }
@@ -758,6 +778,19 @@ class InputManager extends Events.EventEmitter {
       // Player 2's controller takes over the mouse pointer where it is now.
       this.resetMotion(p, p === MOUSE_PLAYER ? { ...this.mouse } : undefined);
       this.ui?.setControllerType(type, p);
+    } else if (type === 'mpu') {
+      // A jump of the turning angle faster than the sensor can measure is a bad reading, not a
+      // movement. z adds up, so it would stay off: move the middle along, the cursor stays put.
+      const jump = wrapDegrees(z - state.z);
+      // Per message at least 20 ms of turning (lines can arrive in bursts), at most 0.1 s (after a pause
+      // of the controller, the first reading may jump a lot: that is the kind of bad reading we look for).
+      const seconds = Math.min(Math.max((now - state.lastSeen) / 1000, 0.02), 0.1);
+      if (Math.abs(jump) > CFG.MAX_TURN_SPEED * seconds) {
+        state.neutralZ = wrapDegrees(state.neutralZ + jump);
+        state.glitches++;
+        this.stillSamples.delete(p);
+        console.info(`[controller] P${p}: z jumped ${jump.toFixed(1)}° in ${(seconds * 1000).toFixed(0)} ms: ignored`);
+      }
     }
 
     const shake = message.shake === 1;
@@ -1000,28 +1033,84 @@ class InputManager extends Events.EventEmitter {
    * Up/down from a tilt angle (PITCH_AXIS), left/right from the gyro rotation (z).
    */
   private pointTarget(state: PlayerState, m: Motion, dt: number): Point {
-    const P = CFG.POINT;
+    const F = CFG.POINT_FEEL;
     // Min/max for tuning are only kept for player 1.
     const { pitch, yaw } = state.player === TILT_PLAYER ? this.pointAngles(state) : this.relativeAngles(state);
 
-    // Jitter filter: quick small changes (< DEAD_ZONE) are ignored; bigger ones are followed.
-    // When held still, it slowly settles on the real value, so no offset of DEAD_ZONE stays behind.
-    const settle = 1 - Math.exp(-dt / JITTER_SETTLE_TIME);
-    m.held.pitch = followBeyond(m.held.pitch, pitch, P.DEAD_ZONE);
-    m.held.yaw = followBeyond(m.held.yaw, yaw, P.DEAD_ZONE);
-    m.held.pitch += (pitch - m.held.pitch) * settle;
-    m.held.yaw += (yaw - m.held.yaw) * settle;
+    this.holdStill(m, pitch, yaw, dt);
+    this.learnDrift(state, m, dt);
 
+    // Dead zone and curve: -1..1 from the middle to the edge (see POINT_FEEL).
     const target = {
-      x: GAME_WIDTH / 2 + (m.held.yaw / P.YAW_RANGE) * (GAME_WIDTH / 2),
-      y: GAME_HEIGHT / 2 - (m.held.pitch / P.PITCH_RANGE) * (GAME_HEIGHT / 2),
+      x: GAME_WIDTH / 2 + pointCurve(m.held.yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
+      y: GAME_HEIGHT / 2 - pointCurve(m.held.pitch, F.DEAD_ZONE_Y, F.MAX_ANGLE_Y) * (GAME_HEIGHT / 2),
     };
 
-    const follow = P.SMOOTHING > 0 ? 1 - Math.exp(-dt / P.SMOOTHING) : 1;
-    return {
-      x: m.cursor.x + (target.x - m.cursor.x) * follow,
-      y: m.cursor.y + (target.y - m.cursor.y) * follow,
-    };
+    // Exponential smoothing towards the target...
+    const follow = F.SMOOTHING > 0 ? 1 - Math.exp(-dt / F.SMOOTHING) : 1;
+    let stepX = (target.x - m.cursor.x) * follow;
+    let stepY = (target.y - m.cursor.y) * follow;
+    // ...but never faster than MAX_SPEED, so a jerk of the hand can't make it shoot away.
+    const step = Math.hypot(stepX, stepY);
+    const maxStep = F.MAX_SPEED * dt;
+    if (step > maxStep) {
+      stepX *= maxStep / step;
+      stepY *= maxStep / step;
+    }
+    return { x: m.cursor.x + stepX, y: m.cursor.y + stepY };
+  }
+
+  /**
+   * Point mode, against trembling: while the hand is calm (it stays within HOLD/2 degrees for
+   * HOLD_TIME), the cursor is held where it is, and trembling smaller than HOLD does nothing.
+   * A movement bigger than HOLD lets go: then `held` follows the hand exactly again.
+   */
+  private holdStill(m: Motion, pitch: number, yaw: number, dt: number) {
+    const { HOLD, HOLD_TIME } = CFG.POINT_FEEL;
+    if (!m.moving) {
+      // Held still: only a real movement lets go.
+      if (Math.hypot(pitch - m.held.pitch, yaw - m.held.yaw) <= HOLD) return;
+      m.moving = true;
+      m.calmFrom = { pitch, yaw };
+      m.calmTime = 0;
+    }
+    m.held = { pitch, yaw };
+    // Calm for long enough (only small trembling around one spot): hold still there.
+    if (Math.hypot(pitch - m.calmFrom.pitch, yaw - m.calmFrom.yaw) > HOLD / 2) {
+      m.calmFrom = { pitch, yaw };
+      m.calmTime = 0;
+    } else if ((m.calmTime += dt) >= HOLD_TIME) {
+      m.moving = false;
+      m.held = { ...m.calmFrom };
+    }
+  }
+
+  /**
+   * Gyro drift: while the cursor is held still (a calm hand), z should not change. If it still
+   * creeps slowly, that is drift: learn its speed bit by bit, so it is taken off z from now on
+   * (in onMessage), also while moving.
+   */
+  private learnDrift(state: PlayerState, m: Motion, dt: number) {
+    const prev = m.prevZ;
+    m.prevZ = state.z;
+    if (m.moving || prev === undefined || dt <= 0) {
+      m.creep = 0;
+      m.creepTime = 0;
+      return;
+    }
+    // Add up over a quarter second: one reading trembles too much to measure a slow creep.
+    m.creep += wrapDegrees(state.z - prev);
+    m.creepTime += dt;
+    if (m.creepTime < 0.25) return;
+    const change = m.creep;
+    const rate = change / m.creepTime;
+    const time = m.creepTime;
+    m.creep = 0;
+    m.creepTime = 0;
+    if (Math.abs(rate) > CFG.DRIFT.MAX_RATE) return;
+    state.zDrift += rate * Math.min(time / CFG.DRIFT.LEARN_TIME, 1);
+    // Slow creep while held still: the middle moves along, so no shifted middle stays behind.
+    if (Math.abs(rate) <= CFG.DRIFT.FOLLOW_RATE) state.neutralZ = wrapDegrees(state.neutralZ + change);
   }
 
   /** Pitch and yaw in degrees from the center (after the INVERT settings). Also tracks min/max for tuning. */
@@ -1171,7 +1260,14 @@ class InputManager extends Events.EventEmitter {
     const lines = [
       `mode      P1 ${this.mode}${this.preferMouse ? ' (mouse chosen with T)' : ''}${this.splitScene ? '   two-player screen' : '   one-pointer screen'}`,
       `control   ${p1 ? (nunchuk ? `Nunchuk (${CFG.NUNCHUK_CONTROL})` : `MPU-6050 (${CFG.CONTROL_MODE})`) : CFG.CONTROL_MODE}` +
-        (this.recentering ? '   waiting: point at the star' : ''),
+        (this.recentering ? '   waiting: point at the circle' : ''),
+      ...(CFG.CONTROL_MODE === 'point'
+        ? [
+            `feel      dead zone ${CFG.POINT_FEEL.DEAD_ZONE_X}°/${CFG.POINT_FEEL.DEAD_ZONE_Y}°  edge ±${CFG.POINT_FEEL.MAX_ANGLE_X}°/±${CFG.POINT_FEEL.MAX_ANGLE_Y}°  ` +
+              `curve ${CFG.POINT_FEEL.CURVE}  max speed ${CFG.POINT_FEEL.MAX_SPEED} px/s  smoothing ${CFG.POINT_FEEL.SMOOTHING} s  ` +
+              `hold ${CFG.POINT_FEEL.HOLD}° after ${CFG.POINT_FEEL.HOLD_TIME} s   (POINT_FEEL in controllerConfig.ts)`,
+          ]
+        : []),
       `ports     ${this.controllers.size}   ${this.messagesPerSecond} msg/s in total`,
       `cursor    ${this.cursor.x.toFixed(0)}, ${this.cursor.y.toFixed(0)}` +
         (nunchuk || CFG.CONTROL_MODE === 'rate' ? `   speed ${this.motion[1].velocity.x.toFixed(0)}, ${this.motion[1].velocity.y.toFixed(0)}` : ''),
@@ -1184,8 +1280,8 @@ class InputManager extends Events.EventEmitter {
       const r = this.range;
       const fmt = (v: number) => (Number.isFinite(v) ? v.toFixed(1).padStart(6) : '     -');
       lines.push(
-        `pitch     ${fmt(pitch)}°  (axis ${CFG.POINT.PITCH_AXIS}, range ±${CFG.POINT.PITCH_RANGE})   min ${fmt(r.minPitch)}  max ${fmt(r.maxPitch)}`,
-        `yaw       ${fmt(yaw)}°  (z, range ±${CFG.POINT.YAW_RANGE})        min ${fmt(r.minYaw)}  max ${fmt(r.maxYaw)}`,
+        `pitch     ${fmt(pitch)}°  (axis ${CFG.POINT.PITCH_AXIS}, edge at ±${CFG.POINT_FEEL.MAX_ANGLE_Y})   min ${fmt(r.minPitch)}  max ${fmt(r.maxPitch)}`,
+        `yaw       ${fmt(yaw)}°  (z, edge at ±${CFG.POINT_FEEL.MAX_ANGLE_X})        min ${fmt(r.minYaw)}  max ${fmt(r.maxYaw)}`,
       );
     }
 
@@ -1212,7 +1308,9 @@ class InputManager extends Events.EventEmitter {
         );
       } else {
         lines.push(
-          `P${player}  ${mode.padEnd(16)}  ${rate}   mpu  x ${s.x.toFixed(1)}  y ${s.y.toFixed(1)}  z ${s.z.toFixed(1)}  shake ${s.shake ? 1 : 0}  btn ${s.btn ? 1 : 0}   ${seen}`,
+          `P${player}  ${mode.padEnd(16)}  ${rate}   mpu  x ${s.x.toFixed(1)}  y ${s.y.toFixed(1)}  z ${s.z.toFixed(1)}  shake ${s.shake ? 1 : 0}  btn ${s.btn ? 1 : 0}   ${seen}` +
+            `   drift ${s.zDrift.toFixed(2)}°/s` +
+            (s.glitches ? `   z jumps ignored: ${s.glitches}` : ''),
           `    center ${s.neutralX.toFixed(1)}, ${s.neutralY.toFixed(1)}, ${s.neutralZ.toFixed(1)}` +
             (player === MOUSE_PLAYER ? `   cursor ${this.motion[2].cursor.x.toFixed(0)}, ${this.motion[2].cursor.y.toFixed(0)}` : ''),
         );
@@ -1227,6 +1325,17 @@ class InputManager extends Events.EventEmitter {
   }
 }
 
+/**
+ * Point mode: an angle from the center (degrees) -> -1..1 from the middle to the edge of the screen.
+ * Inside the dead zone: 0 (the middle). From there to maxAngle along the CURVE (see POINT_FEEL).
+ */
+function pointCurve(angle: number, deadZone: number, maxAngle: number): number {
+  const size = Math.abs(angle) - deadZone;
+  if (size <= 0) return 0;
+  const amount = Math.min(size / Math.max(maxAngle - deadZone, 1), 1);
+  return Math.sign(angle) * Math.pow(amount, CFG.POINT_FEEL.CURVE);
+}
+
 /** Rate mode: tilt (degrees) -> cursor speed (px/s), with a dead zone and a maximum. */
 function speedFor(tilt: number): number {
   const { DEAD_ZONE, MAX_ANGLE, MAX_SPEED } = CFG.RATE;
@@ -1239,17 +1348,6 @@ function speedFor(tilt: number): number {
 /** An angle difference in -180..180 degrees (so 179° -> -179° is a step of 2°, not 358°). */
 function wrapDegrees(angle: number): number {
   return ((((angle + 180) % 360) + 360) % 360) - 180;
-}
-
-/**
- * Jitter filter: `held` only moves when `value` gets more than `deadZone` away
- * from it, and then follows at that distance. Small trembling is ignored, real
- * movement is followed smoothly.
- */
-function followBeyond(held: number, value: number, deadZone: number): number {
-  if (value > held + deadZone) return value - deadZone;
-  if (value < held - deadZone) return value + deadZone;
-  return held;
 }
 
 /**

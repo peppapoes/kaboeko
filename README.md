@@ -87,7 +87,20 @@ verloopt, gebeurt dat bij elke minigame opnieuw (en altijd met `C`).
 
 **Afstemmen met kinderen:** druk `D` en kijk naar `pitch` en `yaw`, met de
 min/max sinds de laatste `R`. Laat kinderen naar de randen wijzen en zet
-`YAW_RANGE` (links/rechts) en `PITCH_RANGE` (boven/onder) op die waarden.
+`MAX_ANGLE_X` (links/rechts) en `MAX_ANGLE_Y` (boven/onder) op die waarden.
+
+**Rustiger of sneller maken:** alles staat in `POINT_FEEL` in
+`src/input/controllerConfig.ts` (de huidige waarden staan ook in het
+debugpaneel, `D`):
+
+| Instelling | Wat het doet |
+|---|---|
+| `DEAD_ZONE_X` / `DEAD_ZONE_Y` | Zoveel graden rond het midden blijft de cursor in het midden staan (links/rechts, op/neer). Op en neer is kleiner: een pols kantelt minder ver op en neer dan hij links en rechts draait. |
+| `MAX_ANGLE_X` / `MAX_ANGLE_Y` | Zoveel graden kantelen om de rand van het scherm te halen. |
+| `CURVE` | 1 = recht, 2 = kleine kantelingen bewegen weinig, grote veel. Hoger = rustiger in het midden. |
+| `MAX_SPEED` | Zo snel mag de cursor hoogstens gaan (pixels per seconde): een ruk met de hand schiet niet weg. |
+| `SMOOTHING` | Hoe zacht de cursor volgt (seconden): hoger = rustiger, maar trager. |
+| `HOLD` / `HOLD_TIME` | Stilstaan op iets: is de cursor `HOLD_TIME` seconden rustig, dan blijft hij staan, en doet bibberen kleiner dan `HOLD` graden niets meer. Een grotere beweging laat los. Hoger = moeilijker per ongeluk weg te bibberen. |
 
 ### Richting klopt niet?
 
@@ -95,19 +108,18 @@ In `controllerConfig.ts`, onder `POINT`:
 
 ```ts
 POINT: {
-  PITCH_AXIS: 'x' as 'x' | 'y', // boven/onder reageert niet? zet op 'y'
-  INVERT_PITCH: false,          // boven/onder omgekeerd? zet op true
-  INVERT_YAW: true,             // links/rechts omgekeerd? omzetten
-  YAW_RANGE: 45,
-  PITCH_RANGE: 35,
-  ...
+  PITCH_AXIS: 'y' as 'x' | 'y', // boven/onder reageert niet (of op het opzij draaien van je pols)? wissel 'x' en 'y'
+  INVERT_PITCH: true,           // boven/onder omgekeerd? omzetten (true voor de official controllers)
+  INVERT_YAW: false,            // links/rechts omgekeerd? omzetten (false voor de official controllers)
 },
 ```
 
-`INVERT_YAW` staat op `true`, omdat links en rechts met de echte controller
-gespiegeld waren. Zo werkt het in `src/input/InputManager.ts`. Eerst wordt
+Voor de official controllers staat het zo: `PITCH_AXIS: 'y'`,
+`INVERT_PITCH: true` en `INVERT_YAW: false`. Hun sensor ligt anders in de
+controller dan bij de eerste MPU-6050-testcontroller, die `'x'`, `false` en
+`true` nodig had. Zo werkt het in `src/input/InputManager.ts`. Eerst wordt
 berekend hoeveel graden de controller van het midden af staat, en als
-`INVERT_YAW` aan staat, wordt het teken omgedraaid:
+`INVERT_PITCH` of `INVERT_YAW` aan staat, wordt het teken omgedraaid:
 
 ```ts
 private relativeAngles(state: PlayerState) {
@@ -122,17 +134,19 @@ private relativeAngles(state: PlayerState) {
 }
 ```
 
-Daarna wordt de hoek een plek op het scherm (in `pointTarget`). Een positieve
-`yaw` betekent: de cursor gaat naar rechts.
+Daarna wordt de hoek een plek op het scherm (in `pointTarget`, met de dode zone
+en de curve uit `POINT_FEEL`). Een positieve `yaw` betekent: de cursor gaat naar
+rechts.
 
 ```ts
-x: GAME_WIDTH / 2 + (yaw / P.YAW_RANGE) * (GAME_WIDTH / 2),
+x: GAME_WIDTH / 2 + pointCurve(yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
 ```
 
-**Waarom het omgekeerd was:** de MPU-6050 telt `z` omhoog als je de controller
-naar links draait, terwijl de formule een positieve waarde verwacht als je naar
-rechts draait. Met `INVERT_YAW: true` wordt `yaw` eerst negatief gemaakt, zodat
-de cursor met je arm meegaat.
+**Waarom het kan omdraaien:** de formule verwacht een positieve `yaw` als je
+naar rechts draait. Of de MPU-6050 `z` dan omhoog of omlaag telt, hangt af van
+hoe hij in de controller ligt: in de testcontroller telde hij omhoog naar links
+(dus `INVERT_YAW: true`), in de official controllers omhoog naar rechts (dus
+`false`).
 
 Welk teken goed is, hangt af van hoe de sensor in de controller ligt. Wordt de
 sensor later anders ingebouwd, zet dan gewoon `INVERT_YAW` of `INVERT_PITCH`
