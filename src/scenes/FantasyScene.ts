@@ -5,7 +5,7 @@ import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
+import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 
 /*
@@ -944,6 +944,8 @@ export class FantasyScene extends Scene {
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
     this.wandBadge = addPlayerLabel(this, 'fantasy-label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
+    // Not drawn while the players point at the circle to calibrate.
+    hideWhileCalibrating(this.umbrellaOpen, this.umbrellaClosed, this.umbrellaBadge, this.wand, this.wandBadge);
     this.placeWand(wandAt.x, wandAt.y);
 
     for (const prop of [this.umbrellaOpen, this.umbrellaClosed, this.wand, this.umbrellaBadge, this.wandBadge]) {

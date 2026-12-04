@@ -92,6 +92,13 @@ export const CONTROLLER_CONFIG = {
     INVERT_PITCH: true,
     // true: z goes down when turning right (measured on the official controllers).
     INVERT_YAW: true,
+    /**
+     * Per-player exceptions to the settings above, for a controller whose sensor is built in
+     * differently, e.g. { 2: { INVERT_YAW: false } }. Empty: both official controllers now have
+     * their sensor built in the same way, so they use the same settings.
+     */
+    PLAYERS: {
+    } as Partial<Record<1 | 2, { INVERT_PITCH?: boolean; INVERT_YAW?: boolean }>>,
   },
 
   /**
@@ -132,16 +139,26 @@ export const CONTROLLER_CONFIG = {
   },
 
   /**
-   * Recentering at the start of a minigame ("point at the circle": its ring fills while all players
-   * hold still together). Meanwhile the controller players' cursors are hidden: before calibrating,
-   * a cursor shows a meaningless spot, and kids would steer it to the circle instead of really
-   * pointing at the middle of the screen. Afterwards they come back, in the middle.
+   * Recentering at the start of a minigame: the players put their controllers back in the holder,
+   * and the circle's ring fills while all controllers lie still together. The holder always holds
+   * them the same way, so that is a reliable reference (kids pointing at the screen are not).
+   * Meanwhile all cursors are hidden; afterwards they come back, in the middle.
    */
   RECENTER: {
     /** Text above the circle. */
-    TEXT: 'Wijs naar de cirkel!',
-    /** How long the controllers must point at it and be held still, all at the same time (ms). */
+    TEXT: 'Leg de controllers in de houder tot de cirkel vol is!',
+    /** How long the controllers must lie still, all at the same time (ms). */
     STILL_TIME: 5000,
+    /**
+     * Where a controller in the holder points, compared to the middle of the screen (degrees).
+     * 0, 0 = in the holder it points at the middle. Example: the holder tilts the controllers
+     * 20° up and the screen is straight ahead: HOLDER_PITCH 20. Turned 10° to the right: HOLDER_YAW 10.
+     * (Positive = up / to the right, like the cursor. To measure: calibrate in the holder, then point
+     * at the middle of the screen and read "from center" in the debug panel (Shift+D); use the opposite
+     * numbers: up/down -20° there means HOLDER_PITCH 20.)
+     */
+    HOLDER_PITCH: 0,
+    HOLDER_YAW: 0,
     /** "Still" = pitch and yaw stay within this many degrees during STILL_TIME (a bit of trembling is fine). */
     STILL_TOLERANCE: 4,
   },

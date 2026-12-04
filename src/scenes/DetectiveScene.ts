@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
-import { addHandImage, PlayerPointers } from '../playerPointers';
+import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
 import { loadSvgParts } from '../svgParts';
 
@@ -882,6 +882,8 @@ export class DetectiveScene extends Scene {
     this.glassTool.setScale(GLASS_TOOL.width / this.glassTool.width);
     this.netTool = this.add.image(0, 0, 'dt-net').setOrigin(NET_TOOL.originX, NET_TOOL.originY).setDepth(DEPTH.cursorTool);
     this.netTool.setScale(NET_TOOL.width / this.netTool.width);
+    // Not drawn while the players point at the circle to calibrate.
+    hideWhileCalibrating(this.glassTool, this.netTool);
 
     // The tools are the cursors now, not the hands.
     this.pointers.hide();

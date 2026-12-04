@@ -4,7 +4,7 @@ import { inputManager } from '../input/InputManager';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
+import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
 import { Sea, SEA, waveY } from './adventureSea';
 
@@ -593,6 +593,8 @@ export class AdventureScene extends Scene {
     this.toolLabels.forEach((image) => image.setVisible(false));
     this.bucket.setVisible(false);
     this.hand.setVisible(false);
+    // Not drawn while the players point at the circle to calibrate.
+    hideWhileCalibrating(this.bucket, this.hand);
   }
 
   private addBackButton() {

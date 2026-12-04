@@ -5,7 +5,7 @@ import { inputManager } from '../input/InputManager';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
+import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 
 /*
@@ -372,6 +372,8 @@ export class GeschiedenisScene extends Scene {
     // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
     this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 274, 'gs-player1', 326, 50);
     this.brush = this.makeTool('gs-brush', 0.2, 0.85, 245, 'gs-player2', 300, -265);
+    // Not drawn while the players point at the circle to calibrate.
+    hideWhileCalibrating(this.trowel, this.brush);
     this.setTool('none');
 
     // Hands as the cursor until the game starts (then the trowel and brush take over).

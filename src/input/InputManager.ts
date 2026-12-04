@@ -1,5 +1,5 @@
 import { Events, Input, type Game, type GameObjects, type Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, clampCursor } from '../config';
 import { CONTROLLER_CONFIG as CFG } from './controllerConfig';
 import { ControllerUI, UI_ATTRIBUTE } from './ControllerUI';
 import { SerialController, type ControllerMessage } from './SerialController';
@@ -332,11 +332,27 @@ class InputManager extends Events.EventEmitter {
     for (const state of this.players.values()) {
       if (!this.isFresh(state)) continue;
       setCenter(state, state.x, state.y, state.z);
+      // Where it points now is the middle: the cursor jumps there right away.
+      if (state.type !== 'button') this.cursorToMiddle(state.player as ControllerPlayer);
       count++;
     }
     this.stopRecenter();
-    this.resetMotion();
     this.ui?.flash(count > 0 ? 'calibrated' : 'no controller data');
+  }
+
+  /** Put a controller's cursor in the middle of the screen (after calibrating), without gliding. */
+  private cursorToMiddle(player: ControllerPlayer) {
+    const middle = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
+    this.resetMotion(player, middle);
+    if (player === TILT_PLAYER) {
+      if (this.mode !== 'tilt' || this.keyboard) return;
+      if (this.splitScene) this.setSplitHover(this.hitTest(this.splitScene, middle));
+      else if (!this.mouseOwnsPointer()) this.sendMouseEvent('mousemove');
+      this.emit('cursormove', { player: TILT_PLAYER, ...middle });
+    } else if (this.player2DrivesPointer()) {
+      this.mouse = { ...middle };
+      this.sendMouseEvent('mousemove', 0, middle);
+    }
   }
 
   /**
@@ -885,31 +901,31 @@ class InputManager extends Events.EventEmitter {
       const samples = this.stillSamples.get(player);
       if (!state || !samples?.length) continue;
       const avg = (key: 'pitch' | 'yaw') => samples.reduce((sum, s) => sum + s[key], 0) / samples.length;
-      const centerPitch = avg('pitch');
+      // In the holder the controller points HOLDER_PITCH/HOLDER_YAW away from the middle of the
+      // screen: put the center that far back (in sensor degrees, so undo the INVERT settings).
+      const { invertPitch, invertYaw } = this.inverts(player);
+      const centerPitch = avg('pitch') - (invertPitch ? -1 : 1) * CFG.RECENTER.HOLDER_PITCH;
+      const centerYaw = avg('yaw') - (invertYaw ? -1 : 1) * CFG.RECENTER.HOLDER_YAW;
       setCenter(
         state,
         CFG.POINT.PITCH_AXIS === 'x' ? centerPitch : state.x,
         CFG.POINT.PITCH_AXIS === 'y' ? centerPitch : state.y,
-        wrapDegrees(avg('yaw')),
+        wrapDegrees(centerYaw),
       );
-      // They pointed at the middle: that is where the cursor comes back.
-      const middle = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
-      this.resetMotion(player, middle);
-      if (player === MOUSE_PLAYER && this.player2DrivesPointer()) {
-        this.mouse = { ...middle };
-        this.sendMouseEvent('mousemove', 0, middle);
-      }
+      // The cursor starts in the middle.
+      this.cursorToMiddle(player);
     }
     this.ui?.flash('calibrated');
     this.stopRecenter();
   }
 
   /**
-   * Is this player pointing at the circle to calibrate right now? Their cursor is hidden meanwhile
-   * (it means nothing yet, and they should point at the middle of the screen, not steer a cursor).
+   * Are the players pointing at the circle to calibrate right now? Then all cursors are hidden
+   * (hands, aims, tools; also the mouse's), so nothing distracts: everyone points at the middle of
+   * the screen, not at a cursor. They come back when the calibration is done.
    */
-  isCalibrating(player: number): boolean {
-    return this.recentering && this.recenterPlayers().includes(player as ControllerPlayer);
+  cursorsHidden(): boolean {
+    return this.recentering && this.recenterPlayers().length > 0;
   }
 
   /** This player doesn't have to point at the circle (e.g. a Nunchuk); maybe the others are done now. */
@@ -1143,7 +1159,15 @@ class InputManager extends Events.EventEmitter {
     const axis = P.PITCH_AXIS;
     const pitch = state[axis] - (axis === 'x' ? state.neutralX : state.neutralY);
     const yaw = wrapDegrees(state.z - state.neutralZ);
-    return { pitch: P.INVERT_PITCH ? -pitch : pitch, yaw: P.INVERT_YAW ? -yaw : yaw };
+    const { invertPitch, invertYaw } = this.inverts(state.player);
+    return { pitch: invertPitch ? -pitch : pitch, yaw: invertYaw ? -yaw : yaw };
+  }
+
+  /** A player's INVERT settings: their own exceptions (POINT.PLAYERS) win over the shared ones. */
+  private inverts(player: number): { invertPitch: boolean; invertYaw: boolean } {
+    const P = CFG.POINT;
+    const own = P.PLAYERS[player as 1 | 2] ?? {};
+    return { invertPitch: own.INVERT_PITCH ?? P.INVERT_PITCH, invertYaw: own.INVERT_YAW ?? P.INVERT_YAW };
   }
 
   /**
@@ -1213,15 +1237,14 @@ class InputManager extends Events.EventEmitter {
     ui.setArrow(
       tip.x,
       tip.y,
-      this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor && !this.isCalibrating(TILT_PLAYER),
+      this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor && !this.cursorsHidden(),
     );
 
     // "Point at the circle", in the middle of the game. Only for an MPU-6050 (the Nunchuk has
     // no gyro: never a circle for it). The ring fills while everyone holds still together.
     const middle = this.toClient({ x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 });
     const height = canvas.getBoundingClientRect().height;
-    const visible = this.recentering && this.recenterPlayers().length > 0;
-    ui.setTarget(middle.x, middle.y, height, CFG.RECENTER.TEXT, visible, this.togetherProgress(performance.now()));
+    ui.setTarget(middle.x, middle.y, height, CFG.RECENTER.TEXT, this.cursorsHidden(), this.togetherProgress(performance.now()));
   }
 
   /** How long this player has been holding still, as a part of STILL_TIME (0..1). */
@@ -1252,11 +1275,9 @@ class InputManager extends Events.EventEmitter {
     return this.splitScene === scene;
   }
 
+  /** Keep a controller's cursor so far inside the screen that the whole hand stays visible. */
   private clamp(point: Point): Point {
-    return {
-      x: Math.min(Math.max(point.x, 0), GAME_WIDTH - 1),
-      y: Math.min(Math.max(point.y, 0), GAME_HEIGHT - 1),
-    };
+    return clampCursor(point);
   }
 
   private updateDebug(now: number) {
@@ -1330,6 +1351,9 @@ class InputManager extends Events.EventEmitter {
             `   drift ${s.zDrift.toFixed(2)}°/s` +
             (s.glitches ? `   z jumps ignored: ${s.glitches}` : ''),
           `    center ${s.neutralX.toFixed(1)}, ${s.neutralY.toFixed(1)}, ${s.neutralZ.toFixed(1)}` +
+            (CFG.CONTROL_MODE === 'point'
+              ? `   from center: up/down ${this.relativeAngles(s).pitch.toFixed(1)}°  left/right ${this.relativeAngles(s).yaw.toFixed(1)}°`
+              : '') +
             (player === MOUSE_PLAYER ? `   cursor ${this.motion[2].cursor.x.toFixed(0)}, ${this.motion[2].cursor.y.toFixed(0)}` : ''),
         );
       }

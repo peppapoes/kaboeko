@@ -1233,9 +1233,9 @@ export class KomedieScene extends Scene {
     // From the tutorial until the end of the game.
     const playing = this.aiming && this.state !== 'ending' && this.state !== 'done';
     for (const player of [1, 2] as const) {
-      // Player 1 only has an aim when a controller is in use. Not while the player points at the
-      // circle to calibrate (the aim means nothing yet).
-      const show = playing && (player === 2 || inputManager.getMode() === 'tilt') && !inputManager.isCalibrating(player);
+      // Player 1 only has an aim when a controller is in use. No aims while the players point at the
+      // circle to calibrate (they mean nothing yet).
+      const show = playing && (player === 2 || inputManager.getMode() === 'tilt') && !inputManager.cursorsHidden();
       const aim = this.aims[player];
       const label = this.aimLabels[player];
       aim.setVisible(show);

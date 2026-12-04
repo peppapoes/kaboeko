@@ -81,9 +81,19 @@ De Arduino-sketch staat in `hardware/kaboeko_mpu6050/`.
 - `'rate'`: zoals een joystick. Hoe schuiner je kantelt, hoe sneller de cursor
   beweegt. De instellingen daarvoor staan onder `RATE`.
 
-Bij het begin van elke minigame verschijnt "Wijs naar de ster!". Houd de
-controller 1 seconde stil op de ster: dat wordt het midden. Omdat `z` langzaam
-verloopt, gebeurt dat bij elke minigame opnieuw (en altijd met `C`).
+Bij het begin van elke minigame verschijnt een cirkel met "Leg de controllers
+in de houder tot de cirkel vol is!". Liggen alle controllers 5 seconden stil,
+dan is de cirkel vol en is de stand in de houder het nieuwe vertrekpunt. Omdat
+`z` langzaam verloopt, gebeurt dat bij elke minigame opnieuw. Ondertussen zijn
+alle cursors onzichtbaar; daarna starten ze in het midden. Met `C` zet je het
+midden ook meteen op de plek waar de controllers nu naar wijzen.
+
+Wijzen de controllers in de houder niet recht naar het midden van het scherm,
+zet dan in `RECENTER` hoeveel graden ze ernaast wijzen: `HOLDER_PITCH`
+(omhoog) en `HOLDER_YAW` (naar rechts). Meten: kalibreer in de houder, wijs
+dan naar het midden van het scherm en lees in het debugpaneel `from center`
+af. Zet het tegengestelde getal in de instelling (staat er `up/down -20°`, dan
+`HOLDER_PITCH: 20`).
 
 **Afstemmen met kinderen:** druk `D` en kijk naar `pitch` en `yaw`, met de
 min/max sinds de laatste `R`. Laat kinderen naar de randen wijzen en zet
@@ -110,12 +120,17 @@ In `controllerConfig.ts`, onder `POINT`:
 POINT: {
   PITCH_AXIS: 'y' as 'x' | 'y', // boven/onder reageert niet (of op het opzij draaien van je pols)? wissel 'x' en 'y'
   INVERT_PITCH: true,           // boven/onder omgekeerd? omzetten (true voor de official controllers)
-  INVERT_YAW: false,            // links/rechts omgekeerd? omzetten (false voor de official controllers)
+  INVERT_YAW: true,             // links/rechts omgekeerd? omzetten (true voor de official controllers)
+  PLAYERS: {},                  // uitzonderingen per speler, bv. { 2: { INVERT_YAW: false } }
 },
 ```
 
+Zit de sensor van één controller anders in de behuizing, zet dan onder
+`PLAYERS` alleen voor die speler `INVERT_PITCH` of `INVERT_YAW` om. De andere
+speler blijft de gewone instellingen gebruiken.
+
 Voor de official controllers staat het zo: `PITCH_AXIS: 'y'`,
-`INVERT_PITCH: true` en `INVERT_YAW: false`. Hun sensor ligt anders in de
+`INVERT_PITCH: true` en `INVERT_YAW: true`, voor beide spelers. Hun sensor ligt anders in de
 controller dan bij de eerste MPU-6050-testcontroller, die `'x'`, `false` en
 `true` nodig had. Zo werkt het in `src/input/InputManager.ts`. Eerst wordt
 berekend hoeveel graden de controller van het midden af staat, en als
@@ -144,9 +159,8 @@ x: GAME_WIDTH / 2 + pointCurve(yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH 
 
 **Waarom het kan omdraaien:** de formule verwacht een positieve `yaw` als je
 naar rechts draait. Of de MPU-6050 `z` dan omhoog of omlaag telt, hangt af van
-hoe hij in de controller ligt: in de testcontroller telde hij omhoog naar links
-(dus `INVERT_YAW: true`), in de official controllers omhoog naar rechts (dus
-`false`).
+hoe hij in de controller ligt: in de official controllers telt hij omlaag als
+je naar rechts draait (dus `INVERT_YAW: true`).
 
 Welk teken goed is, hangt af van hoe de sensor in de controller ligt. Wordt de
 sensor later anders ingebouwd, zet dan gewoon `INVERT_YAW` of `INVERT_PITCH`
