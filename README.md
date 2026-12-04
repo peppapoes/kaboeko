@@ -81,12 +81,23 @@ De Arduino-sketch staat in `hardware/kaboeko_mpu6050/`.
 - `'rate'`: zoals een joystick. Hoe schuiner je kantelt, hoe sneller de cursor
   beweegt. De instellingen daarvoor staan onder `RATE`.
 
-Bij het begin van elke minigame verschijnt een cirkel met "Leg de controllers
-in de houder tot de cirkel vol is!". Liggen alle controllers 5 seconden stil,
-dan is de cirkel vol en is de stand in de houder het nieuwe vertrekpunt. Omdat
-`z` langzaam verloopt, gebeurt dat bij elke minigame opnieuw. Ondertussen zijn
-alle cursors onzichtbaar; daarna starten ze in het midden. Met `C` zet je het
-midden ook meteen op de plek waar de controllers nu naar wijzen.
+**Kalibreren in de houder gaat vanzelf.** Ligt een controller 3 seconden stil
+(`STILL_TIME`, binnen `STILL_TOLERANCE` = 0,8°), dan wordt die stand "wijzen
+naar het midden". Dat gebeurt op elk moment en per controller apart: leg de
+controllers terug in de houders en ze staan weer recht. Tijdens het spel telt
+het alleen als de controller ongeveer even schuin ligt als de vorige keer in de
+houder (`HOLDER_MATCH`, 10°). Een kind dat de controller heel stil vasthoudt,
+of een controller die op tafel ligt, kalibreert dus niet. Het startscherm zegt
+"leg de controllers in de houders en klik op een knop".
+
+Op het titelscherm van elke minigame staat onder de titel, in het rood, "Leg
+de controllers in de houder tot de cirkel vol is!" met een ring eronder. Elke
+controller moet daar opnieuw 3 seconden stilliggen. Is de ring vol, dan gaat
+de game verder naar de uitleg (`inputManager.whenCalibrated`; de plek van de
+melding is `RECENTER_MESSAGE` in elke scene). Omdat `z` langzaam verloopt,
+gebeurt dat bij elke minigame opnieuw. Ondertussen zijn alle cursors
+onzichtbaar; daarna starten ze in het midden. Met `C` zet je het midden ook
+meteen op de plek waar de controllers nu naar wijzen.
 
 Wijzen de controllers in de houder niet recht naar het midden van het scherm,
 zet dan in `RECENTER` hoeveel graden ze ernaast wijzen: `HOLDER_PITCH`

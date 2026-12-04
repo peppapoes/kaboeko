@@ -139,16 +139,18 @@ export const CONTROLLER_CONFIG = {
   },
 
   /**
-   * Recentering at the start of a minigame: the players put their controllers back in the holder,
-   * and the circle's ring fills while all controllers lie still together. The holder always holds
-   * them the same way, so that is a reliable reference (kids pointing at the screen are not).
-   * Meanwhile all cursors are hidden; afterwards they come back, in the middle.
+   * Calibrating in the holder. A controller that lies still for STILL_TIME calibrates by itself:
+   * its position in the holder becomes "pointing at the middle", at any moment (put the controllers
+   * back in the holders and they are straight again). The holder always holds them the same way, so
+   * that is a reliable reference (kids pointing at the screen are not).
+   * On a minigame's title screen the game waits for this (message + ring under the title); meanwhile
+   * all cursors are hidden, afterwards they come back, in the middle.
    */
   RECENTER: {
-    /** Text above the circle. */
+    /** Message under the title of a minigame. */
     TEXT: 'Leg de controllers in de houder tot de cirkel vol is!',
-    /** How long the controllers must lie still, all at the same time (ms). */
-    STILL_TIME: 5000,
+    /** How long a controller must lie still to calibrate (ms). */
+    STILL_TIME: 3000,
     /**
      * Where a controller in the holder points, compared to the middle of the screen (degrees).
      * 0, 0 = in the holder it points at the middle. Example: the holder tilts the controllers
@@ -159,8 +161,17 @@ export const CONTROLLER_CONFIG = {
      */
     HOLDER_PITCH: 0,
     HOLDER_YAW: 0,
-    /** "Still" = pitch and yaw stay within this many degrees during STILL_TIME (a bit of trembling is fine). */
-    STILL_TOLERANCE: 4,
+    /**
+     * "Still" = pitch and yaw stay within this many degrees during STILL_TIME. Small: lying in a holder
+     * is much stiller than a hand, and a kid holding very still must not count.
+     */
+    STILL_TOLERANCE: 0.8,
+    /**
+     * During the game a controller that lies still only calibrates when its tilt is within this many
+     * degrees of how it lay in the holder the last time (so not when it lies on the table, or a kid
+     * holds it very still while pointing up or down). On the title screen it always calibrates.
+     */
+    HOLDER_MATCH: 10,
   },
 
   /** Settings for CONTROL_MODE 'rate'. */

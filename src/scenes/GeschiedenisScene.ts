@@ -72,6 +72,8 @@ const TITLE = { x: GAME_WIDTH / 2, y: 645, scale: 0.87 };
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
+/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
+const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 
 /**
  * Where the brush and trowel are on the title screen and in the intro.
@@ -339,7 +341,8 @@ export class GeschiedenisScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    inputManager.startRecenter(this);
+    // The calibration message goes under the title.
+    inputManager.startRecenter(this, RECENTER_MESSAGE);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
@@ -438,7 +441,8 @@ export class GeschiedenisScene extends Scene {
     // Any button press puts away an explanation card that is still up.
     this.hideCard();
 
-    if (this.state === 'titleReady') this.leaveTitle();
+    // Not before the controllers are calibrated.
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.leaveTitle();
     else if (this.state === 'pickUp') this.pickUp();
     else if (this.state === 'place') this.placeOnSign();
   }
@@ -487,8 +491,11 @@ export class GeschiedenisScene extends Scene {
     this.time.delayedCall(toolsDelay + 600, () => {
       if (this.state === 'title') this.state = 'titleReady';
     });
+    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
     this.time.delayedCall(TITLE_TIME, () => {
-      if (this.state === 'titleReady') this.leaveTitle();
+      inputManager.whenCalibrated(this, () => {
+        if (this.state === 'titleReady') this.leaveTitle();
+      });
     });
   }
 
