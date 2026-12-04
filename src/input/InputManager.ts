@@ -42,7 +42,6 @@ import { SerialController, type ControllerMessage } from './SerialController';
  *   inputManager.getCursor()        -> { x, y } of the main pointer, in game coordinates
  *   inputManager.getMode()          -> 'mouse' | 'tilt'
  *   inputManager.on('select', ({ x, y, player }) => ...)   a click
- *   inputManager.on('shake', ({ player }) => ...)          controller shaken (start of a shake)
  *   inputManager.on('button', ({ player }) => ...)         controller button pressed (MPU btn, Nunchuk Z)
  *   inputManager.on('back', ({ player }) => ...)           Nunchuk C button pressed
  *   inputManager.on('cursormove', ({ player, x, y }) => ...)  player 1's tilt cursor moved
@@ -838,7 +837,8 @@ class InputManager extends Events.EventEmitter {
     // Nunchuk buttons: "bc"/"bz", or "c"/"z" in older sketches.
     const bc = message.bc === 1 || message.c === 1;
     const bz = message.bz === 1 || message.z === 1;
-    if (shake && !state.shake) this.emit('shake', { player: p });
+    // Shaking does nothing on purpose: the games only use the buttons (no 'shake' event). The
+    // value is only kept for the debug panel.
     // The "click": the MPU's button, or the Nunchuk's Z (its btn is a copy of Z, so it is not used).
     const zDown = type === 'nunchuk' && bz && !state.bz;
     const click = type === 'nunchuk' ? zDown : btn && !state.btn;
@@ -1447,6 +1447,14 @@ class InputManager extends Events.EventEmitter {
         );
       }
     }
+    // The developer shortcut (both buttons RESET_HOLD_MS = back to the start screen): what it sees.
+    const btnOf = (p: ControllerPlayer) => {
+      const s = this.players.get(p);
+      return !s ? 'no data' : !this.isFresh(s) ? 'no data (stopped)' : s.btn ? '1' : '0';
+    };
+    const since = this.bothButtonsSince;
+    const heldFor = since === undefined ? '' : since === Infinity ? '   done, let go first' : `   both held ${((now - since) / 1000).toFixed(1)} s`;
+    lines.push('', `reset     both buttons ${RESET_HOLD_MS / 1000} s = start screen:   P1 btn ${btnOf(1)}   P2 btn ${btnOf(2)}${heldFor}`);
     if (this.lastError) {
       const ago = Math.round((now - this.lastError.time) / 1000);
       lines.push('', `last error (${ago} s ago): ${this.lastError.text}`);
