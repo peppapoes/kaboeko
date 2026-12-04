@@ -25,8 +25,8 @@ import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedi
  *     play together). A hit knocks the character over; then the next quote comes.
  *  3. Ending: "Iedereen ligt plat!", the cannon shoots a book, the book opens.
  *
- * Players: player 1 = controller (aim by tilting, throw with the button or a
- * shake), player 2 = mouse (aim with the mouse, throw with a click). Without a
+ * Players: player 1 = controller (aim by tilting, throw with the button),
+ * player 2 = mouse (aim with the mouse, throw with a click). Without a
  * controller, only the mouse plays (as player 2, red), like the other games.
  *
  * Characters and quotes: komedieCharacters.ts. Tuning: CONFIG below.
@@ -414,11 +414,9 @@ export class KomedieScene extends Scene {
 
     this.input.on('pointerup', this.pressButton, this);
     inputManager.on('select', this.onSelect, this);
-    inputManager.on('shake', this.onShake, this);
     this.events.once('shutdown', () => {
       this.input.off('pointerup', this.pressButton, this);
       inputManager.off('select', this.onSelect, this);
-      inputManager.off('shake', this.onShake, this);
     });
 
     void this.showTitle();
@@ -440,12 +438,6 @@ export class KomedieScene extends Scene {
   /** Throwing works in the game, and already in the tutorial. */
   private canThrow() {
     return this.state === 'play' || this.state === 'tutorial';
-  }
-
-  /** The throw gesture (shake): throw, or go on from the title/intro. */
-  private onShake(event: { player: number }) {
-    if (this.canThrow()) this.throwBalloon(event.player === 1 ? 1 : 2);
-    else this.pressButton();
   }
 
   private addBackButton() {
