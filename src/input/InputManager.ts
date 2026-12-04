@@ -1,5 +1,5 @@
 import { Events, Input, type Game, type GameObjects, type Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, clampCursor } from '../config';
 import { CONTROLLER_CONFIG as CFG } from './controllerConfig';
 import { ControllerUI, UI_ATTRIBUTE } from './ControllerUI';
 import { SerialController, type ControllerMessage } from './SerialController';
@@ -42,7 +42,6 @@ import { SerialController, type ControllerMessage } from './SerialController';
  *   inputManager.getCursor()        -> { x, y } of the main pointer, in game coordinates
  *   inputManager.getMode()          -> 'mouse' | 'tilt'
  *   inputManager.on('select', ({ x, y, player }) => ...)   a click
- *   inputManager.on('shake', ({ player }) => ...)          controller shaken (start of a shake)
  *   inputManager.on('button', ({ player }) => ...)         controller button pressed (MPU btn, Nunchuk Z)
  *   inputManager.on('back', ({ player }) => ...)           Nunchuk C button pressed
  *   inputManager.on('cursormove', ({ player, x, y }) => ...)  player 1's tilt cursor moved
@@ -166,6 +165,8 @@ interface StillSample {
 }
 
 const DEBUG_REFRESH_MS = 250;
+/** Developer shortcut: both controller buttons held this long (ms) = back to the start screen. */
+const RESET_HOLD_MS = 3000;
 /** A frame that took longer than this means the page was busy (e.g. loading): don't time out then. */
 const STALL_MS = 200;
 
@@ -212,14 +213,29 @@ class InputManager extends Events.EventEmitter {
   private range = emptyRange();
   /** Star recentering: running while set; per player the samples of the last STILL_TIME ms, and who is done. */
   private recentering = false;
+  /** Where the calibration message goes (game coordinates: the top middle of the text). */
+  private recenterMessageAt: Point = { x: GAME_WIDTH / 2, y: GAME_HEIGHT * 0.7 };
+  /** Scenes waiting until the calibration is done (see whenCalibrated). */
+  private readonly waitingForCalibration: { scene: Scene; then: () => void }[] = [];
   private readonly stillSamples = new Map<number, StillSample[]>();
+  /** Per player: since when the controller lies still (within STILL_TOLERANCE). */
+  private readonly stillSince = new Map<number, number>();
+  /** Players calibrated during this recentering (title screen). */
   private readonly centered = new Set<number>();
+  /** Players whose controller lies still and is calibrated already (not again until it has moved). */
+  private readonly resting = new Set<number>();
+  /** Per player: the tilt (sensor degrees) when it last lay in the holder, to recognise the holder later. */
+  private readonly holderPitch = new Map<number, number>();
 
   private readonly players = new Map<number, PlayerState>();
   private readonly controllers = new Set<SerialController>();
 
   /** Mouse events we create ourselves (these go through to Phaser untouched). */
   private readonly synthetic = new WeakSet<Event>();
+
+  private game?: Game;
+  /** Since when both players hold their controller button (developer shortcut, see checkDevReset). */
+  private bothButtonsSince?: number;
 
   private lastFrame = performance.now();
   private messageCount = 0;
@@ -237,6 +253,7 @@ class InputManager extends Events.EventEmitter {
   /** Call once, right after creating the Phaser game. */
   attach(game: Game) {
     const start = () => {
+      this.game = game;
       this.canvas = game.canvas;
       this.ui = new ControllerUI(() => void this.requestController(), !!navigator.serial);
 
@@ -332,29 +349,60 @@ class InputManager extends Events.EventEmitter {
     for (const state of this.players.values()) {
       if (!this.isFresh(state)) continue;
       setCenter(state, state.x, state.y, state.z);
+      // Where it points now is the middle: the cursor jumps there right away.
+      if (state.type !== 'button') this.cursorToMiddle(state.player as ControllerPlayer);
       count++;
     }
     this.stopRecenter();
-    this.resetMotion();
     this.ui?.flash(count > 0 ? 'calibrated' : 'no controller data');
   }
 
   /**
-   * "Point at the circle": shows a circle in the middle of the screen whose ring
-   * fills up while all players (with an MPU-6050) hold their controller still at the
-   * same time. When it is full (STILL_TIME), those directions become their centers.
-   * Call this at the start of every minigame. Does nothing without a controller,
-   * for a Nunchuk, or in 'rate' mode. It goes away when everyone is done, or when
-   * the scene ends.
+   * Where a player's cursor is when they point at the middle: player 1 a bit to the left, player 2
+   * a bit to the right (POINT.SPREAD_X), so the two hands don't cover each other.
    */
-  startRecenter(scene?: Scene) {
+  private middleFor(player: ControllerPlayer): Point {
+    const spread = player === TILT_PLAYER ? -CFG.POINT.SPREAD_X : CFG.POINT.SPREAD_X;
+    return { x: GAME_WIDTH / 2 + spread, y: GAME_HEIGHT / 2 };
+  }
+
+  /** Put a controller's cursor in the middle of the screen (after calibrating), without gliding. */
+  private cursorToMiddle(player: ControllerPlayer) {
+    const middle = this.middleFor(player);
+    this.resetMotion(player, middle);
+    if (player === TILT_PLAYER) {
+      if (this.mode !== 'tilt' || this.keyboard) return;
+      if (this.splitScene) this.setSplitHover(this.hitTest(this.splitScene, middle));
+      else if (!this.mouseOwnsPointer()) this.sendMouseEvent('mousemove');
+      this.emit('cursormove', { player: TILT_PLAYER, ...middle });
+    } else if (this.player2DrivesPointer()) {
+      this.mouse = { ...middle };
+      this.sendMouseEvent('mousemove', 0, middle);
+    }
+  }
+
+  /**
+   * "Put the controllers in the holder": shows the message (RECENTER.TEXT, in red) with a ring
+   * under it that fills up while all controllers (with an MPU-6050) lie still at the same time.
+   * When it is full (STILL_TIME), that becomes their center (see HOLDER_PITCH/HOLDER_YAW).
+   * Call this at the start of every minigame; `messageAt` = the top middle of the message, in
+   * game coordinates (under the title). Use whenCalibrated to wait for it before going on.
+   * Does nothing without a controller, for a Nunchuk, or in 'rate' mode. It goes away when
+   * everyone is done, or when the scene ends.
+   */
+  startRecenter(scene?: Scene, messageAt?: Point) {
+    this.recenterMessageAt = messageAt ?? { x: GAME_WIDTH / 2, y: GAME_HEIGHT * 0.7 };
     if (CFG.CONTROL_MODE !== 'point' || this.controllers.size === 0) return;
     // The Nunchuk can't "point at the star" (no gyro): only needed when not every controller is a Nunchuk.
     const known = [...this.players.values()];
     if (known.length > 0 && known.every((state) => state.type !== 'mpu')) return;
     this.recentering = true;
-    this.stillSamples.clear();
     this.centered.clear();
+    // Every controller calibrates again here, also one that has been lying still all along
+    // (it has to lie still for STILL_TIME again: the ring starts empty).
+    this.resting.clear();
+    this.stillSamples.clear();
+    this.stillSince.clear();
     scene?.events.once('shutdown', () => this.stopRecenter());
   }
 
@@ -798,7 +846,8 @@ class InputManager extends Events.EventEmitter {
     // Nunchuk buttons: "bc"/"bz", or "c"/"z" in older sketches.
     const bc = message.bc === 1 || message.c === 1;
     const bz = message.bz === 1 || message.z === 1;
-    if (shake && !state.shake) this.emit('shake', { player: p });
+    // Shaking does nothing on purpose: the games only use the buttons (no 'shake' event). The
+    // value is only kept for the debug panel.
     // The "click": the MPU's button, or the Nunchuk's Z (its btn is a copy of Z, so it is not used).
     const zDown = type === 'nunchuk' && bz && !state.bz;
     const click = type === 'nunchuk' ? zDown : btn && !state.btn;
@@ -821,10 +870,37 @@ class InputManager extends Events.EventEmitter {
     state.shake = shake;
     state.btn = btn;
     state.lastSeen = now;
+    // A controller that just (re)connects starts in the middle of the screen, right away
+    // (not only once it moves: until then player 2's hand would show where the mouse last was).
+    if (freshStart && type === 'mpu') this.cursorToMiddle(p);
 
     // Only a button (no sensor): it can't move a cursor, so player 1 stays on the mouse/keyboard.
     if (p === TILT_PLAYER && type !== 'button' && this.mode === 'mouse' && !this.preferMouse) this.setMode('tilt');
-    if (this.recentering && type === 'mpu' && this.controllerInUse(p) && !this.centered.has(p)) this.checkStill(state, now);
+    // Lying still (in the holder) calibrates it, at any moment: see checkStill.
+    if (type === 'mpu' && this.controllerInUse(p)) this.checkStill(state, now);
+  }
+
+  /**
+   * Developer shortcut: both players hold their controller button for RESET_HOLD_MS at the same
+   * time = the game goes back to the start screen (title), from wherever it is.
+   */
+  private checkDevReset(now: number) {
+    const held = CONTROLLER_PLAYERS.every((p) => {
+      const state = this.players.get(p);
+      return this.isFresh(state) && state.btn;
+    });
+    if (!held) {
+      this.bothButtonsSince = undefined;
+      return;
+    }
+    this.bothButtonsSince ??= now;
+    if (now - this.bothButtonsSince < RESET_HOLD_MS || !this.game) return;
+    // Once per press: let go of the buttons before it can happen again.
+    this.bothButtonsSince = Infinity;
+    const scenes = this.game.scene;
+    for (const scene of scenes.getScenes(true)) scenes.stop(scene.scene.key);
+    scenes.start('MenuScene');
+    this.ui?.flash('back to start');
   }
 
   /** Is this player's controller in use right now? */
@@ -837,11 +913,13 @@ class InputManager extends Events.EventEmitter {
   // ---------------------------------------------------------------------------
 
   /**
-   * Keep track of how long this controller has been (almost) still. Everyone is recentered
-   * together, once all players who have to calibrate have held still at the same time for STILL_TIME.
+   * Keep track of how long this controller has been lying still. After STILL_TIME it calibrates by
+   * itself: put the controllers in the holder and they point at the middle again. Each controller on
+   * its own, at any moment, once per time it lies still. Outside the title screen only when it lies
+   * the way it did in the holder before (HOLDER_MATCH), so a kid holding very still doesn't trigger it.
    */
   private checkStill(state: PlayerState, now: number) {
-    const { STILL_TOLERANCE } = CFG.RECENTER;
+    const { STILL_TOLERANCE, STILL_TIME } = CFG.RECENTER;
     const player = state.player as ControllerPlayer;
     let samples = this.stillSamples.get(player) ?? [];
     const pitch = state[CFG.POINT.PITCH_AXIS];
@@ -850,78 +928,112 @@ class InputManager extends Events.EventEmitter {
     const yaw = first ? first.yaw + wrapDegrees(state.z - first.yaw) : state.z;
     samples.push({ time: now, pitch, yaw });
 
-    // Moved too much? Start counting again from here.
+    // Moved too much? Start counting again from here (and it may calibrate again next time it lies still).
     const moved = samples.some((s) => Math.abs(s.pitch - pitch) > STILL_TOLERANCE || Math.abs(s.yaw - yaw) > STILL_TOLERANCE);
-    if (moved) samples = [{ time: now, pitch, yaw }];
+    if (moved || !this.stillSince.has(player)) {
+      samples = [{ time: now, pitch, yaw }];
+      this.stillSince.set(player, now);
+      if (moved) this.resting.delete(player);
+    }
+    // Only the last STILL_TIME counts (for the average, and so the list doesn't keep growing).
+    while (samples.length > 1 && samples[0].time < now - STILL_TIME) samples.shift();
     this.stillSamples.set(player, samples);
-    this.recenterTogether(now);
+
+    if (this.resting.has(player) || this.stillProgress(player, now) < 1) return;
+    const avgPitch = samples.reduce((sum, s) => sum + s.pitch, 0) / samples.length;
+    const known = this.holderPitch.get(player);
+    const inHolder = this.recentering || known === undefined || Math.abs(avgPitch - known) <= CFG.RECENTER.HOLDER_MATCH;
+    // Lies still, but not in the holder (e.g. on the table): wait until it moves.
+    this.resting.add(player);
+    if (inHolder) this.calibrateResting(player, now);
   }
 
-  /** The players who still have to "point at the circle": an MPU-6050 in use, not done yet. */
+  /** This controller lies still in the holder: that (plus HOLDER_PITCH/HOLDER_YAW) becomes its center. */
+  private calibrateResting(player: ControllerPlayer, now: number) {
+    const state = this.players.get(player);
+    const samples = this.stillSamples.get(player);
+    if (!state || !samples?.length) return;
+    const avg = (key: 'pitch' | 'yaw') => samples.reduce((sum, s) => sum + s[key], 0) / samples.length;
+    this.holderPitch.set(player, avg('pitch'));
+    // In the holder the controller points HOLDER_PITCH/HOLDER_YAW away from the middle of the
+    // screen: put the center that far back (in sensor degrees, so undo the INVERT settings).
+    const { invertPitch, invertYaw } = this.inverts(player);
+    const centerPitch = avg('pitch') - (invertPitch ? -1 : 1) * CFG.RECENTER.HOLDER_PITCH;
+    const centerYaw = avg('yaw') - (invertYaw ? -1 : 1) * CFG.RECENTER.HOLDER_YAW;
+    setCenter(
+      state,
+      CFG.POINT.PITCH_AXIS === 'x' ? centerPitch : state.x,
+      CFG.POINT.PITCH_AXIS === 'y' ? centerPitch : state.y,
+      wrapDegrees(centerYaw),
+    );
+    // The cursor starts in the middle.
+    this.cursorToMiddle(player);
+    this.ui?.flash(`P${player} calibrated`);
+    if (this.recentering) {
+      this.centered.add(player);
+      this.recenterDone(now);
+    }
+  }
+
+  /** The players who still have to calibrate on the title screen: an MPU-6050 in use, not done yet. */
   private recenterPlayers(): ControllerPlayer[] {
     return CONTROLLER_PLAYERS.filter(
       (p) => this.controllerInUse(p) && this.players.get(p)?.type === 'mpu' && !this.centered.has(p),
     );
   }
 
-  /** How long everyone has held still together, as a part of STILL_TIME (0..1): the ring. */
+  /** The ring: how far the slowest controller is (0..1; a calibrated one counts as full). */
   private togetherProgress(now: number): number {
     const players = this.recenterPlayers();
     if (players.length === 0) return 1;
     return Math.min(...players.map((p) => this.stillProgress(p, now)));
   }
 
-  /** When everyone has held still together long enough, the average of that moment becomes each one's center. */
-  private recenterTogether(now: number) {
-    const players = this.recenterPlayers();
-    if (players.length === 0) {
-      this.stopRecenter();
-      return;
-    }
-    if (this.togetherProgress(now) < 1) return;
-
-    for (const player of players) {
-      const state = this.players.get(player);
-      const samples = this.stillSamples.get(player);
-      if (!state || !samples?.length) continue;
-      const avg = (key: 'pitch' | 'yaw') => samples.reduce((sum, s) => sum + s[key], 0) / samples.length;
-      const centerPitch = avg('pitch');
-      setCenter(
-        state,
-        CFG.POINT.PITCH_AXIS === 'x' ? centerPitch : state.x,
-        CFG.POINT.PITCH_AXIS === 'y' ? centerPitch : state.y,
-        wrapDegrees(avg('yaw')),
-      );
-      // They pointed at the middle: that is where the cursor comes back.
-      const middle = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
-      this.resetMotion(player, middle);
-      if (player === MOUSE_PLAYER && this.player2DrivesPointer()) {
-        this.mouse = { ...middle };
-        this.sendMouseEvent('mousemove', 0, middle);
-      }
-    }
-    this.ui?.flash('calibrated');
-    this.stopRecenter();
+  /** Title screen: everyone calibrated (or no one left who has to)? Then it is done. */
+  private recenterDone(_now: number) {
+    if (this.recenterPlayers().length === 0) this.stopRecenter();
   }
 
   /**
-   * Is this player pointing at the circle to calibrate right now? Their cursor is hidden meanwhile
-   * (it means nothing yet, and they should point at the middle of the screen, not steer a cursor).
+   * Are the players pointing at the circle to calibrate right now? Then all cursors are hidden
+   * (hands, aims, tools; also the mouse's), so nothing distracts: everyone points at the middle of
+   * the screen, not at a cursor. They come back when the calibration is done.
    */
-  isCalibrating(player: number): boolean {
-    return this.recentering && this.recenterPlayers().includes(player as ControllerPlayer);
+  cursorsHidden(): boolean {
+    return this.recentering && this.recenterPlayers().length > 0;
   }
 
   /** This player doesn't have to point at the circle (e.g. a Nunchuk); maybe the others are done now. */
   private finishRecenter(player: ControllerPlayer) {
     this.centered.add(player);
-    this.stillSamples.delete(player);
-    this.recenterTogether(performance.now());
+    this.recenterDone(performance.now());
+  }
+
+  /**
+   * Run `then` once the calibration is done (right away if nothing is being calibrated), e.g. to
+   * leave the title screen only after calibrating. Forgotten when the scene ends.
+   */
+  whenCalibrated(scene: Scene, then: () => void) {
+    if (!this.cursorsHidden()) {
+      then();
+      return;
+    }
+    const entry = { scene, then };
+    this.waitingForCalibration.push(entry);
+    scene.events.once('shutdown', () => {
+      const i = this.waitingForCalibration.indexOf(entry);
+      if (i >= 0) this.waitingForCalibration.splice(i, 1);
+    });
+  }
+
+  /** Every frame: calibration done (or no longer needed, e.g. controller gone)? Then let the waiting scenes go on. */
+  private releaseWaiting() {
+    if (this.waitingForCalibration.length === 0 || this.cursorsHidden()) return;
+    for (const { then } of this.waitingForCalibration.splice(0)) then();
   }
 
   private stopRecenter() {
     this.recentering = false;
-    this.stillSamples.clear();
     this.centered.clear();
   }
 
@@ -968,6 +1080,8 @@ class InputManager extends Events.EventEmitter {
       this.setMode('mouse');
     }
     if (this.mode === 'tilt') this.moveCursor(dt);
+    this.releaseWaiting();
+    this.checkDevReset(now);
 
     // Player 2's controller: starts or stops (not while the page was busy), and moves the mouse pointer.
     const player2 = this.player2Active() || (stalled && this.player2WasActive);
@@ -1056,7 +1170,7 @@ class InputManager extends Events.EventEmitter {
 
     // Dead zone and curve: -1..1 from the middle to the edge (see POINT_FEEL).
     const target = {
-      x: GAME_WIDTH / 2 + pointCurve(m.held.yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
+      x: this.middleFor(state.player as ControllerPlayer).x + pointCurve(m.held.yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
       y: GAME_HEIGHT / 2 - pointCurve(m.held.pitch, F.DEAD_ZONE_Y, F.MAX_ANGLE_Y) * (GAME_HEIGHT / 2),
     };
 
@@ -1143,7 +1257,15 @@ class InputManager extends Events.EventEmitter {
     const axis = P.PITCH_AXIS;
     const pitch = state[axis] - (axis === 'x' ? state.neutralX : state.neutralY);
     const yaw = wrapDegrees(state.z - state.neutralZ);
-    return { pitch: P.INVERT_PITCH ? -pitch : pitch, yaw: P.INVERT_YAW ? -yaw : yaw };
+    const { invertPitch, invertYaw } = this.inverts(state.player);
+    return { pitch: invertPitch ? -pitch : pitch, yaw: invertYaw ? -yaw : yaw };
+  }
+
+  /** A player's INVERT settings: their own exceptions (POINT.PLAYERS) win over the shared ones. */
+  private inverts(player: number): { invertPitch: boolean; invertYaw: boolean } {
+    const P = CFG.POINT;
+    const own = P.PLAYERS[player as 1 | 2] ?? {};
+    return { invertPitch: own.INVERT_PITCH ?? P.INVERT_PITCH, invertYaw: own.INVERT_YAW ?? P.INVERT_YAW };
   }
 
   /**
@@ -1213,22 +1335,21 @@ class InputManager extends Events.EventEmitter {
     ui.setArrow(
       tip.x,
       tip.y,
-      this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor && !this.isCalibrating(TILT_PLAYER),
+      this.mode === 'tilt' && !this.splitScene && !this.mouseOwnsPointer() && !sceneHasOwnCursor && !this.cursorsHidden(),
     );
 
-    // "Point at the circle", in the middle of the game. Only for an MPU-6050 (the Nunchuk has
-    // no gyro: never a circle for it). The ring fills while everyone holds still together.
-    const middle = this.toClient({ x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 });
+    // "Put the controllers in the holder", under the game's title, with a ring that fills while all
+    // controllers lie still together. Only for an MPU-6050 (the Nunchuk has no gyro: never for it).
+    const at = this.toClient(this.recenterMessageAt);
     const height = canvas.getBoundingClientRect().height;
-    const visible = this.recentering && this.recenterPlayers().length > 0;
-    ui.setTarget(middle.x, middle.y, height, CFG.RECENTER.TEXT, visible, this.togetherProgress(performance.now()));
+    ui.setTarget(at.x, at.y, height, CFG.RECENTER.TEXT, this.cursorsHidden(), this.togetherProgress(performance.now()));
   }
 
   /** How long this player has been holding still, as a part of STILL_TIME (0..1). */
   private stillProgress(player: ControllerPlayer, now: number): number {
-    const samples = this.stillSamples.get(player);
-    if (!samples?.length) return 0;
-    return Math.min(Math.max((now - samples[0].time) / CFG.RECENTER.STILL_TIME, 0), 1);
+    const since = this.stillSince.get(player);
+    if (since === undefined) return 0;
+    return Math.min(Math.max((now - since) / CFG.RECENTER.STILL_TIME, 0), 1);
   }
 
   /** Is this scene in split mode (player 1 on the controller, player 2 on the mouse)? */
@@ -1252,11 +1373,9 @@ class InputManager extends Events.EventEmitter {
     return this.splitScene === scene;
   }
 
+  /** Keep a controller's cursor so far inside the screen that the whole hand stays visible. */
   private clamp(point: Point): Point {
-    return {
-      x: Math.min(Math.max(point.x, 0), GAME_WIDTH - 1),
-      y: Math.min(Math.max(point.y, 0), GAME_HEIGHT - 1),
-    };
+    return clampCursor(point);
   }
 
   private updateDebug(now: number) {
@@ -1330,10 +1449,21 @@ class InputManager extends Events.EventEmitter {
             `   drift ${s.zDrift.toFixed(2)}°/s` +
             (s.glitches ? `   z jumps ignored: ${s.glitches}` : ''),
           `    center ${s.neutralX.toFixed(1)}, ${s.neutralY.toFixed(1)}, ${s.neutralZ.toFixed(1)}` +
+            (CFG.CONTROL_MODE === 'point'
+              ? `   from center: up/down ${this.relativeAngles(s).pitch.toFixed(1)}°  left/right ${this.relativeAngles(s).yaw.toFixed(1)}°`
+              : '') +
             (player === MOUSE_PLAYER ? `   cursor ${this.motion[2].cursor.x.toFixed(0)}, ${this.motion[2].cursor.y.toFixed(0)}` : ''),
         );
       }
     }
+    // The developer shortcut (both buttons RESET_HOLD_MS = back to the start screen): what it sees.
+    const btnOf = (p: ControllerPlayer) => {
+      const s = this.players.get(p);
+      return !s ? 'no data' : !this.isFresh(s) ? 'no data (stopped)' : s.btn ? '1' : '0';
+    };
+    const since = this.bothButtonsSince;
+    const heldFor = since === undefined ? '' : since === Infinity ? '   done, let go first' : `   both held ${((now - since) / 1000).toFixed(1)} s`;
+    lines.push('', `reset     both buttons ${RESET_HOLD_MS / 1000} s = start screen:   P1 btn ${btnOf(1)}   P2 btn ${btnOf(2)}${heldFor}`);
     if (this.lastError) {
       const ago = Math.round((now - this.lastError.time) / 1000);
       lines.push('', `last error (${ago} s ago): ${this.lastError.text}`);

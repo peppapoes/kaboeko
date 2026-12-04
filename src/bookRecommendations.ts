@@ -344,7 +344,7 @@ export async function addEndButton(scene: Scene, depth: number, backButton?: Gam
 
 /**
  * Calls `leave` when the book has been left alone for BOOK_IDLE_TIME.
- * Any movement of a pointer, click, button, shake or key starts the wait again.
+ * Any movement of a pointer, click, button or key starts the wait again.
  */
 function returnWhenIdle(scene: Scene, leave: () => void) {
   let lastActivity = scene.time.now;
@@ -369,13 +369,11 @@ function returnWhenIdle(scene: Scene, leave: () => void) {
     scene.events.off('update', update);
     inputManager.off('select', touched);
     inputManager.off('button', touched);
-    inputManager.off('shake', touched);
     scene.input.keyboard?.off('keydown', touched);
   };
   scene.events.on('update', update);
   inputManager.on('select', touched);
   inputManager.on('button', touched);
-  inputManager.on('shake', touched);
   scene.input.keyboard?.on('keydown', touched);
   scene.events.once('shutdown', stop);
 }

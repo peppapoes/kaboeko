@@ -42,7 +42,7 @@ const TITLE_RIBBON = { x: 288, y: 450, scale: 0.87 };
  */
 const BOOK_DRAWING = { width: 251, height: 257 };
 const RIBBON_DRAWING = { width: 96 };
-/** "druk op een knop om het spel te starten" */
+/** "leg de controllers in de houders en klik op een knop" */
 const PRESS_TEXT = { x: GAME_WIDTH / 2, y: 880 };
 
 /** Back to the title screen after this many ms without anyone moving or clicking. */

@@ -5,11 +5,11 @@ import { RENDER_SCALE } from './config';
  * Shared bits of interface used on several screens.
  */
 
-const PRESS_TEXT = 'druk op een knop om het spel te starten';
+const PRESS_TEXT = 'leg de controllers in de houders en klik op een knop';
 const PRESS_FONT = 'Oswald';
 
 /**
- * "druk op een knop om het spel te starten" text, in Oswald. Fades in once and then
+ * "leg de controllers in de houders en klik op een knop" text, in Oswald. Fades in once and then
  * stays (no blinking).
  * Waits for the font to be loaded, otherwise the text is drawn in a fallback font.
  */
