@@ -17,15 +17,15 @@ import { Sea, SEA, waveY } from './adventureSea';
  *  Intro (mini tutorial): the letters go, the bucket and the hand move next to
  *     the cards, the sign comes down and the cards come up. Then both players
  *     try their job once, with the bucket and the hand as their cursors:
- *     - player 1 fills the bucket on a puddle and presses the button (or
- *       shakes) to throw the water away;
+ *     - player 1 fills the bucket on a puddle and presses the button to throw
+ *       the water away;
  *     - player 2 grabs a small wheel and turns it to the left and to the right.
  *     When both did it, the intro goes, the boat comes up out of the sea,
  *     "Hou je klaar!" and 3, 2, 1, and the game starts.
  *  1. Sailing. Waves come towards the screen; new ones come up at the back,
  *     sometimes with a rock, the whale or the crocodile on them.
  *     - Player 1 (bucket): water splashes into the boat now and then. Hold the
- *       bucket on a puddle to fill it, then press the button (or shake) to throw
+ *       bucket on a puddle to fill it, then press the button to throw
  *       the water overboard, wherever the bucket is. More water = the boat sits
  *       lower.
  *     - Player 2 (red hand): grab the wheel and turn it to steer around the
@@ -172,6 +172,8 @@ const TITLE_CAP_SHIFT = 0.047;
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
+/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
+const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 /** Where the bucket and the hand are on the title screen and in the intro. */
 const TOOL_SPOTS = {
   title: { bucket: { x: d(617), y: d(495) }, hand: { x: d(1666), y: d(928) } },
@@ -522,7 +524,8 @@ export class AdventureScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    inputManager.startRecenter(this);
+    // The calibration message goes under the title.
+    inputManager.startRecenter(this, RECENTER_MESSAGE);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
@@ -584,7 +587,6 @@ export class AdventureScene extends Scene {
     this.input.on('pointerupoutside', this.onPointerUp, this);
     this.input.on('pointermove', this.onPointerMove, this);
     inputManager.on('select', this.onSelect, this);
-    inputManager.on('shake', this.onShake, this);
     // This game has its own keyboard controls (onTestKey).
     inputManager.useOwnKeyboard(this);
     window.addEventListener('keydown', this.onTestKey, true);
@@ -596,7 +598,6 @@ export class AdventureScene extends Scene {
       this.input.off('pointerupoutside', this.onPointerUp, this);
       this.input.off('pointermove', this.onPointerMove, this);
       inputManager.off('select', this.onSelect, this);
-      inputManager.off('shake', this.onShake, this);
       window.removeEventListener('keydown', this.onTestKey, true);
       window.removeEventListener('keyup', this.onTestKey, true);
       this.input.setDefaultCursor('default');
@@ -695,8 +696,11 @@ export class AdventureScene extends Scene {
     this.time.delayedCall(toolsDelay + 600, () => {
       if (this.state === 'title') this.state = 'titleReady';
     });
+    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
     this.time.delayedCall(TITLE_TIME, () => {
-      if (this.state === 'titleReady') this.showIntro();
+      inputManager.whenCalibrated(this, () => {
+        if (this.state === 'titleReady') this.showIntro();
+      });
     });
   }
 
@@ -795,7 +799,8 @@ export class AdventureScene extends Scene {
 
   /** "The button": a click, or player 1's controller button / Space. */
   private pressButton() {
-    if (this.state === 'titleReady') this.showIntro();
+    // Not before the controllers are calibrated.
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.showIntro();
   }
 
   // ---------------------------------------------------------------------------
@@ -1403,7 +1408,7 @@ export class AdventureScene extends Scene {
     this.bucketImage.setTexture('av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
-  /** Player 1's button (or a shake) while sailing or practising: throw the water overboard, wherever the bucket is. */
+  /** Player 1's button while sailing or practising: throw the water overboard, wherever the bucket is. */
   private throwWater() {
     if (!this.bucketFull) return;
     this.emptyBucket();
@@ -1520,13 +1525,6 @@ export class AdventureScene extends Scene {
     else if (this.state === 'sailing' && event.player === 1) this.throwWater();
   }
 
-  private onShake(event: { player: number }) {
-    if (this.state === 'tutorial') {
-      if (event.player === 1) this.throwWater();
-    } else if (MENU_STATES.includes(this.state)) this.pressButton();
-    else if (this.state === 'chest') this.openChest();
-    else if (this.state === 'sailing' && event.player === 1) this.throwWater();
-  }
 
   /**
    * Testing without a controller: player 1 on the keyboard (ZQSD/arrows + Space/Enter).

@@ -1,5 +1,5 @@
 import { TintModes, type GameObjects, type Input, type Scene } from 'phaser';
-import { RENDER_SCALE } from './config';
+import { RENDER_SCALE, clampCursor } from './config';
 import { inputManager } from './input/InputManager';
 
 /*
@@ -66,6 +66,19 @@ export function addHandImage(scene: Scene, player: PlayerNumber, x: number, y: n
   hand.setScale(height / hand.height);
   const shadow = makeShadow(scene, hand).setPosition(SHADOW.dx, SHADOW.dy);
   return scene.add.container(x, y, [shadow, hand]);
+}
+
+/**
+ * For a scene's own cursors (tools, aims, their player labels): don't draw them while the players
+ * point at the circle to calibrate (see inputManager.cursorsHidden). The scene can keep showing,
+ * hiding and moving them as usual; they just aren't drawn until the calibration is done.
+ *   hideWhileCalibrating(this.trowel, this.brush);
+ */
+export function hideWhileCalibrating(...objects: GameObjects.GameObject[]) {
+  for (const object of objects) {
+    const willRender = object.willRender.bind(object);
+    object.willRender = (camera) => !inputManager.cursorsHidden() && willRender(camera);
+  }
 }
 
 export class PlayerPointers {
@@ -155,8 +168,10 @@ export class PlayerPointers {
     for (const player of [1, 2] as const) {
       const hand = this.hands[player];
       const shadow = this.shadows[player];
-      // While a player points at the circle to calibrate, their hand is hidden (it means nothing yet).
-      const at = inputManager.isCalibrating(player) ? undefined : show[player];
+      // While the players point at the circle to calibrate, all hands are hidden (see cursorsHidden).
+      const shown = inputManager.cursorsHidden() ? undefined : show[player];
+      // Never (half) off screen: the real mouse can go to the edge, the hand stops just inside.
+      const at = shown && clampCursor(shown);
       hand.setVisible(this.visible && !!at);
       shadow.setVisible(hand.visible);
       if (at) {
