@@ -166,6 +166,8 @@ interface StillSample {
 }
 
 const DEBUG_REFRESH_MS = 250;
+/** Developer shortcut: both controller buttons held this long (ms) = back to the start screen. */
+const RESET_HOLD_MS = 3000;
 /** A frame that took longer than this means the page was busy (e.g. loading): don't time out then. */
 const STALL_MS = 200;
 
@@ -232,6 +234,10 @@ class InputManager extends Events.EventEmitter {
   /** Mouse events we create ourselves (these go through to Phaser untouched). */
   private readonly synthetic = new WeakSet<Event>();
 
+  private game?: Game;
+  /** Since when both players hold their controller button (developer shortcut, see checkDevReset). */
+  private bothButtonsSince?: number;
+
   private lastFrame = performance.now();
   private messageCount = 0;
   private messagesPerSecond = 0;
@@ -248,6 +254,7 @@ class InputManager extends Events.EventEmitter {
   /** Call once, right after creating the Phaser game. */
   attach(game: Game) {
     const start = () => {
+      this.game = game;
       this.canvas = game.canvas;
       this.ui = new ControllerUI(() => void this.requestController(), !!navigator.serial);
 
@@ -864,6 +871,29 @@ class InputManager extends Events.EventEmitter {
     if (type === 'mpu' && this.controllerInUse(p)) this.checkStill(state, now);
   }
 
+  /**
+   * Developer shortcut: both players hold their controller button for RESET_HOLD_MS at the same
+   * time = the game goes back to the start screen (title), from wherever it is.
+   */
+  private checkDevReset(now: number) {
+    const held = CONTROLLER_PLAYERS.every((p) => {
+      const state = this.players.get(p);
+      return this.isFresh(state) && state.btn;
+    });
+    if (!held) {
+      this.bothButtonsSince = undefined;
+      return;
+    }
+    this.bothButtonsSince ??= now;
+    if (now - this.bothButtonsSince < RESET_HOLD_MS || !this.game) return;
+    // Once per press: let go of the buttons before it can happen again.
+    this.bothButtonsSince = Infinity;
+    const scenes = this.game.scene;
+    for (const scene of scenes.getScenes(true)) scenes.stop(scene.scene.key);
+    scenes.start('MenuScene');
+    this.ui?.flash('back to start');
+  }
+
   /** Is this player's controller in use right now? */
   private controllerInUse(player: ControllerPlayer): boolean {
     return player === TILT_PLAYER ? this.mode === 'tilt' && !this.keyboard : this.player2Active();
@@ -1042,6 +1072,7 @@ class InputManager extends Events.EventEmitter {
     }
     if (this.mode === 'tilt') this.moveCursor(dt);
     this.releaseWaiting();
+    this.checkDevReset(now);
 
     // Player 2's controller: starts or stops (not while the page was busy), and moves the mouse pointer.
     const player2 = this.player2Active() || (stalled && this.player2WasActive);

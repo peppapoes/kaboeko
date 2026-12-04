@@ -64,6 +64,9 @@ De Arduino-sketch staat in `hardware/kaboeko_mpu6050/`.
 - **Toetsen:** `C` = huidige stand wordt het midden (kalibreren), `T` = wisselen
   tussen muis en controller, `Shift+D` = debugpaneel, `R` = min/max in het
   debugpaneel resetten, `Spatie` = knop van speler 1.
+- **Terug naar start (voor developers):** houd de knoppen van beide controllers
+  3 seconden tegelijk ingedrukt, dan gaat het spel van overal terug naar het
+  startscherm (`RESET_HOLD_MS` in `InputManager.ts`).
 - **Zonder controller (toetsenbord):** speler 1 kan met het toetsenbord spelen,
   speler 2 blijft op de muis. `ZQSD` / `WASD` of de pijltjes bewegen speler 1,
   `Spatie` / `Enter` is de knop. In het menu, komedie, detective en
