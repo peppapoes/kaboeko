@@ -37,32 +37,31 @@ const STYLE = `
     position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; display: none;
   }
   .kb-target {
-    /* The target itself is centered on the given point (that is where the kids should point). */
+    /* The message under the game's title: the given point is the top middle of the text, the ring under it. */
     position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: none;
-    transform: translate(-50%, -50%);
-    font: 600 28px/1.2 Oswald, sans-serif; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    transform: translateX(-50%);
+    flex-direction: column; align-items: center; gap: 0.35em;
+    font: 700 28px/1.2 Oswald, sans-serif; color: #D23636; white-space: nowrap;
+    /* A white outline, like the stickers in the art. */
+    -webkit-text-stroke: 0.14em #fff; paint-order: stroke fill;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25));
   }
-  .kb-target span {
-    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
-    margin-bottom: 0.4em; white-space: nowrap;
-  }
-  .kb-target svg { display: block; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)); }
+  .kb-target svg { display: block; overflow: visible; }
   /* The ring fills up (clockwise from the top) while everyone holds still. */
   .kb-target .fill { transform: rotate(-90deg); transform-origin: 50% 50%; stroke-linecap: round; transition: stroke-dashoffset 0.08s linear; }
 `;
 
 /**
- * "Point at the circle": a thin, see-through ring with a dot in the middle. A white arc fills
- * it while all players who have to calibrate hold their controller still (together).
+ * The calibration ring: a white ring (like the stickers' outline). A red arc fills it while all controllers
+ * lie still in the holder (together).
  */
 const RING_RADIUS = 42;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const TARGET_SVG = `
   <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="5"/>
-    <circle class="fill" cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#FFFFFF" stroke-width="5"
+    <circle cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#FFFFFF" stroke-width="16"/>
+    <circle class="fill" cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#D23636" stroke-width="9"
       stroke-dasharray="${RING_LENGTH}" stroke-dashoffset="${RING_LENGTH}"/>
-    <circle cx="50" cy="50" r="4" fill="#FFFFFF"/>
   </svg>`;
 
 export class ControllerUI {
@@ -158,19 +157,19 @@ export class ControllerUI {
   }
 
   /**
-   * "Point at the circle", in the middle of the game, with the text above it.
-   * progress: how far the ring is filled (0..1), i.e. how long everyone has held still together.
+   * The calibration message (top middle at clientX, clientY) with the ring under it.
+   * progress: how far the ring is filled (0..1), i.e. how long everything has lain still together.
    */
   setTarget(clientX: number, clientY: number, canvasHeight: number, text: string, visible: boolean, progress = 0) {
-    this.target.style.display = visible ? 'block' : 'none';
+    this.target.style.display = visible ? 'flex' : 'none';
     if (!visible) return;
-    const size = canvasHeight * 0.12;
+    const size = canvasHeight * 0.07;
     const svg = this.target.querySelector('svg');
     if (svg) svg.setAttribute('width', `${size}`), svg.setAttribute('height', `${size}`);
     const fill = this.target.querySelector<SVGCircleElement>('.fill');
     fill?.setAttribute('stroke-dashoffset', `${RING_LENGTH * (1 - Math.min(Math.max(progress, 0), 1))}`);
     this.targetText.textContent = text;
-    this.target.style.fontSize = `${Math.max(14, canvasHeight * 0.035)}px`;
+    this.target.style.fontSize = `${Math.max(14, canvasHeight * 0.04)}px`;
     this.target.style.left = `${clientX}px`;
     this.target.style.top = `${clientY}px`;
   }

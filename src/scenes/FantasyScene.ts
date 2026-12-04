@@ -5,7 +5,7 @@ import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
+import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 
 /*
@@ -43,6 +43,8 @@ const TITLE_LETTER_OFFSETS = [6, -10, 12, -4, 10, -12, 4, -8];
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
+/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
+const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 1000 };
 
 /**
  * Where the wand and umbrella are on the title screen and in the intro.
@@ -434,7 +436,8 @@ export class FantasyScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    inputManager.startRecenter(this);
+    // The calibration message goes under the title.
+    inputManager.startRecenter(this, RECENTER_MESSAGE);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
@@ -485,7 +488,8 @@ export class FantasyScene extends Scene {
 
   /** "The button": a mouse click, or player 1's controller button / Space. */
   private pressButton() {
-    if (this.state === 'titleReady') this.leaveTitle();
+    // Not before the controllers are calibrated.
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.leaveTitle();
   }
 
   /** Player 1's button (controller button or Space): opens/closes the umbrella while playing. */
@@ -570,8 +574,11 @@ export class FantasyScene extends Scene {
     this.time.delayedCall(propsDelay + 600, () => {
       if (this.state === 'title') this.state = 'titleReady';
     });
+    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
     this.time.delayedCall(TITLE_TIME, () => {
-      if (this.state === 'titleReady') this.leaveTitle();
+      inputManager.whenCalibrated(this, () => {
+        if (this.state === 'titleReady') this.leaveTitle();
+      });
     });
   }
 
@@ -944,6 +951,8 @@ export class FantasyScene extends Scene {
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
     this.wandBadge = addPlayerLabel(this, 'fantasy-label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
+    // Not drawn while the players point at the circle to calibrate.
+    hideWhileCalibrating(this.umbrellaOpen, this.umbrellaClosed, this.umbrellaBadge, this.wand, this.wandBadge);
     this.placeWand(wandAt.x, wandAt.y);
 
     for (const prop of [this.umbrellaOpen, this.umbrellaClosed, this.wand, this.umbrellaBadge, this.wandBadge]) {
