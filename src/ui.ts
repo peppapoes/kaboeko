@@ -9,7 +9,8 @@ const PRESS_TEXT = 'leg de controllers in de houders en klik op een knop';
 const PRESS_FONT = 'Oswald';
 
 /**
- * Blinking "leg de controllers in de houders en klik op een knop" text, in Oswald.
+ * "leg de controllers in de houders en klik op een knop" text, in Oswald. Fades in once and then
+ * stays (no blinking).
  * Waits for the font to be loaded, otherwise the text is drawn in a fallback font.
  */
 export async function addPressButtonText(
@@ -36,15 +37,7 @@ export async function addPressButtonText(
     .setDepth(depth)
     .setAlpha(0);
 
-  scene.tweens.add({
-    targets: text,
-    alpha: { from: 0.25, to: 1 },
-    delay,
-    duration: 800,
-    yoyo: true,
-    repeat: -1,
-    ease: 'Sine.InOut',
-  });
+  scene.tweens.add({ targets: text, alpha: 1, delay, duration: 600, ease: 'Sine.Out' });
   return text;
 }
 

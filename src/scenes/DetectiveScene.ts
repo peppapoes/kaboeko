@@ -268,8 +268,12 @@ const NOTEBOOK_ROW = { key: 'dt-notebook-row', file: 'signs/notitieboek-horizont
 /** The tools as cursors: width on screen, and the point (fraction of the image) that is the cursor. */
 const GLASS_TOOL = { width: 340, originX: 0.36, originY: 0.33 };
 const NET_TOOL = { width: 380, originX: 0.55, originY: 0.28 };
-/** The "speler 1 / 2" labels: where the middle of each sits, from its tool's cursor point. */
-const LABEL_OFFSET = { glass: { x: 200, y: -110 }, net: { x: 200, y: -110 } };
+/**
+ * The "speler 1 / 2" labels next to the tools (see playerLabel.ts): where their middle
+ * is from the tool's point. Glass: below the lens, left of the handle. Net: below the
+ * hoop, right of the handle.
+ */
+const TOOL_LABEL = { glass: { x: -70, y: 160 }, net: { x: 110, y: 170 } };
 
 type State =
   | 'title'
@@ -735,14 +739,13 @@ export class DetectiveScene extends Scene {
 
   /**
    * A click in the tutorial. Player 1's button on the clue finds it; player 2's
-   * net on the suspect catches him. (Without a controller the mouse does both.)
+   * net on the suspect catches him.
    */
   private practiceSelect(isPlayer1: boolean) {
     const practice = this.practice;
     if (!practice) return;
-    const controller = inputManager.getMode() === 'tilt';
 
-    if ((isPlayer1 || !controller) && practice.hover && !practice.done.p1) {
+    if (isPlayer1 && practice.hover && !practice.done.p1) {
       practice.done.p1 = true;
       practice.hover = false;
       practice.shine = 0;
@@ -908,13 +911,23 @@ export class DetectiveScene extends Scene {
     this.input.setDefaultCursor('none');
   }
 
-  /** Where player 1's glass points: the controller, or the mouse when there is no controller. */
+  /**
+   * Player 1's own pointer (controller or keyboard). Never the mouse: without a controller
+   * the glass stays where it is until player 1 moves it (like the bucket in Avontuur).
+   */
   private glassPoint(): { x: number; y: number } {
-    return inputManager.getMode() === 'tilt' ? inputManager.getPlayerCursor(1) : inputManager.getPlayerCursor(2);
+    return inputManager.getPlayerCursor(1);
   }
 
   private netPoint(): { x: number; y: number } {
     return inputManager.getPlayerCursor(2);
+  }
+
+  /** Put a "speler 1 / 2" label next to its tool (it stays on screen, see playerLabel.ts). */
+  private placeLabel(label: GameObjects.Image | undefined, tool: { x: number; y: number }, offset: { x: number; y: number }) {
+    if (!label) return;
+    const at = playerLabelOffset(tool, offset);
+    label.setPosition(tool.x + at.x, tool.y + at.y);
   }
 
   private buildSearch() {
@@ -971,14 +984,10 @@ export class DetectiveScene extends Scene {
     const showNet = hasPlayer1 || !practiceGlass;
     this.glassTool.setPosition(glass.x, glass.y).setVisible(showGlass);
     this.netTool.setPosition(net.x, net.y).setVisible(showNet);
-    if (this.glassLabel) {
-      const at = playerLabelOffset(glass, LABEL_OFFSET.glass);
-      this.glassLabel.setPosition(glass.x + at.x, glass.y + at.y).setVisible(hasPlayer1);
-    }
-    if (this.netLabel) {
-      const at = playerLabelOffset(net, LABEL_OFFSET.net);
-      this.netLabel.setPosition(net.x + at.x, net.y + at.y).setVisible(showNet);
-    }
+    this.placeLabel(this.glassLabel, glass, TOOL_LABEL.glass);
+    this.placeLabel(this.netLabel, net, TOOL_LABEL.net);
+    this.glassLabel?.setVisible(hasPlayer1);
+    this.netLabel?.setVisible(showNet);
 
     if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
     else if (this.state === 'tutorial') this.practiceClue(glass);
@@ -1209,16 +1218,15 @@ export class DetectiveScene extends Scene {
   /** Stop / go on with the suspect's movement (while the notebook is open). */
   /**
    * A click. Player 1 (controller button) finds the clue under the glass;
-   * player 2 (mouse) throws the net. Without a controller, the mouse does both.
+   * player 2 (mouse) throws the net.
    */
   private onSelect(event: { x: number; y: number; player?: number }) {
-    const controller = inputManager.getMode() === 'tilt';
     const isPlayer1 = event.player === 1;
 
     if (this.state === 'tutorial') {
       this.practiceSelect(isPlayer1);
     } else if (this.state === 'search') {
-      if ((isPlayer1 || !controller) && this.hoverClue && !this.notebookBusy) {
+      if (isPlayer1 && this.hoverClue && !this.notebookBusy) {
         this.findClue(this.hoverClue);
         return;
       }
