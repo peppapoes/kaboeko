@@ -193,8 +193,8 @@ const TOOL_SPOTS = {
 const SIGN = { x: GAME_WIDTH / 2, y: -155 };
 /** Per player: the heading at the top and where the step pill would like to be (see tutorialSteps.ts). */
 const TUTORIAL_SIDES = [
-  { player: 1, heading: 'Jij schept water!', stepX: 478 },
-  { player: 2, heading: 'Jij stuurt!', stepX: 1458 },
+  { player: 1, heading: 'Jij schept water', stepX: 478 },
+  { player: 2, heading: 'Jij stuurt', stepX: 1458 },
 ] as const;
 /**
  * The mini tutorial. Player 1: hold the bucket above the puddle until it is full, then

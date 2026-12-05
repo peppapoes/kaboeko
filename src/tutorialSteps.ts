@@ -18,8 +18,11 @@ const DESIGN = GAME_WIDTH / 2160;
 
 export type Player = 1 | 2;
 /** The step icons; each has a blue (player 1) and a red (player 2) version. */
-/** turn = one way (only player 2 has it), twoWay = back and forth, move = arrows in four directions. */
-export type StepIcon = 'button' | 'aim' | 'turn' | 'twoWay' | 'move';
+/**
+ * turn = one way (only player 2 has it), twoWay = back and forth, move = arrows in four directions,
+ * circle = go to the circle (only player 1), draw = draw a line (only player 2).
+ */
+export type StepIcon = 'button' | 'aim' | 'turn' | 'twoWay' | 'move' | 'circle' | 'draw';
 export interface StepContent {
   number: string;
   text: string;
@@ -37,7 +40,8 @@ export const TUTORIAL_FONT = 'Andika';
 /** The two halves of the screen, with a white strip in between. Game coordinates. */
 export const SPLIT = { left: 0xa9e5f0, right: 0xe8a3a3, strip: 0xffffff, stripX: 947, stripWidth: 26 };
 /** Per player: where the label and heading are (x = their middle). */
-const HEADER = { x: { 1: 322, 2: 1595 }, labelY: 182, labelWidth: 242, headingY: 284, headingSize: 48 };
+/** headingY = the middle of the heading's first line (a heading can have more lines: \n). */
+const HEADER = { x: { 1: 322, 2: 1595 }, labelY: 182, labelWidth: 242, headingY: 284, headingSize: 48, lineSpacing: -8 };
 
 /** The step pill. y = its middle. */
 const STEP = {
@@ -48,7 +52,7 @@ const STEP = {
   gap: 26,
   fontSize: 28,
   /** Icon widths on screen (game pixels). */
-  iconWidth: { button: 70, aim: 54, turn: 50, twoWay: 72, move: 54 } as Record<StepIcon, number>,
+  iconWidth: { button: 70, aim: 54, turn: 50, twoWay: 72, move: 54, circle: 54, draw: 50 } as Record<StepIcon, number>,
   /** How much of the pill's drawn width is shadow and edge. */
   extraWidth: 22,
   /** The wobbly cap on each end of the pill (in the SVG, design pixels): these are not stretched. */
@@ -79,6 +83,8 @@ export function preloadTutorial(scene: Scene) {
   svg(iconKey('twoWay', 2), 'two-way-rotate-speler2.svg');
   svg(iconKey('move', 1), 'move-speler1.svg');
   svg(iconKey('move', 2), 'move-speler2.svg');
+  svg(iconKey('circle', 1), 'circle-speler1.svg');
+  svg(iconKey('draw', 2), 'draw-speler2.svg');
   scene.load.image('tut-label-1', 'assets/general/player1.png');
   scene.load.image('tut-label-2', 'assets/general/player2.png');
 }
@@ -109,9 +115,14 @@ export function addTutorialHeader(scene: Scene, player: Player, heading: string,
       fontStyle: '700',
       fontSize: `${HEADER.headingSize}px`,
       color: TUTORIAL_TEXT_COLOR,
+      align: 'center',
+      lineSpacing: HEADER.lineSpacing,
       resolution: RENDER_SCALE,
     })
-    .setOrigin(0.5);
+    .setOrigin(0.5, 0);
+  // More lines go down from the first one.
+  const lines = heading.split('\n').length;
+  text.setY(HEADER.headingY - (text.height - HEADER.lineSpacing * (lines - 1)) / lines / 2);
   const header = scene.add.container(HEADER.x[player], 0, [label, text]).setDepth(depth);
   dropIn(scene, header, { delay, distance: 500, gentle: true, sway: false });
   return header;
