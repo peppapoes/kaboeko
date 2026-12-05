@@ -357,9 +357,18 @@ class InputManager extends Events.EventEmitter {
     this.ui?.flash(count > 0 ? 'calibrated' : 'no controller data');
   }
 
+  /**
+   * Where a player's cursor is when they point at the middle: player 1 a bit to the left, player 2
+   * a bit to the right (POINT.SPREAD_X), so the two hands don't cover each other.
+   */
+  private middleFor(player: ControllerPlayer): Point {
+    const spread = player === TILT_PLAYER ? -CFG.POINT.SPREAD_X : CFG.POINT.SPREAD_X;
+    return { x: GAME_WIDTH / 2 + spread, y: GAME_HEIGHT / 2 };
+  }
+
   /** Put a controller's cursor in the middle of the screen (after calibrating), without gliding. */
   private cursorToMiddle(player: ControllerPlayer) {
-    const middle = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
+    const middle = this.middleFor(player);
     this.resetMotion(player, middle);
     if (player === TILT_PLAYER) {
       if (this.mode !== 'tilt' || this.keyboard) return;
@@ -1161,7 +1170,7 @@ class InputManager extends Events.EventEmitter {
 
     // Dead zone and curve: -1..1 from the middle to the edge (see POINT_FEEL).
     const target = {
-      x: GAME_WIDTH / 2 + pointCurve(m.held.yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
+      x: this.middleFor(state.player as ControllerPlayer).x + pointCurve(m.held.yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
       y: GAME_HEIGHT / 2 - pointCurve(m.held.pitch, F.DEAD_ZONE_Y, F.MAX_ANGLE_Y) * (GAME_HEIGHT / 2),
     };
 

@@ -20,9 +20,9 @@ import {
 } from '../tutorialSteps';
 
 /*
- * Minigame "komedie": "Wie zei dat?"
+ * Minigame "humor" (called komedie in the code): "Wie zei dat?"
  *
- *  0. Title: "KOMEDIE" with the letters falling in one by one, then a blue
+ *  0. Title: "HUMOR" with the letters falling in one by one, then a blue
  *     and a red balloon come in.
  *  1. Intro: the letters and the balloons go, the screen splits in two (player 1
  *     blue on the left, player 2 red on the right), the sign comes down and the
@@ -103,8 +103,8 @@ export const CONFIG = {
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
 
-/** Center of the letters of "KOMEDIE" inside komedie.svg (in SVG pixels). */
-const TITLE_SVG_CENTER = { x: 625.5, y: 320 };
+/** Center of the letters of "HUMOR" inside humor.svg (in SVG pixels). */
+const TITLE_SVG_CENTER = { x: 512, y: 317 };
 /** Center of the title on screen, and its size. */
 const TITLE = { x: 918, y: 627, scale: 0.898 };
 /** Time between two letters falling in. */
@@ -213,7 +213,7 @@ const BOOK = { x: GAME_WIDTH / 2, y: 650, flyWidth: 150, closedWidth: 600 };
 const BOOK_PAGES: BookPages = {
   title: 'Missie geslaagd, grapjassen!',
   subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
-  stamp: 'komedie',
+  stamp: 'humor',
   // Wider than the others: the tabs on the right.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2137, fileHeight: 1417 },
   books: recommendations.komedie,
@@ -348,7 +348,7 @@ export class KomedieScene extends Scene {
     this.load.text('km-podium-svg', PATH + 'props/opstapding.svg');
     preloadTutorial(this);
     // Loaded as text: split into one image per letter (see svgParts.ts).
-    this.load.text('km-title', PATH + 'background/komedie.svg');
+    this.load.text('km-title', PATH + 'background/humor.svg');
 
     // The game.
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });

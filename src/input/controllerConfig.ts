@@ -99,6 +99,12 @@ export const CONTROLLER_CONFIG = {
      */
     PLAYERS: {
     } as Partial<Record<1 | 2, { INVERT_PITCH?: boolean; INVERT_YAW?: boolean }>>,
+    /**
+     * Pointing at the middle puts player 1's hand this many game pixels left of the middle and
+     * player 2's this many right, so the two hands never cover each other (e.g. right after
+     * calibrating, when both point at the middle). Subtle: 30 of the 1920 pixels.
+     */
+    SPREAD_X: 30,
   },
 
   /**
