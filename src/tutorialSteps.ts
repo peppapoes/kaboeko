@@ -18,8 +18,8 @@ const DESIGN = GAME_WIDTH / 2160;
 
 export type Player = 1 | 2;
 /** The step icons; each has a blue (player 1) and a red (player 2) version. */
-/** turn = one way (only player 2 has it), twoWay = back and forth. */
-export type StepIcon = 'button' | 'aim' | 'turn' | 'twoWay';
+/** turn = one way (only player 2 has it), twoWay = back and forth, move = arrows in four directions. */
+export type StepIcon = 'button' | 'aim' | 'turn' | 'twoWay' | 'move';
 export interface StepContent {
   number: string;
   text: string;
@@ -48,7 +48,7 @@ const STEP = {
   gap: 26,
   fontSize: 28,
   /** Icon widths on screen (game pixels). */
-  iconWidth: { button: 70, aim: 54, turn: 50, twoWay: 72 } as Record<StepIcon, number>,
+  iconWidth: { button: 70, aim: 54, turn: 50, twoWay: 72, move: 54 } as Record<StepIcon, number>,
   /** How much of the pill's drawn width is shadow and edge. */
   extraWidth: 22,
   /** The wobbly cap on each end of the pill (in the SVG, design pixels): these are not stretched. */
@@ -77,6 +77,8 @@ export function preloadTutorial(scene: Scene) {
   svg(iconKey('turn', 2), 'one-way-rotate-speler2.svg');
   svg(iconKey('twoWay', 1), 'two-way-rotate-speler1.svg');
   svg(iconKey('twoWay', 2), 'two-way-rotate-speler2.svg');
+  svg(iconKey('move', 1), 'move-speler1.svg');
+  svg(iconKey('move', 2), 'move-speler2.svg');
   scene.load.image('tut-label-1', 'assets/general/player1.png');
   scene.load.image('tut-label-2', 'assets/general/player2.png');
 }

@@ -7,16 +7,28 @@ import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
 import { loadSvgParts } from '../svgParts';
+import {
+  addCheck,
+  addSplitBackdrop,
+  addTutorialHeader,
+  loadTutorialFont,
+  preloadTutorial,
+  STEP_DONE,
+  StepPill,
+  type Player,
+  type StepContent,
+} from '../tutorialSteps';
 
 /*
  * Minigame "detective".
  *
  *  0. Title: "DETECTIVE" with the letters falling in one by one, then the
  *     net and the magnifying glass come in.
- *  1. Intro: the title goes, the tools move to their player's card, and the
- *     cards and the sign come up. Then a mini tutorial: the glass and net become
- *     the cursors; player 1 finds a hidden clue (glass on it + button), player 2
- *     catches a suspect walking to and fro with the net. When both did it:
+ *  1. Intro: the title goes, the screen splits in two (player 1 blue, player 2 pink),
+ *     the sign comes down and the step pills come up (see tutorialSteps.ts). Then a
+ *     mini tutorial: the glass and net become the cursors; player 1 finds a clue hidden
+ *     on a door (glass on it + button), player 2 catches a stickman walking to and fro
+ *     with the net (he goes onto the "suspect" sign). When both did it:
  *     "Hou je klaar!", 3, 2, 1, "Start!" and the game starts.
  *  2. Search (both at the same time):
  *     - Player 1 (magnifying glass) finds the 3 clues in and around the
@@ -53,26 +65,55 @@ const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 /** Where the net (player 2) and the magnifying glass (player 1) are; width = size on screen. */
 const TOOL_SPOTS = {
   title: { net: { x: 234, y: 406, width: 370 }, glass: { x: 1444, y: 801, width: 268 } },
-  // Next to their player's card: glass (player 1) left, net (player 2) right.
-  intro: { net: { x: 1205, y: 640, width: 420 }, glass: { x: 640, y: 655, width: 268 } },
+  // Each in their player's half: glass (player 1) next to the door, net (player 2) near the stickman.
+  intro: { net: { x: 1330, y: 930, width: 380 }, glass: { x: 650, y: 700, width: 268 } },
 };
 
-/** Cards stand with the end of their stick below the screen. */
+/** Search cards stand with the end of their stick below the screen. */
 const BOTTOM_Y = GAME_HEIGHT + 40;
-const CARDS = {
-  p1: { key: 'dt-card-p1', file: 'tutorial/speler1-stap1.svg', x: 395, scale: 0.885 },
-  p2: { key: 'dt-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1525, scale: 0.885 },
-};
-/** The "Help!" sign hangs from the top (its post goes up off the screen). */
-const SIGN = { key: 'dt-sign-help', file: 'signs/sign-help.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
+/** The "Help!" sign hangs from the top, a bit tilted (its post goes up off the screen). */
+const INTRO_SIGN = { key: 'dt-intro-sign', file: 'tutorial/sign.svg', x: GAME_WIDTH / 2, y: -165, scale: 0.88, angle: -2.5 };
 /**
- * The mini tutorial, below the cards: player 1 finds the hidden clue with the glass,
- * player 2 catches the suspect (walking between minX and maxX, feet at y) with the net.
+ * The mini tutorial, on the split screen.
+ * Player 1: a clue (a hand print) hidden on the door, found with the glass.
+ * Player 2: a stickman walking to and fro (feet at y), caught with the net; he then goes onto
+ * the sign on the right, over his silhouette (hole = its middle, fractions of the sign image).
  */
 const PRACTICE = {
-  clue: { key: 'dt-clue-moustache', x: 650, y: 1040, width: 150 },
-  suspect: { key: 'dt-wolf', minX: 1080, maxX: 1360, y: 1210, height: 330, time: 2600 },
-  waitText: { text: 'Probeer het eerst allebei even!', y: 1235 },
+  door: { key: 'dt-tut-door', file: 'tutorial/door.svg', x: 445, y: 740, width: 330 },
+  clue: { key: 'dt-tut-clue', file: 'tutorial/hand-print.svg', x: 462, y: 898, width: 135 },
+  suspect: {
+    key: 'dt-tut-stickman',
+    file: 'tutorial/stickman-smiling.svg',
+    caughtKey: 'dt-tut-stickman-caught',
+    caughtFile: 'tutorial/stickman-caught.svg',
+    minX: 1230,
+    maxX: 1430,
+    y: 905,
+    height: 390,
+    time: 2600,
+  },
+  suspectSign: {
+    key: 'dt-tut-suspect-sign',
+    file: 'tutorial/stickman-sign.svg',
+    x: 1745,
+    y: 945,
+    width: 440,
+    /** Height / width of the image. */
+    aspect: 252 / 488,
+    hole: { x: 191 / 488, y: 118 / 252 },
+    /** How tall the stickman is on the sign. */
+    figureHeight: 125,
+  },
+  heading: { 1: 'Zoek de aanwijzingen', 2: 'Vang de verdachten' } as Record<Player, string>,
+  /** Where the middle of each step pill would like to be. */
+  stepX: { 1: 445, 2: 1445 } as Record<Player, number>,
+  steps: {
+    search: { number: '1/2', text: 'Zoek de aanwijzing', icon: 'move' },
+    note: { number: '2/2', text: 'Klik op de knop om de aanwijzing te noteren', icon: 'button' },
+    goTo: { number: '1/2', text: 'Ga naar de verdachte', icon: 'move' },
+    catch: { number: '2/2', text: 'Klik op de knop om de verdachte te vangen', icon: 'button' },
+  } satisfies Record<string, StepContent>,
   /**
    * When player 1 doesn't find the clue: after `delay` ms it lights up (`blinks` times,
    * each `time` ms up and down, with a white glow of `glowSize` px), then again every `every` ms.
@@ -81,15 +122,12 @@ const PRACTICE = {
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
 };
-/** The players' colours (for the check marks): player 1 blue, player 2 red. */
-const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
 /**
  * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
  * then "Start!" and the game starts. Times in ms.
  */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
 const FONT = 'Oswald';
-const SIGN_FONT = 'Andika';
 
 /** What is in the open book at the end: four mystery books to read next (see bookRecommendations.ts). */
 const BOOK_PAGES: BookPages = {
@@ -105,6 +143,8 @@ const BOOK_PAGES: BookPages = {
 // The net and magnifying glass are in front of the cards.
 const DEPTH = {
   background: 0,
+  /** The split screen of the tutorial. */
+  backdrop: 1,
   bookcase: 2,
   clue: 3,
   suspect: 4,
@@ -287,8 +327,9 @@ interface Practice {
   suspect: GameObjects.Image;
   walk: Tweens.Tween;
   bounce: Tweens.Tween;
-  waitText: GameObjects.Text;
   checks: GameObjects.Container[];
+  /** On step 2: player 1's glass found the clue / player 2's net is on the stickman. */
+  found: { p1: boolean; p2: boolean };
   done: { p1: boolean; p2: boolean };
   /** Is the glass on the clue? */
   hover: boolean;
@@ -359,6 +400,10 @@ export class DetectiveScene extends Scene {
   private accuseChoice: Partial<Record<1 | 2, SuspectState>> = {};
   private choiceHands: Partial<Record<1 | 2, GameObjects.Container>> = {};
   private practice?: Practice;
+  /** The tutorial: the split screen, the sign and the step pills. */
+  private introBackdrop?: GameObjects.Graphics;
+  private introSign?: GameObjects.Image;
+  private stepPills?: Record<Player, StepPill>;
 
   constructor() {
     super('DetectiveScene');
@@ -370,8 +415,18 @@ export class DetectiveScene extends Scene {
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
     this.load.image('dt-label-p1', 'assets/general/player1.png');
     this.load.image('dt-label-p2', 'assets/general/player2.png');
-    this.load.svg(SIGN.key, PATH + SIGN.file, { scale: RENDER_SCALE });
-    Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
+    this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    const P = PRACTICE;
+    for (const [key, file] of [
+      [P.door.key, P.door.file],
+      [P.clue.key, P.clue.file],
+      [P.suspect.key, P.suspect.file],
+      [P.suspect.caughtKey, P.suspect.caughtFile],
+      [P.suspectSign.key, P.suspectSign.file],
+    ]) {
+      this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
+    }
+    preloadTutorial(this);
     // Loaded as text: split into one image per letter (see svgParts.ts).
     this.load.text('dt-title', PATH + 'background/detective.svg');
     // Shared with the geschiedenis game.
@@ -440,6 +495,9 @@ export class DetectiveScene extends Scene {
     this.seenSearchCard = { p1: false, p2: false };
     this.searchCard = {};
     this.practice = undefined;
+    this.introBackdrop = undefined;
+    this.introSign = undefined;
+    this.stepPills = undefined;
 
     this.add.image(0, 0, 'dt-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
 
@@ -494,7 +552,7 @@ export class DetectiveScene extends Scene {
     const [title] = await Promise.all([
       loadSvgParts(this, this.cache.text.get('dt-title'), 'dt-title', RENDER_SCALE),
       // The fonts of the tutorial text and the countdown, so they are ready in time.
-      document.fonts.load(`700 36px ${SIGN_FONT}`),
+      loadTutorialFont(),
       document.fonts.load(`700 150px ${FONT}`),
     ]);
     // The player may have left the scene while the letters were being prepared.
@@ -557,25 +615,44 @@ export class DetectiveScene extends Scene {
     this.moveTool(this.net, TOOL_SPOTS.intro.net, (net) => this.netSwish(net));
     this.moveTool(this.glass, TOOL_SPOTS.intro.glass, (glass) => this.glassCircle(glass));
 
-    // The "Help!" sign comes down from the top and hangs still; the cards come up on their sticks.
-    const sign = this.add
-      .image(SIGN.x, SIGN.y, SIGN.key)
-      .setOrigin(0.5, 0)
-      .setScale(SIGN.scale / RENDER_SCALE)
-      .setDepth(DEPTH.content);
-    dropIn(this, sign, { delay: 300, sway: false });
-    this.introObjects.push(sign);
-    for (const [i, card] of [CARDS.p1, CARDS.p2].entries()) {
-      const image = this.add
-        .image(card.x, BOTTOM_Y, card.key)
-        .setOrigin(0.5, 1)
-        .setScale(card.scale / RENDER_SCALE)
-        .setDepth(DEPTH.content);
-      riseIn(this, image, { delay: 550 + i * 150, gentle: true });
-      this.introObjects.push(image);
-    }
+    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
+    this.introBackdrop = addSplitBackdrop(this, DEPTH.backdrop);
 
-    // When the cards are up: the mini tutorial.
+    // The "Help!" sign comes down from the top once and hangs still (its post stays off the screen).
+    const sign = this.add
+      .image(INTRO_SIGN.x, INTRO_SIGN.y - 600, INTRO_SIGN.key)
+      .setOrigin(0.5, 0)
+      .setScale(INTRO_SIGN.scale / RENDER_SCALE)
+      .setAngle(INTRO_SIGN.angle)
+      .setDepth(DEPTH.content);
+    this.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
+    this.introSign = sign;
+
+    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
+    const makePill = (player: Player) => {
+      const delay = (player - 1) * 150;
+      this.introObjects.push(addTutorialHeader(this, player, PRACTICE.heading[player], DEPTH.content, 550 + delay));
+      const first = player === 1 ? PRACTICE.steps.search : PRACTICE.steps.goTo;
+      const pill = new StepPill(this, player, PRACTICE.stepX[player], first, DEPTH.content, 650 + delay);
+      this.introObjects.push(pill.container);
+      return pill;
+    };
+    this.stepPills = { 1: makePill(1), 2: makePill(2) };
+
+    // Player 1's door pops up; the suspect sign glides in calmly from the right (its stick off the screen).
+    const D = PRACTICE.door;
+    const door = this.add.image(D.x, D.y, D.key).setDepth(DEPTH.content - 0.2);
+    door.setScale(D.width / door.width);
+    popIn(this, door, { delay: 700 });
+    const G = PRACTICE.suspectSign;
+    const suspectSign = this.add.image(G.x, G.y, G.key).setDepth(DEPTH.content);
+    suspectSign.setScale(G.width / suspectSign.width);
+    // Starts off the screen (not only once the tween starts, after its delay).
+    suspectSign.setX(GAME_WIDTH + suspectSign.displayWidth);
+    this.tweens.add({ targets: suspectSign, x: G.x, delay: 850, duration: 600, ease: 'Cubic.Out' });
+    this.introObjects.push(door, suspectSign);
+
+    // When everything is in: the mini tutorial.
     this.time.delayedCall(1400, () => {
       if (this.state === 'busy') this.startTutorial();
     });
@@ -660,15 +737,15 @@ export class DetectiveScene extends Scene {
     this.addCursorTools();
     for (const tool of [this.glassTool, this.netTool, this.glassLabel, this.netLabel]) if (tool) popIn(this, tool, { duration: 350 });
 
-    // Player 1: a clue, hidden until the glass comes near (like in the game).
+    // Player 1: a hand print on the door, hidden until the glass comes near (like the clues in the game).
     const C = PRACTICE.clue;
-    const clue = this.add.image(C.x, C.y, C.key).setDepth(DEPTH.content);
+    const clue = this.add.image(C.x, C.y, C.key).setDepth(DEPTH.content - 0.1);
     clue.setScale(C.width / clue.width);
     clue.setData('scale', clue.scale).setData('bounds', clue.getBounds()).setAlpha(0);
 
-    // Player 2: a suspect that walks to and fro below the card.
+    // Player 2: a stickman that walks to and fro.
     const S = PRACTICE.suspect;
-    const suspect = this.add.image(S.minX, S.y, S.key).setOrigin(0.5, 1).setDepth(DEPTH.content);
+    const suspect = this.add.image(S.minX, S.y, S.key).setOrigin(0.5, 1).setDepth(DEPTH.content + 0.2);
     suspect.setScale(S.height / suspect.height);
     popIn(this, suspect, { delay: 300 });
     const walk = this.tweens.add({
@@ -678,25 +755,8 @@ export class DetectiveScene extends Scene {
       yoyo: true,
       repeat: -1,
       ease: 'Sine.InOut',
-      // Look the way he walks (the drawings look to the right).
-      onYoyo: () => suspect.setFlipX(true),
-      onRepeat: () => suspect.setFlipX(false),
     });
     const bounce = this.tweens.add({ targets: suspect, angle: { from: -3, to: 3 }, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-
-    const waitText = this.add
-      .text(GAME_WIDTH / 2, PRACTICE.waitText.y, PRACTICE.waitText.text, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: '36px',
-        color: '#FFFFFF',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.content)
-      .setShadow(0, 3, 'rgba(3, 49, 78, 0.6)', 6)
-      .setAlpha(0);
-    this.tweens.add({ targets: waitText, alpha: 1, duration: 400, delay: 500 });
 
     // A soft white glow under the clue, for when it lights up (see flashClue).
     const H = PRACTICE.hint;
@@ -706,10 +766,21 @@ export class DetectiveScene extends Scene {
       .fillCircle(0, 0, H.glowSize / 2)
       .fillStyle(0xffffff, 0.45)
       .fillCircle(0, 0, H.glowSize / 3)
-      .setDepth(DEPTH.content - 0.1)
+      .setDepth(DEPTH.content - 0.15)
       .setAlpha(0);
 
-    this.practice = { clue, suspect, walk, bounce, waitText, checks: [], done: { p1: false, p2: false }, hover: false, glow, shine: 0 };
+    this.practice = {
+      clue,
+      suspect,
+      walk,
+      bounce,
+      checks: [],
+      found: { p1: false, p2: false },
+      done: { p1: false, p2: false },
+      hover: false,
+      glow,
+      shine: 0,
+    };
     // Player 1 doesn't find the clue: after a while it lights up.
     const practice = this.practice;
     this.time.delayedCall(H.delay, () => this.flashClue(practice));
@@ -728,14 +799,32 @@ export class DetectiveScene extends Scene {
     const hover = distance <= CLUE_HOVER.distance;
     if (hover === practice.hover) return;
     practice.hover = hover;
+    // Found it: on to step 2 (press the button).
+    if (hover && !practice.found.p1) {
+      practice.found.p1 = true;
+      this.stepPills?.[1].set(PRACTICE.steps.note);
+    }
     const base = clue.getData('scale') as number;
     this.tweens.killTweensOf(clue);
     this.tweens.add({ targets: clue, scale: hover ? base * CLUE_HOVER.grow : base, duration: 180, ease: 'Sine.Out' });
   }
 
+  /** Tutorial, every frame: player 2's net on the stickman is step 2 (press the button). */
+  private practiceNet(net: { x: number; y: number }) {
+    const practice = this.practice;
+    if (!practice || practice.found.p2 || !practice.suspect.getBounds().contains(net.x, net.y)) return;
+    practice.found.p2 = true;
+    this.stepPills?.[2].set(PRACTICE.steps.catch);
+    // Spotted: he stands still and looks shocked, waiting to be caught.
+    practice.walk.stop();
+    practice.bounce.stop();
+    practice.suspect.setAngle(0).setTexture(PRACTICE.suspect.caughtKey);
+    this.tweens.add({ targets: practice.suspect, y: practice.suspect.y - 25, duration: 150, yoyo: true, ease: 'Quad.Out' });
+  }
+
   /**
    * A click in the tutorial. Player 1's button on the clue finds it; player 2's
-   * net on the suspect catches him. (Without a controller the mouse does both.)
+   * net on the stickman catches him. (Without a controller the mouse does both, one after the other.)
    */
   private practiceSelect(isPlayer1: boolean) {
     const practice = this.practice;
@@ -744,6 +833,7 @@ export class DetectiveScene extends Scene {
 
     if ((isPlayer1 || !controller) && practice.hover && !practice.done.p1) {
       practice.done.p1 = true;
+      practice.found.p1 = true;
       practice.hover = false;
       practice.shine = 0;
       this.tweens.add({ targets: practice.glow, alpha: 0, duration: 200 });
@@ -751,24 +841,47 @@ export class DetectiveScene extends Scene {
       this.tweens.killTweensOf(clue);
       clue.setAlpha(1);
       this.tweens.add({ targets: clue, scale: (clue.getData('scale') as number) * 1.3, duration: 200, yoyo: true, ease: 'Sine.Out' });
-      this.addCheck(clue.x, clue.y - 90, PLAYER_COLOR.p1);
+      this.stepPills?.[1].set(STEP_DONE);
+      practice.checks.push(addCheck(this, clue.x + 100, clue.y - 100, 1, DEPTH.content + 0.5));
       this.checkPracticeDone();
       return;
     }
-    if (isPlayer1) return;
+    // Without a controller, the net only comes once the clue is found.
+    if (isPlayer1 || (!controller && !practice.done.p1)) return;
 
     this.throwNet();
     const net = this.netPoint();
     const { suspect } = practice;
     if (practice.done.p2 || !suspect.getBounds().contains(net.x, net.y)) return;
     practice.done.p2 = true;
+    practice.found.p2 = true;
     practice.walk.stop();
     practice.bounce.stop();
-    // Caught: a little jump, and he stands still.
-    suspect.setAngle(0);
+    this.stepPills?.[2].set(STEP_DONE);
+
+    // Caught: he looks surprised, jumps, and goes onto the sign, over his silhouette.
+    // (Stop the little jump from being spotted, so he jumps from his feet.)
+    this.tweens.killTweensOf(suspect);
+    suspect.setAngle(0).setY(PRACTICE.suspect.y).setTexture(PRACTICE.suspect.caughtKey);
+    const G = PRACTICE.suspectSign;
+    const holeX = G.x + (G.hole.x - 0.5) * G.width;
+    const holeY = G.y + (G.hole.y - 0.5) * G.width * G.aspect;
     this.tweens.add({ targets: suspect, y: suspect.y - 40, duration: 180, yoyo: true, ease: 'Quad.Out' });
-    this.addCheck(suspect.x, suspect.y - PRACTICE.suspect.height - 50, PLAYER_COLOR.p2);
-    this.checkPracticeDone();
+    this.tweens.add({
+      targets: suspect,
+      x: holeX,
+      // His origin is at his feet.
+      y: holeY + G.figureHeight / 2,
+      scale: G.figureHeight / suspect.height,
+      delay: 550,
+      duration: 700,
+      ease: 'Cubic.InOut',
+      onComplete: () => {
+        if (this.practice !== practice) return;
+        practice.checks.push(addCheck(this, holeX + 150, G.y - 110, 2, DEPTH.content + 0.5));
+        this.checkPracticeDone();
+      },
+    });
   }
 
   /** Both tried it: after a moment the intro goes and the countdown starts. */
@@ -778,25 +891,6 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(PRACTICE.doneDelay, () => {
       if (this.state === 'tutorial') this.startGame();
     });
-  }
-
-  /** A check mark in a white circle, in the player's colour: this player did it. */
-  private addCheck(x: number, y: number, color: number) {
-    const mark = this.add
-      .graphics()
-      .fillStyle(0xffffff, 1)
-      .fillCircle(0, 0, 40)
-      .lineStyle(6, color, 1)
-      .strokeCircle(0, 0, 40)
-      .lineStyle(10, color, 1)
-      .beginPath()
-      .moveTo(-18, 2)
-      .lineTo(-5, 16)
-      .lineTo(20, -14)
-      .strokePath();
-    const check = this.add.container(x, y, [mark]).setDepth(DEPTH.content + 0.5);
-    popIn(this, check);
-    this.practice?.checks.push(check);
   }
 
   /**
@@ -831,7 +925,7 @@ export class DetectiveScene extends Scene {
     practice.bounce.stop();
     practice.shine = 0;
     practice.glow.destroy();
-    for (const object of [practice.clue, practice.suspect, practice.waitText, ...practice.checks]) {
+    for (const object of [practice.clue, practice.suspect, ...practice.checks]) {
       this.tweens.killTweensOf(object);
       this.tweens.add({ targets: object, alpha: 0, scale: object.scale * 0.6, duration: 300, onComplete: () => object.destroy() });
     }
@@ -873,7 +967,16 @@ export class DetectiveScene extends Scene {
   private startGame() {
     this.state = 'busy';
 
-    // The intro goes: title letters, sign and cards down, tools away.
+    // The intro goes: the sign back up, the split screen fades, the step pills and the rest down, tools away.
+    const sign = this.introSign;
+    this.introSign = undefined;
+    if (sign) this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
+    const backdrop = this.introBackdrop;
+    this.introBackdrop = undefined;
+    if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, onComplete: () => backdrop.destroy() });
+    this.stepPills?.[1].retire();
+    this.stepPills?.[2].retire();
+    this.stepPills = undefined;
     const leaving: GameObjects.GameObject[] = [...this.letters.map((l) => l.image), ...this.introObjects];
     leaving.forEach((o, i) => sinkOut(this, o as GameObjects.Image, { delay: i * 25, onComplete: () => o.destroy() }));
     for (const tool of [this.glass, this.net]) {
@@ -981,7 +1084,10 @@ export class DetectiveScene extends Scene {
     }
 
     if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
-    else if (this.state === 'tutorial') this.practiceClue(glass);
+    else if (this.state === 'tutorial') {
+      this.practiceClue(glass);
+      if (showNet) this.practiceNet(net);
+    }
   }
 
   // ---------------------------------------------------------------------------
