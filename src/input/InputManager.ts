@@ -249,6 +249,10 @@ class InputManager extends Events.EventEmitter {
   private readonly playerPorts = new Map<ControllerPlayer, SerialController>();
   private rateStart = performance.now();
   private lastDebug = 0;
+  /** The last port could not be opened (busy: open in another tab or the Arduino Serial Monitor). */
+  private portBusy = false;
+  /** While the error screen is shown: controller buttons and Space do nothing (see setBlocked). */
+  private blocked = false;
 
   /** Call once, right after creating the Phaser game. */
   attach(game: Game) {
@@ -294,6 +298,21 @@ class InputManager extends Events.EventEmitter {
   /** Position of one player's pointer (split mode: 1 = controller, 2 = mouse or player 2's controller). */
   getPlayerCursor(player: number): Point {
     return player === TILT_PLAYER ? { ...this.cursor } : { ...this.mouse };
+  }
+
+  /** Is this player's controller sending data right now? */
+  isPlayerFresh(player: number): boolean {
+    return this.isFresh(this.players.get(player));
+  }
+
+  /** The serial connection, for the error screen (see controllerWatch.ts). */
+  getConnection(): { serial: boolean; ports: number; busy: boolean } {
+    return { serial: !!navigator.serial, ports: this.controllers.size, busy: this.portBusy };
+  }
+
+  /** Error screen shown: the players' buttons (and Space) do nothing until it is gone. */
+  setBlocked(blocked: boolean) {
+    this.blocked = blocked;
   }
 
   /** Latest data of one controller (player 1 or 2), if it ever sent anything. */
@@ -429,6 +448,7 @@ class InputManager extends Events.EventEmitter {
 
   /** A player's button: player 1 = Space or the controller button, player 2 = player 2's controller button. */
   pressPlayerButton(player = TILT_PLAYER) {
+    if (this.blocked) return;
     if (player === MOUSE_PLAYER) {
       this.pressPlayer2Button();
       return;
@@ -688,7 +708,7 @@ class InputManager extends Events.EventEmitter {
   // ---------------------------------------------------------------------------
 
   /** Called by the "Connect controller" button (needs a click: browser rule). */
-  private async requestController() {
+  async requestController() {
     try {
       const port = await navigator.serial!.requestPort();
       await this.openPort(port);
@@ -729,11 +749,13 @@ class InputManager extends Events.EventEmitter {
 
     try {
       await controller.open(CFG.BAUD_RATE);
+      this.portBusy = false;
       this.ui?.setConnected(this.controllers.size);
       this.ui?.flash(`controller ${this.controllers.size} connected`);
     } catch (error) {
       // E.g. the port is open in another tab or in the Arduino Serial Monitor.
       this.controllers.delete(controller);
+      this.portBusy = true;
       console.warn('[controller] could not open port:', error);
       this.ui?.flash('port busy? close Serial Monitor');
     }
@@ -855,7 +877,7 @@ class InputManager extends Events.EventEmitter {
     if (zDown) this.ui?.flash('Z');
     // C only gives a separate "back" signal (not used yet).
     if (type === 'nunchuk' && bc && !state.bc) this.emit('back', { player: p });
-    if (click) {
+    if (click && !this.blocked) {
       this.emit('button', { player: p });
       this.pressPlayerButton(p);
     }

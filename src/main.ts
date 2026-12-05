@@ -1,5 +1,6 @@
 import { AUTO, Game, Scale, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
+import { startControllerWatch } from './input/controllerWatch';
 import { inputManager } from './input/InputManager';
 import { AdventureScene } from './scenes/AdventureScene';
 import { DetectiveScene } from './scenes/DetectiveScene';
@@ -29,3 +30,5 @@ const game = new Game(config);
 
 // Mouse/trackpad or tilt controller (ESP32), for all scenes. See src/input/InputManager.ts.
 inputManager.attach(game);
+// Error screen when the controllers don't work (cable loose, ...). See src/input/controllerWatch.ts.
+startControllerWatch(game);
