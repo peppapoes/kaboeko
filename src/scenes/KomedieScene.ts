@@ -900,6 +900,8 @@ export class KomedieScene extends Scene {
   private moveActor(actor: Actor, dt: number) {
     const S = CONFIG.SPEED;
     const { container, body } = actor;
+    // Hit: the trapeze stops at once (like the others), until the character is taken off it.
+    if (actor.movement === 'swing' && actor.state === 'down' && body.parentContainer === container) return;
     actor.t += dt;
 
     // The trapeze keeps swinging, also after its character fell off.

@@ -29,7 +29,8 @@ const float SHAKE_THRESHOLD = 1.8;
 MPU6050 mpu1(Wire);
 MPU6050 mpu2(Wire1);
 bool ok1 = false, ok2 = false;
-unsigned long lastSend = 0, lastRetry = 0;
+unsigned long lastSend = 0, lastRetry = 0, lastCheck = 0;
+const uint8_t MPU_ADDRESS = 0x68;
 
 bool startSensor(MPU6050 &mpu, int player) {
   byte status = mpu.begin();
@@ -39,6 +40,18 @@ bool startSensor(MPU6050 &mpu, int player) {
     return false;
   }
   return true;
+}
+
+// Antwoordt de sensor nog? (Een losse draad tijdens het spel: anders blijft de ESP oude waarden sturen.)
+bool sensorAnswers(TwoWire &bus) {
+  bus.beginTransmission(MPU_ADDRESS);
+  return bus.endTransmission() == 0;
+}
+
+void checkSensor(TwoWire &bus, bool &ok, int player) {
+  if (!ok || sensorAnswers(bus)) return;
+  ok = false;  // vanaf nu "mpu":0, de game toont dan het foutscherm voor deze speler
+  Serial.print("{\"error\":\"MPU speler "); Serial.print(player); Serial.println(" kwijt (draad los?)\"}");
 }
 
 void sendPlayer(MPU6050 &mpu, bool ok, int player, int btnPin) {
@@ -83,6 +96,13 @@ void setup() {
 void loop() {
   if (ok1) mpu1.update();
   if (ok2) mpu2.update();
+
+  // Draad losgekomen tijdens het spel? Twee keer per seconde nagaan.
+  if (millis() - lastCheck > 500) {
+    lastCheck = millis();
+    checkSensor(Wire, ok1, 1);
+    checkSensor(Wire1, ok2, 2);
+  }
 
   // Ontbrekende sensor? Elke 2 seconden opnieuw proberen.
   if ((!ok1 || !ok2) && millis() - lastRetry > 2000) {
