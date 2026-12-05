@@ -19,7 +19,7 @@ import { Sea, SEA, waveY } from './adventureSea';
  *     try their job once, with the bucket and the hand as their cursors:
  *     - player 1 fills the bucket on a puddle and presses the button to throw
  *       the water away;
- *     - player 2 grabs a small wheel and turns it to the left and to the right.
+ *     - player 2 clicks to grab a small wheel, then turns it to the left and to the right.
  *     When both did it, the intro goes, the boat comes up out of the sea,
  *     "Hou je klaar!" and 3, 2, 1, and the game starts.
  *  1. Sailing. Waves come towards the screen; new ones come up at the back,
@@ -204,7 +204,7 @@ const STEP = {
   pad: 46,
   badge: { width: 104, height: 70, fontSize: 40 },
   gap: 26,
-  fontSize: 32,
+  fontSize: 28,
   /** Icon widths on screen (game pixels). */
   buttonIconWidth: 70,
   turnIconWidth: 50,
@@ -214,6 +214,10 @@ const STEP = {
   cap: 90,
   /** The pill's shadow falls down and to the right: shift it so the pill itself is centred. */
   shadowShift: 7,
+  /** Changing step: the pill sinks this far (game pixels, off the screen), then comes back up. Times in ms. */
+  swapDrop: 320,
+  swapDownTime: 280,
+  swapUpTime: 550,
 };
 /**
  * The mini tutorial. Player 1: hold the bucket above the puddle until it is full, then
@@ -226,8 +230,8 @@ const PRACTICE = {
   steps: {
     fill: { number: '1/2', text: 'Hou de emmer boven het water' },
     throw: { number: '2/2', text: 'Klik op de knop om te gieten', icon: 'button' },
-    left: { number: '1/2', text: 'Stuur naar links', icon: 'turn' },
-    right: { number: '2/2', text: 'Stuur naar rechts', icon: 'turn-flipped' },
+    grab: { number: '1/2', text: 'Klik op de knop om het stuur te pakken', icon: 'button-p2' },
+    steer: { number: '2/2', text: 'Draai het stuur heen en weer', icon: 'turn' },
     done: { number: '\u2713', text: 'Goed zo!' },
   },
   /** After both are done, this long (ms) before the intro goes. */
@@ -376,12 +380,23 @@ interface StepPill {
   stick: GameObjects.Image;
   color: number;
   side: 'left' | 'right';
+  /** Busy sinking down to change step. */
+  sinking?: boolean;
+  /** The step it shows when it comes back up. */
+  next?: StepContent;
+}
+
+interface StepContent {
+  number: string;
+  text: string;
+  icon?: string;
 }
 
 interface Practice {
   puddle: GameObjects.Image;
   wheel: GameObjects.Image;
   checks: GameObjects.Container[];
+  grabbed: boolean;
   turnedLeft: boolean;
   turnedRight: boolean;
   p1Done: boolean;
@@ -462,7 +477,17 @@ export class AdventureScene extends Scene {
   private handMoved = false;
   /** How far the wheel is turned (degrees, + = to the right). */
   private wheelAngle = 0;
-  private grab?: { angle: number; sticky: boolean; startTime: number; startX: number; startY: number };
+  private grab?: {
+    angle: number;
+    sticky: boolean;
+    startTime: number;
+    startX: number;
+    startY: number;
+    /** Where on the wheel the hand holds it (angle in radians and distance from the middle), at wheelStart. */
+    holdAngle: number;
+    holdRadius: number;
+    wheelStart: number;
+  };
 
   // Ending
   private island?: GameObjects.Container;
@@ -502,7 +527,8 @@ export class AdventureScene extends Scene {
     svg('av-step-pill', 'tutorial/white-pill.svg');
     svg('av-step-stick', 'tutorial/wooden-stick.svg');
     svg('av-icon-button', 'tutorial/speler1-stap2-icon.svg');
-    svg('av-icon-turn', 'tutorial/speler2-stap1-icon.svg');
+    svg('av-icon-button-p2', 'tutorial/speler2-stap1-icon.svg');
+    svg('av-icon-turn', 'tutorial/speler2-stap2-icon.svg');
     svg('av-practice-puddle', 'tutorial/water.svg');
     svg('av-practice-wheel', 'tutorial/wheel.svg');
     OBSTACLES.forEach((o) => svg(o.key, o.file));
@@ -785,7 +811,7 @@ export class AdventureScene extends Scene {
       this.introObjects.push(header);
 
       const pill = this.buildStepPill(side.stepX, STEP.y, side.color, side.side);
-      this.setStep(pill, i === 0 ? PRACTICE.steps.fill : PRACTICE.steps.left);
+      this.setStep(pill, i === 0 ? PRACTICE.steps.fill : PRACTICE.steps.grab);
       riseIn(this, pill.container, { delay: 650 + i * 150, distance: 400, gentle: true, sway: false });
       this.introObjects.push(pill.container);
       return pill;
@@ -842,6 +868,7 @@ export class AdventureScene extends Scene {
       puddle,
       wheel,
       checks: [],
+      grabbed: false,
       turnedLeft: false,
       turnedRight: false,
       p1Done: false,
@@ -853,7 +880,8 @@ export class AdventureScene extends Scene {
   private buildStepPill(x: number, y: number, color: number, side: 'left' | 'right'): StepPill {
     const scale = DESIGN / RENDER_SCALE;
     // The stick runs from the middle of the pill off the screen, behind the pill.
-    const stick = this.add.image(0, 0, 'av-step-stick').setScale(scale).setOrigin(side === 'left' ? 1 : 0, 0.5);
+    // The wood is at the top of wooden-stick.svg (y 1–25 of 46, the rest is shadow): its middle is the origin.
+    const stick = this.add.image(0, 0, 'av-step-stick').setScale(scale).setOrigin(side === 'left' ? 1 : 0, 13 / 46);
     if (side === 'left') stick.setFlipX(true);
     const cap = STEP.cap * RENDER_SCALE;
     const pill = this.add
@@ -870,8 +898,40 @@ export class AdventureScene extends Scene {
     return { container, pill, badge, badgeText, label, icon, stick, color, side };
   }
 
-  /** Show a step in a pill: the number, the text and maybe an icon. The pill grows to fit. */
-  private setStep(step: StepPill, content: { number: string; text: string; icon?: string }) {
+  /**
+   * Show a step in a pill. The first time it is filled in right away (the pill still has to
+   * come in); after that the pill sinks down, changes, and bounces back up with the new step.
+   */
+  private setStep(step: StepPill, content: StepContent) {
+    if (!step.container.getData('shown')) {
+      step.container.setData('shown', true);
+      this.layoutStep(step, content);
+      return;
+    }
+    // Already on its way down: it comes back up with the newest step.
+    step.next = content;
+    if (step.sinking) return;
+    step.sinking = true;
+    const container = step.container;
+    this.tweens.killTweensOf(container);
+    this.tweens.add({
+      targets: container,
+      y: STEP.y + STEP.swapDrop,
+      duration: STEP.swapDownTime,
+      ease: 'Back.In',
+      onComplete: () => {
+        step.sinking = false;
+        // The intro went in the meantime: leave it to sink away.
+        if (!this.stepPills.includes(step) || !step.next) return;
+        this.layoutStep(step, step.next);
+        step.next = undefined;
+        this.tweens.add({ targets: container, y: STEP.y, duration: STEP.swapUpTime, ease: 'Back.Out' });
+      },
+    });
+  }
+
+  /** Put the number, the text and maybe an icon in a pill. The pill grows to fit. */
+  private layoutStep(step: StepPill, content: StepContent) {
     const { badge: size, pad, gap } = STEP;
     step.badgeText.setText(content.number);
     step.label.setText(content.text);
@@ -880,8 +940,9 @@ export class AdventureScene extends Scene {
     icon.setVisible(!!content.icon);
     let iconWidth = 0;
     if (content.icon) {
-      const isButton = content.icon === 'button';
-      icon.setTexture(isButton ? 'av-icon-button' : 'av-icon-turn').setFlipX(content.icon === 'turn-flipped');
+      const isButton = content.icon === 'button' || content.icon === 'button-p2';
+      const texture = content.icon === 'button' ? 'av-icon-button' : content.icon === 'button-p2' ? 'av-icon-button-p2' : 'av-icon-turn';
+      icon.setTexture(texture);
       iconWidth = isButton ? STEP.buttonIconWidth : STEP.turnIconWidth;
       icon.setScale(iconWidth / icon.width);
     }
@@ -900,12 +961,6 @@ export class AdventureScene extends Scene {
     step.badgeText.setPosition(left + pad + size.width / 2, 0);
     step.label.setPosition(left + pad + size.width + gap, 0);
     icon.setPosition(width / 2 - pad - iconWidth / 2, 0);
-
-    // The pill shows what changed with a small bounce (not while the pill is still coming in).
-    if (step.container.scale === 1 && step.container.getData('shown')) {
-      this.tweens.add({ targets: step.container, scale: { from: 1.07, to: 1 }, duration: 350, ease: 'Back.Out' });
-    }
-    step.container.setData('shown', true);
   }
 
   private updateTutorial(dt: number) {
@@ -922,15 +977,17 @@ export class AdventureScene extends Scene {
     practice.wheel.angle = this.wheelAngle;
     if (practice.p2Done) return;
 
-    // First to the left, then to the right.
-    if (!practice.turnedLeft) {
-      if (this.wheelAngle > -PRACTICE.wheel.turn) return;
-      practice.turnedLeft = true;
-      this.setStep(this.stepPills[1], PRACTICE.steps.right);
+    // Step 1: grab the wheel.
+    if (!practice.grabbed) {
+      if (!this.grab) return;
+      practice.grabbed = true;
+      this.setStep(this.stepPills[1], PRACTICE.steps.steer);
       return;
     }
-    if (this.wheelAngle < PRACTICE.wheel.turn) return;
-    practice.turnedRight = true;
+    // Step 2: turn it far enough to both sides (in any order).
+    if (this.wheelAngle <= -PRACTICE.wheel.turn) practice.turnedLeft = true;
+    if (this.wheelAngle >= PRACTICE.wheel.turn) practice.turnedRight = true;
+    if (!practice.turnedLeft || !practice.turnedRight) return;
 
     practice.p2Done = true;
     this.setStep(this.stepPills[1], PRACTICE.steps.done);
@@ -1459,13 +1516,19 @@ export class AdventureScene extends Scene {
     const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const center = this.wheelCenter();
     const radius = this.state === 'tutorial' ? PRACTICE.wheel.grabRadius : CONFIG.WHEEL.grabRadius;
-    if (PMath.Distance.Between(x, y, center.x, center.y) > radius) return;
+    const distance = PMath.Distance.Between(x, y, center.x, center.y);
+    if (distance > radius) return;
+    const angle = Math.atan2(y - center.y, x - center.x);
     this.grab = {
-      angle: Math.atan2(y - center.y, x - center.x),
+      angle,
       sticky: false,
       startTime: this.time.now,
       startX: x,
       startY: y,
+      holdAngle: angle,
+      // Not right in the middle: there the hand wouldn't move when the wheel turns.
+      holdRadius: Math.max(distance, radius * 0.5),
+      wheelStart: this.wheelAngle,
     };
   }
 
@@ -1503,8 +1566,16 @@ export class AdventureScene extends Scene {
 
   private updateHand() {
     if (this.state === 'done') return;
-    const { x, y } = this.handPosition();
-    this.hand.setPosition(x, y);
+    const grab = this.grab;
+    if (grab && (this.state === 'sailing' || this.state === 'tutorial')) {
+      // Holding the wheel: the hand stays on its spot on the wheel and turns along with it.
+      const center = this.wheelCenter();
+      const angle = grab.holdAngle + PMath.DegToRad(this.wheelAngle - grab.wheelStart);
+      this.hand.setPosition(center.x + Math.cos(angle) * grab.holdRadius, center.y + Math.sin(angle) * grab.holdRadius);
+    } else {
+      const { x, y } = this.handPosition();
+      this.hand.setPosition(x, y);
+    }
     this.placeToolLabel(this.hand, LABEL_OFFSET.hand);
     // A bit smaller while holding the wheel, like a closing hand.
     this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
