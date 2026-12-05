@@ -5,8 +5,18 @@ import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '.
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { PlayerPointers } from '../playerPointers';
-import { dropIn, popIn, riseIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../puppet';
+import { dropIn, popIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../puppet';
 import { Sea, SEA, waveY } from './adventureSea';
+import {
+  addCheck,
+  addSplitBackdrop,
+  addTutorialHeader,
+  loadTutorialFont,
+  preloadTutorial,
+  STEP_DONE,
+  StepPill,
+  type StepContent,
+} from '../tutorialSteps';
 
 /*
  * Minigame "avontuur": sail to the treasure island together.
@@ -19,7 +29,7 @@ import { Sea, SEA, waveY } from './adventureSea';
  *     try their job once, with the bucket and the hand as their cursors:
  *     - player 1 fills the bucket on a puddle and presses the button to throw
  *       the water away;
- *     - player 2 grabs a small wheel and turns it to the left and to the right.
+ *     - player 2 clicks to grab a small wheel, then turns it to the left and to the right.
  *     When both did it, the intro goes, the boat comes up out of the sea,
  *     "Hou je klaar!" and 3, 2, 1, and the game starts.
  *  1. Sailing. Waves come towards the screen; new ones come up at the back,
@@ -181,40 +191,11 @@ const TOOL_SPOTS = {
 };
 /** The intro sign hangs from the top (its post goes up off the screen). y = top of the image. */
 const SIGN = { x: GAME_WIDTH / 2, y: -155 };
-/**
- * The tutorial screen is split in two: player 1 on the left (blue), player 2 on
- * the right (pink), with a white strip in between. Game coordinates.
- */
-const SPLIT = { left: 0xa9e5f0, right: 0xe8a3a3, strip: 0xffffff, stripX: 947, stripWidth: 26 };
-/** The text colour of the tutorial headings and steps. */
-const TUTORIAL_TEXT_COLOR = '#0b2a4a';
-/** Per player: the "speler" label and the heading at the top, and the step pill at the bottom. */
+/** Per player: the heading at the top and where the step pill would like to be (see tutorialSteps.ts). */
 const TUTORIAL_SIDES = [
-  { player: 1, label: 'av-label-p1', x: 322, heading: 'Jij schept water!', stepX: 478, color: 0x2b69b4, side: 'left' },
-  { player: 2, label: 'av-label-p2', x: 1595, heading: 'Jij stuurt!', stepX: 1458, color: 0xd23636, side: 'right' },
+  { player: 1, heading: 'Jij schept water', stepX: 478 },
+  { player: 2, heading: 'Jij stuurt', stepX: 1458 },
 ] as const;
-const TUTORIAL_HEADER = { labelY: 182, labelWidth: 242, headingY: 284, headingSize: 48 };
-/**
- * The step pill: a white pill on a wooden stick, with a number badge ("1/2"), a text and
- * sometimes an icon. The pill is as wide as its content needs.
- */
-const STEP = {
-  y: 1163,
-  /** Height of the pill (the shadow comes on top of that). */
-  pad: 46,
-  badge: { width: 104, height: 70, fontSize: 40 },
-  gap: 26,
-  fontSize: 32,
-  /** Icon widths on screen (game pixels). */
-  buttonIconWidth: 70,
-  turnIconWidth: 50,
-  /** How much of the pill's drawn width is shadow and edge. */
-  extraWidth: 22,
-  /** The wobbly cap on each end of the pill (in the SVG, design pixels): these are not stretched. */
-  cap: 90,
-  /** The pill's shadow falls down and to the right: shift it so the pill itself is centred. */
-  shadowShift: 7,
-};
 /**
  * The mini tutorial. Player 1: hold the bucket above the puddle until it is full, then
  * press the button. Player 2: turn the small wheel to the left and then to the right.
@@ -226,15 +207,12 @@ const PRACTICE = {
   steps: {
     fill: { number: '1/2', text: 'Hou de emmer boven het water' },
     throw: { number: '2/2', text: 'Klik op de knop om te gieten', icon: 'button' },
-    left: { number: '1/2', text: 'Stuur naar links', icon: 'turn' },
-    right: { number: '2/2', text: 'Stuur naar rechts', icon: 'turn-flipped' },
-    done: { number: '\u2713', text: 'Goed zo!' },
-  },
+    grab: { number: '1/2', text: 'Klik op de knop om het stuur te pakken', icon: 'button' },
+    steer: { number: '2/2', text: 'Draai het stuur heen en weer', icon: 'turn' },
+  } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes. */
   doneDelay: 900,
 };
-const PRACTICE_FONT = 'Andika';
-const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
 /** Before the game: "Hou je klaar!", then 3, 2, 1, then "Start!" (like in fantasie). Times in ms. */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 300, readyTime: 1300, numberTime: 850 };
 /** How far down the boat waits (out of view) during the title and intro. */
@@ -366,22 +344,11 @@ interface Puddle {
 }
 
 /** The mini tutorial in the intro: what each player has to try once. */
-interface StepPill {
-  container: GameObjects.Container;
-  pill: GameObjects.NineSlice;
-  badge: GameObjects.Graphics;
-  badgeText: GameObjects.Text;
-  label: GameObjects.Text;
-  icon: GameObjects.Image;
-  stick: GameObjects.Image;
-  color: number;
-  side: 'left' | 'right';
-}
-
 interface Practice {
   puddle: GameObjects.Image;
   wheel: GameObjects.Image;
   checks: GameObjects.Container[];
+  grabbed: boolean;
   turnedLeft: boolean;
   turnedRight: boolean;
   p1Done: boolean;
@@ -462,7 +429,17 @@ export class AdventureScene extends Scene {
   private handMoved = false;
   /** How far the wheel is turned (degrees, + = to the right). */
   private wheelAngle = 0;
-  private grab?: { angle: number; sticky: boolean; startTime: number; startX: number; startY: number };
+  private grab?: {
+    angle: number;
+    sticky: boolean;
+    startTime: number;
+    startX: number;
+    startY: number;
+    /** Where on the wheel the hand holds it (angle in radians and distance from the middle), at wheelStart. */
+    holdAngle: number;
+    holdRadius: number;
+    wheelStart: number;
+  };
 
   // Ending
   private island?: GameObjects.Container;
@@ -499,10 +476,6 @@ export class AdventureScene extends Scene {
     svg('av-splash2', 'controllers/water-splash02.svg');
     PUDDLE_KEYS.forEach((key, i) => svg(key, `controllers/water0${i + 1}.svg`));
     svg('av-sign', 'tutorial/bord-uitleg.svg');
-    svg('av-step-pill', 'tutorial/white-pill.svg');
-    svg('av-step-stick', 'tutorial/wooden-stick.svg');
-    svg('av-icon-button', 'tutorial/speler1-stap2-icon.svg');
-    svg('av-icon-turn', 'tutorial/speler2-stap1-icon.svg');
     svg('av-practice-puddle', 'tutorial/water.svg');
     svg('av-practice-wheel', 'tutorial/wheel.svg');
     OBSTACLES.forEach((o) => svg(o.key, o.file));
@@ -514,6 +487,7 @@ export class AdventureScene extends Scene {
     this.load.image('av-label-p1', 'assets/general/player1.png');
     this.load.image('av-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
+    preloadTutorial(this);
     PlayerPointers.preload(this);
   }
 
@@ -663,7 +637,7 @@ export class AdventureScene extends Scene {
   private async showTitle() {
     await document.fonts.load(`700 ${TITLE_FONT_SIZE}px Oswald`);
     // For the tutorial texts later on.
-    void document.fonts.load(`700 30px ${PRACTICE_FONT}`);
+    void loadTutorialFont();
     // The player may have left the scene while the font was loading.
     if (!this.sys.isActive() || this.state !== 'title') return;
 
@@ -758,35 +732,14 @@ export class AdventureScene extends Scene {
     this.introSign = sign;
 
     // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
-    const backdrop = this.add.graphics().setDepth(DEPTH.intro - 1).setAlpha(0);
-    const { stripX, stripWidth } = SPLIT;
-    backdrop.fillStyle(SPLIT.left).fillRect(0, 0, stripX, GAME_HEIGHT);
-    backdrop.fillStyle(SPLIT.strip).fillRect(stripX, 0, stripWidth, GAME_HEIGHT);
-    backdrop.fillStyle(SPLIT.right).fillRect(stripX + stripWidth, 0, GAME_WIDTH - stripX - stripWidth, GAME_HEIGHT);
-    this.tweens.add({ targets: backdrop, alpha: 1, duration: 500 });
-    this.introBackdrop = backdrop;
+    this.introBackdrop = addSplitBackdrop(this, DEPTH.intro - 1);
 
     // Per player: the "speler" label with what they do, and the step pill coming up at the bottom.
     this.introObjects = [];
     this.stepPills = TUTORIAL_SIDES.map((side, i) => {
-      const label = this.add.image(0, TUTORIAL_HEADER.labelY, side.label);
-      label.setScale(TUTORIAL_HEADER.labelWidth / label.width);
-      const heading = this.add
-        .text(0, TUTORIAL_HEADER.headingY, side.heading, {
-          fontFamily: PRACTICE_FONT,
-          fontStyle: '700',
-          fontSize: `${TUTORIAL_HEADER.headingSize}px`,
-          color: TUTORIAL_TEXT_COLOR,
-          resolution: RENDER_SCALE,
-        })
-        .setOrigin(0.5);
-      const header = this.add.container(side.x, 0, [label, heading]).setDepth(DEPTH.intro);
-      dropIn(this, header, { delay: 550 + i * 150, distance: 500, gentle: true, sway: false });
-      this.introObjects.push(header);
-
-      const pill = this.buildStepPill(side.stepX, STEP.y, side.color, side.side);
-      this.setStep(pill, i === 0 ? PRACTICE.steps.fill : PRACTICE.steps.left);
-      riseIn(this, pill.container, { delay: 650 + i * 150, distance: 400, gentle: true, sway: false });
+      this.introObjects.push(addTutorialHeader(this, side.player, side.heading, DEPTH.intro, 550 + i * 150));
+      const first = side.player === 1 ? PRACTICE.steps.fill : PRACTICE.steps.grab;
+      const pill = new StepPill(this, side.player, side.stepX, first, DEPTH.intro, 650 + i * 150);
       this.introObjects.push(pill.container);
       return pill;
     });
@@ -842,70 +795,12 @@ export class AdventureScene extends Scene {
       puddle,
       wheel,
       checks: [],
+      grabbed: false,
       turnedLeft: false,
       turnedRight: false,
       p1Done: false,
       p2Done: false,
     };
-  }
-
-  /** A step pill on its stick: built empty, filled in by setStep. (x, y) = the middle of the pill. */
-  private buildStepPill(x: number, y: number, color: number, side: 'left' | 'right'): StepPill {
-    const scale = DESIGN / RENDER_SCALE;
-    // The stick runs from the middle of the pill off the screen, behind the pill.
-    const stick = this.add.image(0, 0, 'av-step-stick').setScale(scale).setOrigin(side === 'left' ? 1 : 0, 0.5);
-    if (side === 'left') stick.setFlipX(true);
-    const cap = STEP.cap * RENDER_SCALE;
-    const pill = this.add
-      .nineslice(0, 0, 'av-step-pill', undefined, 10, this.textures.get('av-step-pill').getSourceImage().height, cap, cap, 0, 0)
-      .setScale(scale);
-    const badge = this.add.graphics();
-    const textStyle = { fontStyle: '700', color: TUTORIAL_TEXT_COLOR, resolution: RENDER_SCALE };
-    const badgeText = this.add
-      .text(0, 0, '', { ...textStyle, fontFamily: 'Oswald', fontSize: `${STEP.badge.fontSize}px`, color: '#ffffff' })
-      .setOrigin(0.5);
-    const label = this.add.text(0, 0, '', { ...textStyle, fontFamily: PRACTICE_FONT, fontSize: `${STEP.fontSize}px` }).setOrigin(0, 0.5);
-    const icon = this.add.image(0, 0, 'av-icon-turn').setVisible(false);
-    const container = this.add.container(x, y, [stick, pill, badge, badgeText, label, icon]).setDepth(DEPTH.intro);
-    return { container, pill, badge, badgeText, label, icon, stick, color, side };
-  }
-
-  /** Show a step in a pill: the number, the text and maybe an icon. The pill grows to fit. */
-  private setStep(step: StepPill, content: { number: string; text: string; icon?: string }) {
-    const { badge: size, pad, gap } = STEP;
-    step.badgeText.setText(content.number);
-    step.label.setText(content.text);
-
-    const icon = step.icon;
-    icon.setVisible(!!content.icon);
-    let iconWidth = 0;
-    if (content.icon) {
-      const isButton = content.icon === 'button';
-      icon.setTexture(isButton ? 'av-icon-button' : 'av-icon-turn').setFlipX(content.icon === 'turn-flipped');
-      iconWidth = isButton ? STEP.buttonIconWidth : STEP.turnIconWidth;
-      icon.setScale(iconWidth / icon.width);
-    }
-
-    const contentWidth = size.width + gap + step.label.width + (content.icon ? gap + iconWidth : 0);
-    const width = contentWidth + pad * 2;
-    const scale = DESIGN / RENDER_SCALE;
-    step.pill.setSize((width + STEP.extraWidth) / scale, step.pill.height);
-    step.pill.setPosition(STEP.shadowShift, STEP.shadowShift);
-
-    const left = -width / 2;
-    step.badge
-      .clear()
-      .fillStyle(step.color, 1)
-      .fillRoundedRect(left + pad, -size.height / 2, size.width, size.height, size.height / 2);
-    step.badgeText.setPosition(left + pad + size.width / 2, 0);
-    step.label.setPosition(left + pad + size.width + gap, 0);
-    icon.setPosition(width / 2 - pad - iconWidth / 2, 0);
-
-    // The pill shows what changed with a small bounce (not while the pill is still coming in).
-    if (step.container.scale === 1 && step.container.getData('shown')) {
-      this.tweens.add({ targets: step.container, scale: { from: 1.07, to: 1 }, duration: 350, ease: 'Back.Out' });
-    }
-    step.container.setData('shown', true);
   }
 
   private updateTutorial(dt: number) {
@@ -922,19 +817,21 @@ export class AdventureScene extends Scene {
     practice.wheel.angle = this.wheelAngle;
     if (practice.p2Done) return;
 
-    // First to the left, then to the right.
-    if (!practice.turnedLeft) {
-      if (this.wheelAngle > -PRACTICE.wheel.turn) return;
-      practice.turnedLeft = true;
-      this.setStep(this.stepPills[1], PRACTICE.steps.right);
+    // Step 1: grab the wheel.
+    if (!practice.grabbed) {
+      if (!this.grab) return;
+      practice.grabbed = true;
+      this.stepPills[1].set(PRACTICE.steps.steer);
       return;
     }
-    if (this.wheelAngle < PRACTICE.wheel.turn) return;
-    practice.turnedRight = true;
+    // Step 2: turn it far enough to both sides (in any order).
+    if (this.wheelAngle <= -PRACTICE.wheel.turn) practice.turnedLeft = true;
+    if (this.wheelAngle >= PRACTICE.wheel.turn) practice.turnedRight = true;
+    if (!practice.turnedLeft || !practice.turnedRight) return;
 
     practice.p2Done = true;
-    this.setStep(this.stepPills[1], PRACTICE.steps.done);
-    this.addCheck(PRACTICE.wheel.x + 150, PRACTICE.wheel.y - 130, PLAYER_COLOR.p2);
+    this.stepPills[1].set(STEP_DONE);
+    practice.checks.push(addCheck(this, PRACTICE.wheel.x + 150, PRACTICE.wheel.y - 130, 2, DEPTH.practice + 1));
     this.checkPracticeDone();
   }
 
@@ -943,28 +840,9 @@ export class AdventureScene extends Scene {
     const practice = this.practice;
     if (!practice || practice.p1Done) return;
     practice.p1Done = true;
-    this.setStep(this.stepPills[0], PRACTICE.steps.done);
-    this.addCheck(PRACTICE.puddle.x + 190, PRACTICE.puddle.y - 90, PLAYER_COLOR.p1);
+    this.stepPills[0].set(STEP_DONE);
+    practice.checks.push(addCheck(this, PRACTICE.puddle.x + 190, PRACTICE.puddle.y - 90, 1, DEPTH.practice + 1));
     this.checkPracticeDone();
-  }
-
-  /** A check mark in a white circle: this player did their part. */
-  private addCheck(x: number, y: number, color: number) {
-    const mark = this.add
-      .graphics()
-      .fillStyle(0xffffff, 1)
-      .fillCircle(0, 0, 40)
-      .lineStyle(6, color, 1)
-      .strokeCircle(0, 0, 40)
-      .lineStyle(10, color, 1)
-      .beginPath()
-      .moveTo(-18, 2)
-      .lineTo(-5, 16)
-      .lineTo(20, -14)
-      .strokePath();
-    const check = this.add.container(x, y, [mark]).setDepth(DEPTH.practice + 1);
-    popIn(this, check);
-    this.practice?.checks.push(check);
   }
 
   /** Both tried it: after a moment the intro goes and the game starts. */
@@ -1010,6 +888,7 @@ export class AdventureScene extends Scene {
     const backdrop = this.introBackdrop;
     this.introBackdrop = undefined;
     if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, onComplete: () => backdrop.destroy() });
+    this.stepPills.forEach((pill) => pill.retire());
     this.stepPills = [];
     const intro = this.introObjects;
     this.introObjects = [];
@@ -1387,7 +1266,7 @@ export class AdventureScene extends Scene {
     if (!puddle) {
       const practice = this.practice;
       if (!practice) return;
-      this.setStep(this.stepPills[0], PRACTICE.steps.throw);
+      this.stepPills[0].set(PRACTICE.steps.throw);
       this.tweens.killTweensOf(practice.puddle);
       this.tweens.add({ targets: practice.puddle, scale: 0, duration: 300 });
       return;
@@ -1459,13 +1338,19 @@ export class AdventureScene extends Scene {
     const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const center = this.wheelCenter();
     const radius = this.state === 'tutorial' ? PRACTICE.wheel.grabRadius : CONFIG.WHEEL.grabRadius;
-    if (PMath.Distance.Between(x, y, center.x, center.y) > radius) return;
+    const distance = PMath.Distance.Between(x, y, center.x, center.y);
+    if (distance > radius) return;
+    const angle = Math.atan2(y - center.y, x - center.x);
     this.grab = {
-      angle: Math.atan2(y - center.y, x - center.x),
+      angle,
       sticky: false,
       startTime: this.time.now,
       startX: x,
       startY: y,
+      holdAngle: angle,
+      // Not right in the middle: there the hand wouldn't move when the wheel turns.
+      holdRadius: Math.max(distance, radius * 0.5),
+      wheelStart: this.wheelAngle,
     };
   }
 
@@ -1503,8 +1388,16 @@ export class AdventureScene extends Scene {
 
   private updateHand() {
     if (this.state === 'done') return;
-    const { x, y } = this.handPosition();
-    this.hand.setPosition(x, y);
+    const grab = this.grab;
+    if (grab && (this.state === 'sailing' || this.state === 'tutorial')) {
+      // Holding the wheel: the hand stays on its spot on the wheel and turns along with it.
+      const center = this.wheelCenter();
+      const angle = grab.holdAngle + PMath.DegToRad(this.wheelAngle - grab.wheelStart);
+      this.hand.setPosition(center.x + Math.cos(angle) * grab.holdRadius, center.y + Math.sin(angle) * grab.holdRadius);
+    } else {
+      const { x, y } = this.handPosition();
+      this.hand.setPosition(x, y);
+    }
     this.placeToolLabel(this.hand, LABEL_OFFSET.hand);
     // A bit smaller while holding the wheel, like a closing hand.
     this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
