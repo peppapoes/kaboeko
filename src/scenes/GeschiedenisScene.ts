@@ -7,6 +7,17 @@ import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
+import {
+  addCheck,
+  addSplitBackdrop,
+  addTutorialHeader,
+  loadTutorialFont,
+  preloadTutorial,
+  STEP_DONE,
+  StepPill,
+  type Player,
+  type StepContent,
+} from '../tutorialSteps';
 
 /*
  * Minigame "geschiedenis".
@@ -14,10 +25,14 @@ import { loadSvgParts } from '../svgParts';
  * Flow:
  *  0. Title: "GESCHIEDENIS" with the letters falling in one by one. Goes on
  *     with a button press, or by itself after a few seconds.
- *  1. Intro: explanation sign and cards. Then a mini tutorial: the trowel and
- *     brush become the cursors; player 1 digs away a sand spot, player 2 brushes
- *     the dust off a find. (With only the mouse: first dig, then brush.) When both
- *     are done: "Hou je klaar!", 3, 2, 1, "Start!" and the game starts.
+ *  1. Intro: the screen splits in two (player 1 blue on the left, player 2 red on
+ *     the right), the sign comes down and the step pills come up (see tutorialSteps.ts).
+ *     Then a mini tutorial: the trowel and brush become the cursors.
+ *     - Player 1 digs the sand off a coin (1/2), then presses the button to take it (2/2).
+ *     - Player 2 brushes the dust off a coin (1/2), then presses the button to put it
+ *       on its sign (2/2).
+ *     (With only the mouse: first player 1's steps, then player 2's.) When both are
+ *     done: "Hou je klaar!", 3, 2, 1, "Start!" and the game starts.
  *  2. Player 1 digs with the trowel until something comes up. Only one thing
  *     is in the sand at a time; the joke finds come in between the real ones.
  *     - Joke finds (sock, poop) hop and disappear.
@@ -82,7 +97,7 @@ const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 const TOOL_SPOTS = {
   title: { brush: { x: 581, y: 419, width: 194 }, trowel: { x: 1459, y: 830, width: 204 } },
   // Each tool next to its player's card: trowel (player 1) left, brush (player 2) right.
-  intro: { brush: { x: 1245, y: 670, width: 256 }, trowel: { x: 640, y: 650, width: 243 } },
+  intro: { brush: { x: 1640, y: 628, width: 218 }, trowel: { x: 539, y: 951, width: 207 } },
 };
 
 // Signs at the top of the screen (they hang from their post).
@@ -112,29 +127,38 @@ const CARDS = {
   place: { key: 'gs-card-p2-place', file: 'tutorial/speler2-stap2.svg', x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
-const INTRO_SIGN = { key: 'gs-sign-archeoloog', file: 'tutorial/sign-archeoloog.svg', x: GAME_WIDTH / 2, y: -20, scale: 0.87 };
+/** angle: a little tilted (degrees, turning around the top of the post). */
+const INTRO_SIGN = { key: 'gs-intro-sign', file: 'tutorial/sign.svg', x: 955, y: -90, scale: 0.88, angle: 2.5 };
 /**
- * The mini tutorial, below the cards: player 1 digs away the sand spot, player 2
- * brushes the dust off the find. effort = how far (px) the tool has to move over it.
- * barOffsetY (and barOffsetX) = where its progress bar goes, from its center
- * (the find's bar is a bit to the left, so player 2's card doesn't cover it).
+ * The mini tutorial: a coin in the middle of each player's half (coin.svg; width = on screen).
+ * Player 1: dig the sand off it, then take it. Player 2: brush the dust off, then put it on
+ * the object sign (its origin is the hole, so the coin goes to (x, y)).
+ * effort = how far (px) the tool has to move over the sand / over each dust spot.
+ * barOffsetY = where the progress bar goes, from the middle of the coin.
  */
 const PRACTICE = {
-  sand: { x: 640, y: 1040, width: 300, radius: 160, effort: 900, barOffsetY: -170 },
-  find: { key: 'gs-helmet', x: 1250, y: 1010, size: 300, dust: 3, dustSize: 110, radius: 70, effort: 450, barOffsetY: -190, barOffsetX: -110 },
-  waitText: { text: 'Probeer het eerst allebei even!', textOne: 'Probeer het eerst even!', y: 1215 },
+  coin: { 1: { x: 420, y: 685 }, 2: { x: 1440, y: 690 }, width: 310 },
+  sand: { width: 350, radius: 175, effort: 900, barOffsetY: -195 },
+  dust: { count: 3, size: 115, radius: 80, effort: 450, barOffsetY: -195 },
+  objectSign: { x: 1705, y: 947, width: 437, angle: -3, hole: { x: 186 / 488, y: 121 / 252 }, coinWidth: 100 },
+  heading: { 1: 'Graaf de schatten op', 2: 'Veeg de schatten af' },
+  /** Where the step pills would like to be. */
+  stepX: { 1: 443, 2: 1436 },
+  steps: {
+    dig: { number: '1/2', text: 'Graaf het zand weg', icon: 'twoWay' },
+    pickUp: { number: '2/2', text: 'Druk op de knop en neem het object vast', icon: 'button' },
+    brush: { number: '1/2', text: 'Veeg het object schoon', icon: 'twoWay' },
+    place: { number: '2/2', text: 'Druk op de knop en leg het op zijn plaats', icon: 'button' },
+  } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
 };
-/** The players' colours (for the check marks): player 1 blue, player 2 red. */
-const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
 /**
  * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
  * then "Start!" and the game starts. Times in ms.
  */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
 const FONT = 'Oswald';
-const SIGN_FONT = 'Andika';
 /** How far (degrees) the cards lean towards the outside of the screen. */
 const CARD_LEAN = 5;
 /** Cards and the intro sign stand with the end of their stick well below the screen. */
@@ -202,6 +226,8 @@ const DEPTH = {
   overlay: 10,
   active: 11,
   quote: 12,
+  /** The split screen of the intro (under the back button). */
+  backdrop: 5,
   card: 15,
   tool: 20,
 };
@@ -238,15 +264,16 @@ interface ProgressBar {
 
 /** The mini tutorial in the intro. */
 interface Practice {
-  /** Player 1: the sand spot (a few sand blobs together) and how much is dug away. */
+  /** Player 1: the coin, the sand on it (a few sand blobs together) and how much is dug away. */
+  coin1: GameObjects.Image;
   sand: GameObjects.Container;
   dug: number;
-  /** Player 2: the find with its dust spots. */
-  find: GameObjects.Container;
+  /** Player 2: the coin with its dust spots, and the sign it goes on (from step 2 on). */
+  coin2: GameObjects.Container;
   dust: { image: GameObjects.Image; dirt: number }[];
-  waitText: GameObjects.Text;
+  objectSign?: GameObjects.Image;
   checks: GameObjects.Container[];
-  done: { p1: boolean; p2: boolean };
+  step: { 1: 'dig' | 'pickUp' | 'done'; 2: 'brush' | 'place' | 'done' };
   /** The progress bars of player 1 (digging) and player 2 (brushing), once they have started. */
   digBar?: ProgressBar;
   brushBar?: ProgressBar;
@@ -278,7 +305,11 @@ export class GeschiedenisScene extends Scene {
   private lastActivity = 0;
 
   private titleObjects: GameObjects.Image[] = [];
-  private introObjects: GameObjects.Image[] = [];
+  /** The headers and step pills of the intro (they sink away when the game starts). */
+  private introObjects: (GameObjects.Image | GameObjects.Container)[] = [];
+  private introSign?: GameObjects.Image;
+  private introBackdrop?: GameObjects.Graphics;
+  private stepPills?: Record<Player, StepPill>;
   /** Brush and trowel shown on the title and intro screens. */
   private introBrush?: GameObjects.Image;
   private introTrowel?: GameObjects.Image;
@@ -331,6 +362,9 @@ export class GeschiedenisScene extends Scene {
     this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
     this.load.svg('gs-sandbox', PATH + 'background/sandbox.svg', { width: 3840, height: 2110 });
     this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
+    this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
+    preloadTutorial(this);
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
   }
 
@@ -355,6 +389,9 @@ export class GeschiedenisScene extends Scene {
     this.lastActivity = this.time.now;
     this.titleObjects = [];
     this.introObjects = [];
+    this.introSign = undefined;
+    this.introBackdrop = undefined;
+    this.stepPills = undefined;
     this.introBrush = undefined;
     this.introTrowel = undefined;
     this.practice = undefined;
@@ -373,8 +410,8 @@ export class GeschiedenisScene extends Scene {
       .setAlpha(0);
 
     // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
-    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 274, 'gs-player1', 326, 50);
-    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 245, 'gs-player2', 300, -265);
+    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'gs-player1', 285, 45);
+    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'gs-player2', 260, -228);
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.trowel, this.brush);
     this.setTool('none');
@@ -388,9 +425,11 @@ export class GeschiedenisScene extends Scene {
 
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.pressButton, this);
+    inputManager.on('select', this.onSelect, this);
     this.events.once('shutdown', () => {
       this.input.off('pointermove', this.onPointerMove, this);
       this.input.off('pointerup', this.pressButton, this);
+      inputManager.off('select', this.onSelect, this);
       this.input.setDefaultCursor('default');
     });
 
@@ -455,7 +494,7 @@ export class GeschiedenisScene extends Scene {
     const [title] = await Promise.all([
       loadSvgParts(this, this.cache.text.get('gs-title'), 'gs-title', RENDER_SCALE),
       // The fonts of the tutorial text and the countdown, so they are ready in time.
-      document.fonts.load(`700 36px ${SIGN_FONT}`),
+      loadTutorialFont(),
       document.fonts.load(`700 150px ${FONT}`),
     ]);
     // The player may have left the scene while the letters were being prepared.
@@ -561,24 +600,36 @@ export class GeschiedenisScene extends Scene {
   private showIntro() {
     this.state = 'intro';
 
-    // The sign comes down from the top and hangs still; the cards come up and keep swaying.
+    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
+    this.introBackdrop = addSplitBackdrop(this, DEPTH.backdrop);
+
+    // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = this.add
-      .image(INTRO_SIGN.x, INTRO_SIGN.y, INTRO_SIGN.key)
+      .image(INTRO_SIGN.x, INTRO_SIGN.y - 600, INTRO_SIGN.key)
       .setOrigin(0.5, 0)
       .setScale(INTRO_SIGN.scale / RENDER_SCALE)
+      .setAngle(INTRO_SIGN.angle)
       .setDepth(DEPTH.card);
-    const cardP2 = this.addCard(CARDS.introP2);
-    const cardP1 = this.addCard(CARDS.introP1);
-    dropIn(this, sign, { delay: 100, sway: false });
-    riseIn(this, cardP2, { delay: 400, gentle: true });
-    riseIn(this, cardP1, { delay: 550, gentle: true });
+    this.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
+    this.introSign = sign;
 
-    // The brush and trowel are already here (they came along from the title), in front of the cards.
+    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
+    this.introObjects = [];
+    const makePill = (player: Player) => {
+      const delay = (player - 1) * 150;
+      this.introObjects.push(addTutorialHeader(this, player, PRACTICE.heading[player], DEPTH.card, 550 + delay));
+      const first = player === 1 ? PRACTICE.steps.dig : PRACTICE.steps.brush;
+      const pill = new StepPill(this, player, PRACTICE.stepX[player], first, DEPTH.card, 650 + delay);
+      this.introObjects.push(pill.container);
+      return pill;
+    };
+    this.stepPills = { 1: makePill(1), 2: makePill(2) };
+
+    // The brush and trowel are already here (they came along from the title), in front of everything.
     this.introBrush?.setDepth(DEPTH.card + 1);
     this.introTrowel?.setDepth(DEPTH.card + 1);
 
-    this.introObjects = [sign, cardP2, cardP1];
-    // When the cards are up: the mini tutorial.
+    // When the pills are up: the mini tutorial.
     this.time.delayedCall(1400, () => {
       if (this.state === 'intro') this.startTutorial();
     });
@@ -617,50 +668,41 @@ export class GeschiedenisScene extends Scene {
     this.brush.setVisible(true);
     for (const tool of [this.trowel, this.brush]) popIn(this, tool, { duration: 350 });
 
-    // Player 1: a sand spot (a few sand blobs on top of each other).
-    const { sand: S, find: F } = PRACTICE;
+    const { coin: C, sand: S, dust: D } = PRACTICE;
+    const makeCoin = () => {
+      const coin = this.add.image(0, 0, 'gs-practice-coin');
+      return coin.setScale(C.width / coin.width);
+    };
+
+    // Player 1: a coin under a sand spot (a few sand blobs on top of each other).
+    const coin1 = makeCoin().setPosition(C[1].x, C[1].y).setDepth(DEPTH.card);
+    popIn(this, coin1, { delay: 100 });
     const blobs = [
       { key: 'gs-dust2', x: 0, y: 0, width: S.width, angle: 10 },
-      { key: 'gs-dust1', x: -70, y: -25, width: S.width * 0.6, angle: -30 },
-      { key: 'gs-dust3', x: 75, y: 20, width: S.width * 0.55, angle: 60 },
+      { key: 'gs-dust1', x: -75, y: -32, width: S.width * 0.6, angle: -30 },
+      { key: 'gs-dust3', x: 78, y: 25, width: S.width * 0.55, angle: 60 },
     ].map((b) => {
       const image = this.add.image(b.x, b.y, b.key).setAngle(b.angle);
       return image.setScale(b.width / image.width);
     });
-    const sand = this.add.container(S.x, S.y, blobs).setDepth(DEPTH.card);
-    popIn(this, sand, { delay: 200 });
+    const sand = this.add.container(C[1].x, C[1].y, blobs).setDepth(DEPTH.card + 0.1);
+    popIn(this, sand, { delay: 250 });
 
-    // Player 2: a find with dust spots on it, like in the game (but smaller).
-    const item = this.add.image(0, 0, F.key);
-    item.setScale(fitScale(item, F.size, F.size));
-    const find = this.add.container(F.x, F.y, [item]).setDepth(DEPTH.card);
+    // Player 2: a coin with dust spots on it, like the finds in the game.
+    const coin2 = this.add.container(C[2].x, C[2].y, [makeCoin()]).setDepth(DEPTH.card + 0.2);
     const dust: Practice['dust'] = [];
-    for (let i = 0; i < F.dust; i++) {
-      const angle = (i / F.dust) * Math.PI * 2 + PMath.FloatBetween(-0.3, 0.3);
+    for (let i = 0; i < D.count; i++) {
+      const angle = (i / D.count) * Math.PI * 2 + PMath.FloatBetween(-0.3, 0.3);
       const image = this.add
-        .image(Math.cos(angle) * F.size * 0.22, Math.sin(angle) * F.size * 0.18, `gs-dust${(i % 3) + 1}`)
+        .image(Math.cos(angle) * C.width * 0.25, Math.sin(angle) * C.width * 0.25, `gs-dust${(i % 3) + 1}`)
         .setAngle(PMath.Between(0, 359));
-      image.setScale(F.dustSize / image.width);
-      find.add(image);
-      dust.push({ image, dirt: F.effort });
+      image.setScale(D.size / image.width);
+      coin2.add(image);
+      dust.push({ image, dirt: D.effort });
     }
-    popIn(this, find, { delay: 350 });
+    popIn(this, coin2, { delay: 250 });
 
-    const waitText = this.add
-      .text(GAME_WIDTH / 2, PRACTICE.waitText.y, PRACTICE.waitText.text, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: '36px',
-        color: '#FFFFFF',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.card)
-      .setShadow(0, 3, 'rgba(3, 49, 78, 0.5)', 6)
-      .setAlpha(0);
-    this.tweens.add({ targets: waitText, alpha: 1, duration: 400, delay: 500 });
-
-    this.practice = { sand, dug: 0, find, dust, waitText, checks: [], done: { p1: false, p2: false }, last: {} };
+    this.practice = { coin1, sand, dug: 0, coin2, dust, checks: [], step: { 1: 'dig', 2: 'brush' }, last: {} };
   }
 
   /** Is player 1 playing (a controller, or the keyboard)? Without: the mouse does both jobs, one after the other. */
@@ -676,7 +718,7 @@ export class GeschiedenisScene extends Scene {
     if (!this.splitTools) return;
     const both = this.hasPlayer1();
     const practice = this.practice;
-    const digging = !!practice && !practice.done.p1;
+    const digging = !!practice && practice.step[1] !== 'done';
     const mouse = { x: this.lastPointer.x, y: this.lastPointer.y };
 
     const trowelAt = both ? inputManager.getPlayerCursor(1) : mouse;
@@ -684,7 +726,6 @@ export class GeschiedenisScene extends Scene {
     this.brush.setPosition(mouse.x, mouse.y).setVisible(both || !digging);
 
     if (!practice || this.state !== 'tutorial') return;
-    practice.waitText.setText(both ? PRACTICE.waitText.text : PRACTICE.waitText.textOne);
     if (this.trowel.visible) this.digPractice(practice, this.movedSince(practice, 'trowel', trowelAt));
     else practice.last.trowel = undefined;
     if (this.brush.visible) this.brushPractice(practice, this.movedSince(practice, 'brush', mouse));
@@ -698,85 +739,118 @@ export class GeschiedenisScene extends Scene {
     return last ? Math.min(PMath.Distance.Between(last.x, last.y, at.x, at.y), 100) : 0;
   }
 
-  /** Player 1: the trowel moves over the sand spot, which gets smaller and fades until it is gone. */
+  /** Player 1, step 1: the trowel moves over the sand spot, which gets smaller and fades until it is gone. */
   private digPractice(practice: Practice, moved: number) {
     const { sand } = practice;
-    if (practice.done.p1 || moved === 0) return;
+    if (practice.step[1] !== 'dig' || moved === 0) return;
     if (PMath.Distance.Between(this.trowel.x, this.trowel.y, sand.x, sand.y) > PRACTICE.sand.radius) return;
     practice.dug += moved;
     const left = Math.max(1 - practice.dug / PRACTICE.sand.effort, 0);
     this.tweens.killTweensOf(sand);
     sand.setAlpha(left).setScale(0.6 + 0.4 * left);
-    // The bar above the sand spot, like in the game.
+    // The bar above the coin, like in the game.
     practice.digBar ??= this.makeBar(sand.x, sand.y + PRACTICE.sand.barOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.dig);
     this.fillBar(practice.digBar, 1 - left);
     if (left > 0) return;
 
-    practice.done.p1 = true;
+    practice.step[1] = 'pickUp';
     this.finishBar(practice.digBar);
     practice.digBar = undefined;
-    this.addCheck(sand.x, sand.y, PLAYER_COLOR.p1);
-    this.checkPracticeDone();
+    sand.setVisible(false);
+    this.tweens.add({ targets: practice.coin1, scale: practice.coin1.scale * 1.1, duration: 150, yoyo: true });
+    this.stepPills?.[1].set(PRACTICE.steps.pickUp);
   }
 
-  /** Player 2: the brush moves over the dust spots, which fade until the find is clean. */
+  /** Player 2, step 1: the brush moves over the dust spots, which fade until the coin is clean. */
   private brushPractice(practice: Practice, moved: number) {
-    const { find } = practice;
-    if (practice.done.p2 || moved === 0) return;
+    const { coin2 } = practice;
+    if (practice.step[2] !== 'brush' || moved === 0) return;
     for (const spot of practice.dust) {
-      const x = find.x + spot.image.x;
-      const y = find.y + spot.image.y;
-      if (PMath.Distance.Between(this.brush.x, this.brush.y, x, y) > PRACTICE.find.radius) continue;
+      const x = coin2.x + spot.image.x;
+      const y = coin2.y + spot.image.y;
+      if (PMath.Distance.Between(this.brush.x, this.brush.y, x, y) > PRACTICE.dust.radius) continue;
       spot.dirt -= moved;
-      spot.image.setAlpha(Math.max(spot.dirt / PRACTICE.find.effort, 0));
+      spot.image.setAlpha(Math.max(spot.dirt / PRACTICE.dust.effort, 0));
       if (spot.dirt <= 0) spot.image.destroy();
     }
     practice.dust = practice.dust.filter((spot) => spot.dirt > 0);
 
-    // The bar above the find, like in the game (once they start brushing).
+    // The bar above the coin, like in the game (once they start brushing).
     const dirtLeft = practice.dust.reduce((sum, spot) => sum + spot.dirt, 0);
-    const total = PRACTICE.find.dust * PRACTICE.find.effort;
+    const total = PRACTICE.dust.count * PRACTICE.dust.effort;
     if (!practice.brushBar && dirtLeft < total) {
-      practice.brushBar = this.makeBar(find.x + PRACTICE.find.barOffsetX, find.y + PRACTICE.find.barOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.clean);
+      practice.brushBar = this.makeBar(coin2.x, coin2.y + PRACTICE.dust.barOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.clean);
     }
     if (practice.brushBar) this.fillBar(practice.brushBar, 1 - dirtLeft / total);
     if (practice.dust.length > 0) return;
 
-    practice.done.p2 = true;
+    practice.step[2] = 'place';
     if (practice.brushBar) this.finishBar(practice.brushBar);
     practice.brushBar = undefined;
     // A small "clean!" pop, like in the game.
-    this.tweens.add({ targets: find, scale: 1.1, duration: 150, yoyo: true });
-    this.addCheck(find.x, find.y - PRACTICE.find.size / 2, PLAYER_COLOR.p2);
+    this.tweens.add({ targets: coin2, scale: 1.1, duration: 150, yoyo: true });
+    // The sign it goes on comes in.
+    const O = PRACTICE.objectSign;
+    const objectSign = this.add.image(O.x, O.y, 'gs-object-sign').setOrigin(O.hole.x, O.hole.y).setAngle(O.angle).setDepth(DEPTH.card);
+    objectSign.setScale(O.width / objectSign.width);
+    // Glides in calmly from the right (no bounce).
+    this.tweens.add({ targets: objectSign, x: { from: GAME_WIDTH + objectSign.displayWidth, to: O.x }, duration: 600, ease: 'Cubic.Out' });
+    practice.objectSign = objectSign;
+    this.stepPills?.[2].set(PRACTICE.steps.place);
+  }
+
+  /**
+   * A button press in the tutorial: player 1 takes their coin, player 2 puts theirs on the sign.
+   * (With only the mouse, the press is for whoever's turn it is.)
+   */
+  private onSelect(event: { player?: number }) {
+    const practice = this.practice;
+    if (!practice || this.state !== 'tutorial') return;
+    const player: Player = this.hasPlayer1() ? (event.player === 1 ? 1 : 2) : practice.step[1] !== 'done' ? 1 : 2;
+    if (player === 1 && practice.step[1] === 'pickUp') this.pickUpPractice(practice);
+    else if (player === 2 && practice.step[2] === 'place') this.placePractice(practice);
+  }
+
+  /** Player 1, step 2: the coin jumps up: taken. */
+  private pickUpPractice(practice: Practice) {
+    practice.step[1] = 'done';
+    this.stepPills?.[1].set(STEP_DONE);
+    const coin = practice.coin1;
+    hop(this, coin);
+    practice.checks.push(addCheck(this, coin.x + 120, coin.y - 120, 1, DEPTH.card + 0.5));
     this.checkPracticeDone();
+  }
+
+  /** Player 2, step 2: the coin flies into the hole of the object sign. */
+  private placePractice(practice: Practice) {
+    const sign = practice.objectSign;
+    if (!sign) return;
+    practice.step[2] = 'done';
+    this.stepPills?.[2].set(STEP_DONE);
+    const coin = practice.coin2;
+    this.tweens.killTweensOf(coin);
+    this.tweens.add({
+      targets: coin,
+      x: sign.x,
+      y: sign.y,
+      scale: PRACTICE.objectSign.coinWidth / PRACTICE.coin.width,
+      duration: 600,
+      ease: 'Back.InOut',
+      onComplete: () => {
+        if (this.practice !== practice) return;
+        practice.checks.push(addCheck(this, sign.x + 120, sign.y - 110, 2, DEPTH.card + 0.5));
+        this.checkPracticeDone();
+      },
+    });
   }
 
   /** Both tried it: after a moment the intro goes and the countdown starts. */
   private checkPracticeDone() {
     const practice = this.practice;
-    if (!practice || !practice.done.p1 || !practice.done.p2) return;
+    if (!practice || practice.step[1] !== 'done' || practice.step[2] !== 'done') return;
     this.time.delayedCall(PRACTICE.doneDelay, () => {
       if (this.state === 'tutorial') this.startGame();
     });
-  }
-
-  /** A check mark in a white circle, in the player's colour: this player did it. */
-  private addCheck(x: number, y: number, color: number) {
-    const mark = this.add
-      .graphics()
-      .fillStyle(0xffffff, 1)
-      .fillCircle(0, 0, 40)
-      .lineStyle(6, color, 1)
-      .strokeCircle(0, 0, 40)
-      .lineStyle(10, color, 1)
-      .beginPath()
-      .moveTo(-18, 2)
-      .lineTo(-5, 16)
-      .lineTo(20, -14)
-      .strokePath();
-    const check = this.add.container(x, y, [mark]).setDepth(DEPTH.card + 0.5);
-    popIn(this, check);
-    this.practice?.checks.push(check);
   }
 
   private removePractice() {
@@ -785,7 +859,8 @@ export class GeschiedenisScene extends Scene {
     if (!practice) return;
     practice.digBar?.bar.destroy();
     practice.brushBar?.bar.destroy();
-    for (const object of [practice.sand, practice.find, practice.waitText, ...practice.checks]) {
+    const objects = [practice.coin1, practice.sand, practice.coin2, ...(practice.objectSign ? [practice.objectSign] : []), ...practice.checks];
+    for (const object of objects) {
       this.tweens.killTweensOf(object);
       this.tweens.add({ targets: object, alpha: 0, scale: object.scale * 0.6, duration: 300, onComplete: () => object.destroy() });
     }
@@ -824,12 +899,20 @@ export class GeschiedenisScene extends Scene {
   private startGame() {
     this.state = 'busy';
 
-    const [sign, cardP2, cardP1] = this.introObjects;
-    sinkOut(this, cardP1);
-    sinkOut(this, cardP2, { delay: 80 });
-    sinkOut(this, sign, { delay: 160 });
+    // The intro goes: the sign back up, the headers and the step pills down, the split screen fades.
+    const sign = this.introSign;
+    this.introSign = undefined;
+    if (sign) this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
+    const backdrop = this.introBackdrop;
+    this.introBackdrop = undefined;
+    if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, onComplete: () => backdrop.destroy() });
+    this.stepPills?.[1].retire();
+    this.stepPills?.[2].retire();
+    this.stepPills = undefined;
+    const intro = this.introObjects;
+    this.introObjects = [];
+    intro.forEach((object, i) => sinkOut(this, object, { delay: i * 60, onComplete: () => object.destroy() }));
     this.removePractice();
-    this.time.delayedCall(800, () => this.introObjects.forEach((o) => o.destroy()));
 
     this.time.delayedCall(700, () =>
       this.countdown(() => {

@@ -8,18 +8,29 @@ import { PlayerPointers } from '../playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
 import { loadSvgParts } from '../svgParts';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
+import {
+  addCheck,
+  addSplitBackdrop,
+  addTutorialHeader,
+  loadTutorialFont,
+  preloadTutorial,
+  STEP_DONE,
+  StepPill,
+  type StepContent,
+} from '../tutorialSteps';
 
 /*
  * Minigame "komedie": "Wie zei dat?"
  *
  *  0. Title: "KOMEDIE" with the letters falling in one by one, then a blue
  *     and a red balloon come in.
- *  1. Intro: the letters go, the balloons move next to the cards, the sign
- *     comes down and the cards come up.
- *     Mini tutorial: the aims take over from the hands and the balloons go to the
- *     bottom edge. Each player throws a balloon at the target of their colour
- *     (blue = player 1, red = player 2). When both hit it, the intro goes,
- *     "Hou je klaar!", 3, 2, 1, "Start!", and the game starts.
+ *  1. Intro: the letters and the balloons go, the screen splits in two (player 1
+ *     blue on the left, player 2 red on the right), the sign comes down and the
+ *     step pills come up (see tutorialSteps.ts).
+ *     Mini tutorial: the aims take over from the hands. Each player first aims at
+ *     the target on their half (step 1), then throws a balloon at it (step 2).
+ *     When both hit it, the intro goes, "Hou je klaar!", 3, 2, 1, "Start!", and
+ *     the game starts.
  *  2. Play: a quote hangs at the top. The characters move around the circus tent.
  *     Both players throw water balloons at the one who says the quote (they
  *     play together). A hit knocks the character over; then the next quote comes.
@@ -103,38 +114,34 @@ const TITLE_TIME = 4500;
 /** Where the calibration message goes on the title screen (top middle of the text, under the title). */
 const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 1000 };
 
-/**
- * Title: a blue and a red balloon; width = size on screen (game pixels).
- * Intro: they go next to the cards (blue = player 1, red = player 2).
- */
+/** Title: a blue and a red balloon; width = size on screen (game pixels). */
 const TOOL_SPOTS = {
   title: { blue: { x: 359, y: 462, width: 230 }, red: { x: 1292, y: 908, width: 230 } },
-  intro: { blue: { x: 588, y: 805, width: 165 }, red: { x: 1385, y: 705, width: 170 } },
-};
-
-/** Cards stand with the end of their stick below the screen. */
-const BOTTOM_Y = GAME_HEIGHT + 40;
-const CARDS = {
-  p1: { key: 'km-card-p1', file: 'tutorial/speler1-stap1.svg', x: 356, scale: 0.875 },
-  p2: { key: 'km-card-p2', file: 'tutorial/speler2-stap1.svg', x: 1570, scale: 0.875 },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
-const SIGN = { x: GAME_WIDTH / 2, y: -80, scale: 0.88 };
+/** angle: a little tilted (degrees, turning around the top of the post). */
+const SIGN = { x: GAME_WIDTH / 2, y: -135, scale: 0.88, angle: -2.5 };
 /**
- * The mini tutorial: a target for each player (in the middle, between the cards).
- * Throw a balloon at the target of your colour. width = size on screen.
- * `waitText` is shown below them until both are hit.
+ * The mini tutorial: a target in the middle of each player's half. Aim at it (step 1),
+ * then throw a balloon at it (step 2). width = size on screen (with its white edge and shadow);
+ * hitRadius = how far from the middle an aim or a balloon counts as on the target.
  */
 const PRACTICE = {
-  targets: { 1: { x: 740, y: 700 }, 2: { x: 1180, y: 700 } } as const,
-  width: 230,
-  /** `text` with two players, `textOne` with only the mouse (then only the red target counts). */
-  waitText: { text: 'Gooi allebei eens op jullie doel!', textOne: 'Gooi eens op het doel!', y: 990 },
+  targets: { 1: { x: 449, y: 681 }, 2: { x: 1461, y: 681 } } as const,
+  width: 410,
+  hitRadius: 185,
+  /** Per player: the heading at the top, and where the step pill would like to be. */
+  heading: 'Gooi waterballonnen',
+  stepX: { 1: 449, 2: 1461 } as const,
+  steps: {
+    aim: { number: '1/2', text: 'Mik op de roos', icon: 'aim' },
+    throw: { number: '2/2', text: 'Klik op de knop om een waterballon te gooien', icon: 'button' },
+  } satisfies Record<string, StepContent>,
+  /** In the tutorial the balloons come from below the screen (the step pills are at the bottom). */
+  launchY: GAME_HEIGHT + 150,
   /** After both are hit, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
 };
-/** The players' colours (for the check marks): player 1 blue, player 2 red. */
-const PLAYER_COLOR = { 1: 0x2b69b4, 2: 0xd23636 } as const;
 /**
  * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
  * then "Start!" and the game starts. Times in ms.
@@ -242,11 +249,11 @@ type State = 'title' | 'titleReady' | 'busy' | 'intro' | 'tutorial' | 'play' | '
 type Player = 1 | 2;
 type Body = GameObjects.Image | GameObjects.Container;
 
-/** The mini tutorial: a target per player, and whether it was hit. */
+/** The mini tutorial: a target, a step pill and how far each player is. */
 interface Practice {
   targets: Record<Player, GameObjects.Image>;
-  done: Record<Player, boolean>;
-  waitText: GameObjects.Text;
+  pills: Record<Player, StepPill>;
+  step: Record<Player, 'aim' | 'throw' | 'done'>;
   /** The check marks (removed with the rest of the tutorial). */
   checks: GameObjects.Container[];
 }
@@ -295,8 +302,12 @@ export class KomedieScene extends Scene {
   /** The red balloon of the title and intro (player 2). */
   private balloon?: GameObjects.Image;
   private pointers!: PlayerPointers;
-  /** Everything of the intro that goes away when the game starts. */
-  private introObjects: GameObjects.Image[] = [];
+  /** Everything of the intro that goes away when the game starts (sinks away; the sign and backdrop separately). */
+  private introObjects: (GameObjects.Image | GameObjects.Container)[] = [];
+  private introSign?: GameObjects.Image;
+  private introBackdrop?: GameObjects.Graphics;
+  /** The step pills of the intro and tutorial. */
+  private stepPills?: Record<Player, StepPill>;
   /** Player 1's balloon in the intro (the red one is `balloon`). */
   private blueBalloon?: GameObjects.Image;
   /** The balloon waiting at the bottom edge for each player. */
@@ -331,11 +342,11 @@ export class KomedieScene extends Scene {
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
     this.load.text('km-balloon-svg', PATH + 'controllers/ballon.svg');
     this.load.svg('km-sign', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
-    this.load.svg('km-target-1', PATH + 'controllers/target-blue.svg', { scale: RENDER_SCALE });
-    this.load.svg('km-target-2', PATH + 'controllers/target-red.svg', { scale: RENDER_SCALE });
+    this.load.svg('km-target-1', PATH + 'tutorial/target-speler1.svg', { scale: RENDER_SCALE });
+    this.load.svg('km-target-2', PATH + 'tutorial/target-speler2.svg', { scale: RENDER_SCALE });
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).
     this.load.text('km-podium-svg', PATH + 'props/opstapding.svg');
-    Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
+    preloadTutorial(this);
     // Loaded as text: split into one image per letter (see svgParts.ts).
     this.load.text('km-title', PATH + 'background/komedie.svg');
 
@@ -379,6 +390,9 @@ export class KomedieScene extends Scene {
     this.letters = [];
     this.balloon = undefined;
     this.introObjects = [];
+    this.introSign = undefined;
+    this.introBackdrop = undefined;
+    this.stepPills = undefined;
     this.actors = [];
     this.round = [];
     this.current = 0;
@@ -469,7 +483,7 @@ export class KomedieScene extends Scene {
       this.makeBlueBalloon(),
       this.makePodium(),
       // The fonts of the tutorial text and the countdown, so they are ready in time.
-      document.fonts.load(`700 38px ${SIGN_FONT}`),
+      loadTutorialFont(),
       document.fonts.load(`700 150px ${FONT}`),
     ]);
     // The player may have left the scene while the letters were being prepared.
@@ -524,31 +538,39 @@ export class KomedieScene extends Scene {
     this.letters = [];
     letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30, onComplete: () => letter.destroy() }));
 
-    // The balloons move next to the cards: blue to player 1, red to player 2.
-    this.moveTool(this.blueBalloon, TOOL_SPOTS.intro.blue, (balloon) => this.float(balloon));
-    this.moveTool(this.balloon, TOOL_SPOTS.intro.red, (balloon) => this.float(balloon));
+    // The balloons go: in the tutorial the players throw them from below the screen.
+    for (const balloon of [this.blueBalloon, this.balloon]) {
+      if (!balloon) continue;
+      this.tweens.killTweensOf(balloon);
+      sinkOut(this, balloon, { onComplete: () => balloon.destroy() });
+    }
+    this.balloon = undefined;
+    this.blueBalloon = undefined;
+
+    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
+    this.introBackdrop = addSplitBackdrop(this, DEPTH.content - 0.5);
 
     // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = this.add
       .image(SIGN.x, SIGN.y - 600, 'km-sign')
       .setOrigin(0.5, 0)
       .setScale(SIGN.scale / RENDER_SCALE)
-      .setDepth(DEPTH.content);
+      .setAngle(SIGN.angle)
+      .setDepth(DEPTH.content + 0.1);
     this.tweens.add({ targets: sign, y: SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
-    this.introObjects.push(sign);
+    this.introSign = sign;
 
-    // The cards come up on their sticks.
-    for (const [i, card] of [CARDS.p1, CARDS.p2].entries()) {
-      const image = this.add
-        .image(card.x, BOTTOM_Y, card.key)
-        .setOrigin(0.5, 1)
-        .setScale(card.scale / RENDER_SCALE)
-        .setDepth(DEPTH.content);
-      riseIn(this, image, { delay: 550 + i * 150, gentle: true });
-      this.introObjects.push(image);
-    }
+    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
+    const makePill = (player: Player) => {
+      const delay = (player - 1) * 150;
+      this.introObjects.push(addTutorialHeader(this, player, PRACTICE.heading, DEPTH.content, 550 + delay));
+      const pill = new StepPill(this, player, PRACTICE.stepX[player], PRACTICE.steps.aim, DEPTH.content, 650 + delay);
+      this.introObjects.push(pill.container);
+      return pill;
+    };
+    this.stepPills = { 1: makePill(1), 2: makePill(2) };
 
-    // When the cards are up: the mini tutorial.
+    // When the headers are down: the mini tutorial.
     this.time.delayedCall(1400, () => {
       if (this.state === 'busy') this.startTutorial();
     });
@@ -569,30 +591,7 @@ export class KomedieScene extends Scene {
     this.pointers.hide();
     this.input.setDefaultCursor('none');
 
-    // The intro balloons go down to the bottom edge: those are the ones the players throw.
-    const red = this.balloon;
-    const blue = this.blueBalloon;
-    this.balloon = undefined;
-    this.blueBalloon = undefined;
     this.waiting = { 1: undefined, 2: undefined };
-    for (const [player, balloon] of [[1, blue], [2, red]] as const) {
-      if (!balloon) {
-        this.reload(player, 300);
-        continue;
-      }
-      this.tweens.killTweensOf(balloon);
-      this.tweens.add({
-        targets: balloon,
-        x: LAUNCH[player].x,
-        y: LAUNCH[player].y,
-        scale: LAUNCH_WIDTH / balloon.width,
-        angle: 0,
-        duration: 900,
-        ease: 'Back.InOut',
-        onComplete: () => (this.waiting[player] = balloon),
-      });
-      balloon.setDepth(DEPTH.balloon);
-    }
 
     const makeTarget = (player: Player) => {
       const { x, y } = PRACTICE.targets[player];
@@ -601,21 +600,14 @@ export class KomedieScene extends Scene {
       popIn(this, target, { delay: player === 1 ? 100 : 250 });
       return target;
     };
-    const waitText = this.add
-      .text(GAME_WIDTH / 2, PRACTICE.waitText.y, PRACTICE.waitText.text, {
-        fontFamily: SIGN_FONT,
-        fontStyle: '700',
-        fontSize: '38px',
-        color: '#FFFFFF',
-        resolution: RENDER_SCALE,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.content)
-      .setShadow(0, 3, 'rgba(3, 49, 78, 0.5)', 6)
-      .setAlpha(0);
-    this.tweens.add({ targets: waitText, alpha: 1, duration: 400, delay: 500 });
-
-    this.practice = { targets: { 1: makeTarget(1), 2: makeTarget(2) }, done: { 1: false, 2: false }, waitText, checks: [] };
+    const pills = this.stepPills;
+    if (!pills) return;
+    this.practice = {
+      targets: { 1: makeTarget(1), 2: makeTarget(2) },
+      pills,
+      step: { 1: 'aim', 2: 'aim' },
+      checks: [],
+    };
   }
 
   /** A balloon landed in the tutorial: on the target of the player's own colour? */
@@ -624,16 +616,17 @@ export class KomedieScene extends Scene {
     if (!practice) return;
     const onTarget = (p: Player) => {
       const target = practice.targets[p];
-      return target.visible && Math.hypot(x - target.x, y - target.y) < target.displayWidth / 2 + CONFIG.HITBOX_PADDING / 2;
+      return target.visible && Math.hypot(x - target.x, y - target.y) < PRACTICE.hitRadius + CONFIG.HITBOX_PADDING / 2;
     };
 
-    if (onTarget(player) && !practice.done[player]) {
-      practice.done[player] = true;
+    if (onTarget(player) && practice.step[player] !== 'done') {
+      practice.step[player] = 'done';
+      practice.pills[player].set(STEP_DONE);
       const target = practice.targets[player];
       this.tweens.killTweensOf(target);
       const scale = PRACTICE.width / target.width;
       this.tweens.add({ targets: target, scale: { from: scale * 1.2, to: scale }, duration: 400, ease: 'Back.Out' });
-      this.addCheck(target.x, target.y - PRACTICE.width / 2, PLAYER_COLOR[player]);
+      practice.checks.push(addCheck(this, target.x + 150, target.y - 150, player, DEPTH.text));
       this.checkPracticeDone();
     } else {
       // The other player's target (or already done): it just wobbles.
@@ -649,19 +642,30 @@ export class KomedieScene extends Scene {
    */
   private checkPracticeDone() {
     const practice = this.practice;
-    if (!practice || !practice.done[2] || (this.bothPlayersNeeded() && !practice.done[1])) return;
+    const done = (player: Player) => practice?.step[player] === 'done';
+    if (!practice || !done(2) || (this.bothPlayersNeeded() && !done(1))) return;
     this.time.delayedCall(PRACTICE.doneDelay, () => {
       if (this.state === 'tutorial') this.startGame();
     });
   }
 
-  /** The blue target only while a controller is in use (only then player 1 can throw). */
+  /**
+   * Step 1 of each player: is their aim on their target? Then on to step 2 (throw).
+   * The blue target only while a controller is in use (only then player 1 can throw).
+   */
   private updatePractice() {
     const practice = this.practice;
     if (!practice || this.state !== 'tutorial') return;
-    const show = this.bothPlayersNeeded() || practice.done[1];
+    for (const player of [1, 2] as const) {
+      const aim = this.aims[player];
+      const target = practice.targets[player];
+      if (practice.step[player] !== 'aim' || !aim.visible || !target.visible) continue;
+      if (Math.hypot(aim.x - target.x, aim.y - target.y) > PRACTICE.hitRadius) continue;
+      practice.step[player] = 'throw';
+      practice.pills[player].set(PRACTICE.steps.throw);
+    }
+    const show = this.bothPlayersNeeded() || practice.step[1] === 'done';
     practice.targets[1].setVisible(show);
-    practice.waitText.setText(show ? PRACTICE.waitText.text : PRACTICE.waitText.textOne);
     // A controller was switched off: maybe the red target was enough now.
     if (!show) this.checkPracticeDone();
   }
@@ -670,29 +674,10 @@ export class KomedieScene extends Scene {
     const practice = this.practice;
     this.practice = undefined;
     if (!practice) return;
-    for (const object of [practice.targets[1], practice.targets[2], practice.waitText, ...practice.checks]) {
+    for (const object of [practice.targets[1], practice.targets[2], ...practice.checks]) {
       this.tweens.killTweensOf(object);
       this.tweens.add({ targets: object, alpha: 0, scale: object.scale * 0.6, duration: 300, onComplete: () => object.destroy() });
     }
-  }
-
-  /** A check mark in a white circle, in the player's colour: this player did it. */
-  private addCheck(x: number, y: number, color: number) {
-    const mark = this.add
-      .graphics()
-      .fillStyle(0xffffff, 1)
-      .fillCircle(0, 0, 40)
-      .lineStyle(6, color, 1)
-      .strokeCircle(0, 0, 40)
-      .lineStyle(10, color, 1)
-      .beginPath()
-      .moveTo(-18, 2)
-      .lineTo(-5, 16)
-      .lineTo(20, -14)
-      .strokePath();
-    const check = this.add.container(x, y, [mark]).setDepth(DEPTH.text);
-    popIn(this, check);
-    this.practice?.checks.push(check);
   }
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
@@ -724,26 +709,6 @@ export class KomedieScene extends Scene {
     });
   }
 
-  /** Glide a tool to a new spot, then start its movement again. */
-  private moveTool(
-    tool: GameObjects.Image | undefined,
-    spot: { x: number; y: number; width: number },
-    then: (tool: GameObjects.Image) => void,
-  ) {
-    if (!tool) return;
-    this.tweens.killTweensOf(tool);
-    this.tweens.add({
-      targets: tool,
-      x: spot.x,
-      y: spot.y,
-      scale: spot.width / tool.width,
-      angle: 0,
-      duration: 900,
-      ease: 'Back.InOut',
-      onComplete: () => then(tool),
-    });
-  }
-
   /** The balloon floats up and down and sways a little. */
   private float(balloon: GameObjects.Image) {
     this.tweens.add({ targets: balloon, y: balloon.y - 24, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
@@ -759,16 +724,22 @@ export class KomedieScene extends Scene {
     this.state = 'busy';
     this.removePractice();
 
-    // The intro goes: the sign back up, the cards and the button down.
+    // The intro goes: the sign back up, the headers and the step pills down, the split screen fades.
+    const sign = this.introSign;
+    this.introSign = undefined;
+    if (sign) this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
+    const backdrop = this.introBackdrop;
+    this.introBackdrop = undefined;
+    if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, onComplete: () => backdrop.destroy() });
+    this.stepPills?.[1].retire();
+    this.stepPills?.[2].retire();
+    this.stepPills = undefined;
     const intro = this.introObjects;
     this.introObjects = [];
-    intro.forEach((object, i) => {
-      if (object.texture.key === 'km-sign') {
-        this.tweens.add({ targets: object, y: object.y - 700, duration: 600, ease: 'Back.In', onComplete: () => object.destroy() });
-      } else {
-        sinkOut(this, object, { delay: i * 60, onComplete: () => object.destroy() });
-      }
-    });
+    intro.forEach((object, i) => sinkOut(this, object, { delay: i * 60, onComplete: () => object.destroy() }));
+    // The balloons come up at the bottom edge, ready to throw.
+    this.reload(1, 600);
+    this.reload(2, 750);
 
 
     this.cannon = this.add.image(CANNON.x, CANNON.y, 'km-cannon').setDepth(DEPTH.decor);
@@ -1259,10 +1230,13 @@ export class KomedieScene extends Scene {
     if (balloon) {
       this.tweens.killTweensOf(balloon);
     } else {
-      balloon = this.add.image(LAUNCH[player].x, LAUNCH[player].y, this.balloonKey(player)).setDepth(DEPTH.balloon);
+      // In the tutorial from below the screen (the step pills are at the bottom).
+      const y = this.state === 'tutorial' ? PRACTICE.launchY : LAUNCH[player].y;
+      balloon = this.add.image(LAUNCH[player].x, y, this.balloonKey(player)).setDepth(DEPTH.balloon);
       balloon.setScale(LAUNCH_WIDTH / balloon.width);
     }
-    this.reload(player, 150);
+    // (In the tutorial no balloons wait at the bottom: the step pills are there.)
+    if (this.state !== 'tutorial') this.reload(player, 150);
 
     const from = { x: balloon.x, y: balloon.y };
     const to = this.aimOf(player);
