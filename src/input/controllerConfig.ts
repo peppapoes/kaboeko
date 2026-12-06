@@ -149,12 +149,10 @@ export const CONTROLLER_CONFIG = {
    * its position in the holder becomes "pointing at the middle", at any moment (put the controllers
    * back in the holders and they are straight again). The holder always holds them the same way, so
    * that is a reliable reference (kids pointing at the screen are not).
-   * On a minigame's title screen the game waits for this (message + ring under the title); meanwhile
-   * all cursors are hidden, afterwards they come back, in the middle.
+   * At the start of a minigame the game waits for this (the calibration screen, see CalibrateScreen.ts);
+   * meanwhile all cursors are hidden, afterwards they come back, in the middle.
    */
   RECENTER: {
-    /** Message under the title of a minigame. */
-    TEXT: 'Leg de controllers in de houder tot de cirkel vol is!',
     /** How long a controller must lie still to calibrate (ms). */
     STILL_TIME: 3000,
     /**

@@ -58,8 +58,6 @@ const TITLE_BIG = { x: 965, y: 588, scale: 0.89 };
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on to the intro by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
-/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
-const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 
 /** Where the net (player 2) and the magnifying glass (player 1) are; width = size on screen. */
 const TOOL_SPOTS = {
@@ -465,8 +463,7 @@ export class DetectiveScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    // The calibration message goes under the title.
-    inputManager.startRecenter(this, RECENTER_MESSAGE);
+    inputManager.startRecenter(this);
 
     this.state = 'title';
     this.letters = [];

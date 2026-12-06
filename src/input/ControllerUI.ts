@@ -7,6 +7,7 @@
  * the arrow is only for screens without hands or tools.
  */
 
+import { CalibrateScreen } from './CalibrateScreen';
 import type { InputMode } from './InputManager';
 
 /** Elements marked with this attribute are never treated as game clicks. */
@@ -36,41 +37,14 @@ const STYLE = `
   .kb-pointer {
     position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; display: none;
   }
-  .kb-target {
-    /* The message under the game's title: the given point is the top middle of the text, the ring under it. */
-    position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: none;
-    transform: translateX(-50%);
-    flex-direction: column; align-items: center; gap: 0.35em;
-    font: 700 28px/1.2 Oswald, sans-serif; color: #D23636; white-space: nowrap;
-    /* A white outline, like the stickers in the art. */
-    -webkit-text-stroke: 0.14em #fff; paint-order: stroke fill;
-    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25));
-  }
-  .kb-target svg { display: block; overflow: visible; }
-  /* The ring fills up (clockwise from the top) while everyone holds still. */
-  .kb-target .fill { transform: rotate(-90deg); transform-origin: 50% 50%; stroke-linecap: round; transition: stroke-dashoffset 0.08s linear; }
 `;
-
-/**
- * The calibration ring: a white ring (like the stickers' outline). A red arc fills it while all controllers
- * lie still in the holder (together).
- */
-const RING_RADIUS = 42;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-const TARGET_SVG = `
-  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#FFFFFF" stroke-width="16"/>
-    <circle class="fill" cx="50" cy="50" r="${RING_RADIUS}" fill="none" stroke="#D23636" stroke-width="9"
-      stroke-dasharray="${RING_LENGTH}" stroke-dashoffset="${RING_LENGTH}"/>
-  </svg>`;
 
 export class ControllerUI {
   private readonly label: HTMLSpanElement;
   private readonly button: HTMLButtonElement;
   private readonly debug: HTMLPreElement;
   private readonly arrow: HTMLImageElement;
-  private readonly target: HTMLDivElement;
-  private readonly targetText: HTMLSpanElement;
+  private readonly calibrateScreen: CalibrateScreen;
   private flashTimer?: number;
   private mode: InputMode = 'mouse';
   private split = false;
@@ -108,13 +82,9 @@ export class ControllerUI {
     this.arrow = this.makePointer(ARROW.src);
     this.arrow.style.width = this.arrow.style.height = `${ARROW.size}px`;
 
-    this.target = document.createElement('div');
-    this.target.className = 'kb-target';
-    this.targetText = document.createElement('span');
-    this.target.innerHTML = TARGET_SVG;
-    this.target.prepend(this.targetText);
+    this.calibrateScreen = new CalibrateScreen();
 
-    document.body.append(panel, this.debug, this.target);
+    document.body.append(panel, this.debug);
     this.setMode('mouse');
   }
 
@@ -157,21 +127,11 @@ export class ControllerUI {
   }
 
   /**
-   * The calibration message (top middle at clientX, clientY) with the ring under it.
-   * progress: how far the ring is filled (0..1), i.e. how long everything has lain still together.
+   * The calibration screen ("put your controller in the holder") over the canvas, with how far each
+   * player's ring is filled (0..1; 1 = done).
    */
-  setTarget(clientX: number, clientY: number, canvasHeight: number, text: string, visible: boolean, progress = 0) {
-    this.target.style.display = visible ? 'flex' : 'none';
-    if (!visible) return;
-    const size = canvasHeight * 0.07;
-    const svg = this.target.querySelector('svg');
-    if (svg) svg.setAttribute('width', `${size}`), svg.setAttribute('height', `${size}`);
-    const fill = this.target.querySelector<SVGCircleElement>('.fill');
-    fill?.setAttribute('stroke-dashoffset', `${RING_LENGTH * (1 - Math.min(Math.max(progress, 0), 1))}`);
-    this.targetText.textContent = text;
-    this.target.style.fontSize = `${Math.max(14, canvasHeight * 0.04)}px`;
-    this.target.style.left = `${clientX}px`;
-    this.target.style.top = `${clientY}px`;
+  setCalibration(visible: boolean, canvas: DOMRect, progress: readonly [number, number]) {
+    this.calibrateScreen.update(visible, canvas, progress);
   }
 
   /** The arrow, with its tip at (clientX, clientY). */
