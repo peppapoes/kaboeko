@@ -83,6 +83,8 @@ export interface PlayerState {
   z: number;
   shake: boolean;
   btn: boolean;
+  /** How many messages in a row the button has been pressed (see BUTTON_MIN_MESSAGES). */
+  btnRun: number;
   /** The center (set by calibration): tilt that counts as "level" / pointing straight ahead. */
   neutralX: number;
   neutralY: number;
@@ -823,7 +825,7 @@ class InputManager extends Events.EventEmitter {
     if (!state) {
       state = {
         player: p, type, jx: 0, jy: 0, bc: false, bz: false,
-        x, y, z, shake: false, btn: false, neutralX: x, neutralY: y, neutralZ: z, lastSeen: now, glitches: 0, zDrift: 0, zCorrection: 0,
+        x, y, z, shake: false, btn: false, btnRun: 0, neutralX: x, neutralY: y, neutralZ: z, lastSeen: now, glitches: 0, zDrift: 0, zCorrection: 0,
       };
       this.players.set(p, state);
     }
@@ -872,7 +874,10 @@ class InputManager extends Events.EventEmitter {
     // value is only kept for the debug panel.
     // The "click": the MPU's button, or the Nunchuk's Z (its btn is a copy of Z, so it is not used).
     const zDown = type === 'nunchuk' && bz && !state.bz;
-    const click = type === 'nunchuk' ? zDown : btn && !state.btn;
+    // The button only counts once it stays pressed for a few messages: shaking the controller can make
+    // its contact flicker for a moment (one or two messages), and that must not throw or click.
+    const btnRun = btn ? state.btnRun + 1 : 0;
+    const click = type === 'nunchuk' ? zDown : btnRun === CFG.BUTTON_MIN_MESSAGES;
     // Short "Z" in the label, so you can see that the game receives the button.
     if (zDown) this.ui?.flash('Z');
     // C only gives a separate "back" signal (not used yet).
@@ -891,6 +896,7 @@ class InputManager extends Events.EventEmitter {
     state.z = z;
     state.shake = shake;
     state.btn = btn;
+    state.btnRun = btnRun;
     state.lastSeen = now;
     // A controller that just (re)connects starts in the middle of the screen, right away
     // (not only once it moves: until then player 2's hand would show where the mouse last was).

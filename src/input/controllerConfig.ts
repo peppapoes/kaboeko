@@ -13,6 +13,13 @@ export const CONTROLLER_CONFIG = {
    */
   CONTROL_MODE: 'point' as 'point' | 'rate',
 
+  /**
+   * A controller button press counts after this many "pressed" messages in a row (the box sends 50 per
+   * second, so 3 = about 50 ms). Shaking the controller can make the button flicker for a message or two;
+   * a real press is longer. Raise it if shaking still clicks, lower it if quick presses get lost.
+   */
+  BUTTON_MIN_MESSAGES: 3,
+
   /** Back to mouse mode when no controller data arrived for this long (ms). */
   TIMEOUT_MS: 500,
 
