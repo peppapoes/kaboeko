@@ -87,8 +87,6 @@ const TITLE = { x: GAME_WIDTH / 2, y: 645, scale: 0.87 };
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
-/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
-const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 
 /**
  * Where the brush and trowel are on the title screen and in the intro.
@@ -375,8 +373,7 @@ export class GeschiedenisScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    // The calibration message goes under the title.
-    inputManager.startRecenter(this, RECENTER_MESSAGE);
+    inputManager.startRecenter(this);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
