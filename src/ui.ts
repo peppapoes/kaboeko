@@ -5,12 +5,12 @@ import { RENDER_SCALE } from './config';
  * Shared bits of interface used on several screens.
  */
 
-const PRESS_TEXT = 'leg de controllers in de houders en klik op een knop';
-const PRESS_FONT = 'Oswald';
+const PRESS_TEXT = 'Klik op één van de knoppen';
+const PRESS_FONT = 'Andika';
 
 /**
- * "leg de controllers in de houders en klik op een knop" text, in Oswald. Fades in once and then
- * stays (no blinking).
+ * "klik op één van de knoppen" text, in Andika. Fades in once after the delay and then stays
+ * still (no blinking).
  * Waits for the font to be loaded, otherwise the text is drawn in a fallback font.
  */
 export async function addPressButtonText(
@@ -21,14 +21,14 @@ export async function addPressButtonText(
 ): Promise<GameObjects.Text | undefined> {
   const { depth = 0, delay = 0, fontSize = 34 } = options;
 
-  await document.fonts.load(`500 ${fontSize}px ${PRESS_FONT}`);
+  await document.fonts.load(`700 ${fontSize}px ${PRESS_FONT}`);
   // The scene may have been left while the font was loading.
   if (!scene.sys.isActive()) return undefined;
 
   const text = scene.add
     .text(x, y, PRESS_TEXT, {
       fontFamily: PRESS_FONT,
-      fontStyle: '500',
+      fontStyle: '700',
       fontSize: `${fontSize}px`,
       color: '#FFFFFF',
       resolution: RENDER_SCALE,

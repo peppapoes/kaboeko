@@ -24,6 +24,9 @@ const GENRE_PATH = 'keuzescherm/';
 /** The genre screen is designed at 2160x1440; this turns those pixels into game coordinates. */
 const DESIGN = GAME_WIDTH / 2160;
 
+/** How long the calibration screen takes to fade in (ms), see CalibrateScreen.ts. */
+const CALIBRATION_FADE = 400;
+
 /** How long the background takes to fade between light (title) and dark (genres). */
 const BACKGROUND_FADE = 1200;
 
@@ -43,7 +46,7 @@ const TITLE_RIBBON = { x: 288, y: 450, scale: 0.87 };
 const BOOK_DRAWING = { width: 251, height: 257 };
 const RIBBON_DRAWING = { width: 96 };
 /** "leg de controllers in de houders en klik op een knop" */
-const PRESS_TEXT = { x: GAME_WIDTH / 2, y: 880 };
+const PRESS_TEXT = { x: GAME_WIDTH / 2, y: 940 };
 
 /** Back to the title screen after this many ms without anyone moving or clicking. */
 const IDLE_TIME = 30_000;
@@ -176,7 +179,23 @@ export class MenuScene extends Scene {
 
   /** "The button" (mouse click for now, ESP32 button later). */
   private pressButton() {
-    if (this.state === 'titleReady') this.leaveTitle();
+    if (this.state !== 'titleReady') return;
+    this.state = 'busy';
+    // First the calibration screen (put the controllers in the holder); then on to the genres.
+    // The title stays behind it, so this scene is not paused.
+    inputManager.startRecenter(this, { pause: false });
+    if (!inputManager.cursorsHidden()) {
+      // Nothing to calibrate: straight on.
+      this.leaveTitle();
+      return;
+    }
+    // Once the calibration screen has faded in, the title is cleared away behind it, so it
+    // doesn't flash back when the screen fades out. Then only the genres have to come in.
+    this.time.delayedCall(CALIBRATION_FADE, () => this.clearTitle());
+    inputManager.whenCalibrated(this, () => {
+      this.clearTitle();
+      this.showGenres();
+    });
   }
 
   /** Torn paper at the top and bottom (stays still). */
@@ -273,6 +292,16 @@ export class MenuScene extends Scene {
       onComplete: () => objects.forEach((o) => o.destroy()),
     });
     this.showGenres();
+  }
+
+  /** Remove the title and the light background at once (while something else covers the screen). */
+  private clearTitle() {
+    const objects = this.titleObjects;
+    this.titleObjects = [];
+    this.tweens.killTweensOf(objects);
+    objects.forEach((o) => o.destroy());
+    this.tweens.killTweensOf(this.lightBackground);
+    this.lightBackground.setAlpha(0);
   }
 
   // ---------------------------------------------------------------------------

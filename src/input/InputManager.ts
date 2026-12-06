@@ -116,7 +116,9 @@ const MOVE_KEYS: Record<string, Point> = {
   ArrowRight: { x: 1, y: 0 },
 };
 /** How long the calibration screen stays after everyone is done, to show "Klaar!" (ms). */
-const DONE_SHOWN_MS = 1400;
+const DONE_SHOWN_MS = 600;
+/** Without controllers (testing): how long Space / the mouse button must be held (ms); shorter than STILL_TIME. */
+const TEST_HOLD_MS = 1000;
 const BUTTON_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 /** How fast the keys move player 1's pointer (game pixels per second). */
 const KEYBOARD_SPEED = 900;
@@ -424,7 +426,7 @@ class InputManager extends Events.EventEmitter {
    * Without any controller (testing on a computer) it still shows: player 1 holds Space (or Enter)
    * and player 2 holds the mouse button (touchpad click) instead of putting a controller in the holder.
    */
-  startRecenter(scene?: Scene) {
+  startRecenter(scene?: Scene, options: { pause?: boolean } = {}) {
     if (CFG.CONTROL_MODE !== 'point') return;
     // The Nunchuk can't be put "in the holder" (no gyro): only needed when not every controller is a Nunchuk.
     const known = [...this.players.values()];
@@ -438,8 +440,12 @@ class InputManager extends Events.EventEmitter {
     this.stillSamples.clear();
     this.stillSince.clear();
     this.heldSince.clear();
+    // The press that started this (e.g. the button on the title screen) doesn't count as holding.
+    this.heldButtonKeys.clear();
+    this.mouseHeld = false;
     if (scene) {
       scene.events.once('shutdown', () => this.stopRecenter());
+      if (options.pause === false) return;
       // Pause after the scene has finished create() (which would otherwise start it again).
       this.game?.events.once('poststep', () => {
         if (!this.recentering || !scene.sys.isActive()) return;
@@ -700,7 +706,7 @@ class InputManager extends Events.EventEmitter {
       if (this.keyboard || this.startKeyboard()) this.heldKeys.add(event.code);
     } else if (BUTTON_KEYS.includes(event.code)) {
       event.preventDefault(); // don't scroll the page
-      this.heldButtonKeys.add(event.code);
+      if (!event.repeat) this.heldButtonKeys.add(event.code);
       // Without controllers the calibration screen is done by holding the key: it is no button press.
       if (this.recentering && this.controllers.size === 0) return;
       if (event.repeat) return;
@@ -1042,7 +1048,7 @@ class InputManager extends Events.EventEmitter {
     if (!this.recenterPlayers().includes(player)) return 1;
     if (this.controllers.size === 0) {
       const since = this.heldSince.get(player);
-      return since === undefined ? 0 : Math.min((now - since) / CFG.RECENTER.STILL_TIME, 1);
+      return since === undefined ? 0 : Math.min((now - since) / TEST_HOLD_MS, 1);
     }
     return this.stillProgress(player, now);
   }
@@ -1159,6 +1165,8 @@ class InputManager extends Events.EventEmitter {
     }
     if (this.mode === 'tilt') this.moveCursor(dt);
     this.updateHeldInHolder(now);
+    // Everyone done (also when nobody had anything to calibrate, so nothing else noticed)? Then start the countdown to close.
+    if (this.recentering) this.recenterDone(now);
     if (this.recentering && this.recenterDoneAt !== undefined && now - this.recenterDoneAt > DONE_SHOWN_MS) this.stopRecenter();
     this.releaseWaiting();
     this.checkDevReset(now);

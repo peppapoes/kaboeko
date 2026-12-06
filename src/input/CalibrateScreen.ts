@@ -46,7 +46,7 @@ const TEXT = { waiting: 'Wachten...', done: 'Klaar!' };
 const STYLE = `
   .kc {
     position: fixed; z-index: 40; overflow: hidden; background: #0D3A5C;
-    opacity: 0; pointer-events: none; transition: opacity 0.4s ease; cursor: default;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease; cursor: default;
   }
   .kc.show { opacity: 1; pointer-events: auto; }
   .kc-stage { position: absolute; left: 0; top: 0; width: ${DESIGN.width}px; height: ${DESIGN.height}px; transform-origin: 0 0; }
