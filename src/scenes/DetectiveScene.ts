@@ -556,7 +556,7 @@ export class DetectiveScene extends Scene {
       document.fonts.load(`700 150px ${FONT}`),
     ]);
     // The player may have left the scene while the letters were being prepared.
-    if (!this.sys.isActive() || this.state !== 'title') return;
+    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
 
     // Letters fall in one by one, like puppets on a string.
     this.letters = title.parts.map((part, i) => {

@@ -636,7 +636,7 @@ export class AdventureScene extends Scene {
     // For the tutorial texts later on.
     void loadTutorialFont();
     // The player may have left the scene while the font was loading.
-    if (!this.sys.isActive() || this.state !== 'title') return;
+    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
 
     // Letters fall in one by one, like puppets on a string.
     // Each letter in its own container, so it can be moved like a puppet.
@@ -1430,7 +1430,10 @@ export class AdventureScene extends Scene {
       event.stopImmediatePropagation();
       if (event.type === 'keydown') this.heldKeys.add(key);
       else this.heldKeys.delete(key);
-    } else if (['Space', 'Enter', 'NumpadEnter'].includes(key) && event.type === 'keydown') {
+    } else if (['Space', 'Enter', 'NumpadEnter'].includes(key)) {
+      // While calibrating, InputManager needs to see Space being held (and released).
+      if (inputManager.cursorsHidden()) return;
+      if (event.type !== 'keydown') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) this.onSelect({ player: 1 });
