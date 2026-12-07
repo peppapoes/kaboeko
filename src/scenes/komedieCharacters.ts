@@ -61,6 +61,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/theo.svg',
     sign: 'signs/sign-theo.svg',
     quoteCard: 'quotes/quote-theo.svg',
+    audio: 'sounds/zoo-wee-mama.mp3',
     movement: 'ball',
     height: 330,
     enabled: true,
