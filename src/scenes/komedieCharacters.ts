@@ -85,6 +85,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/timon.svg',
     sign: 'signs/sign-timon.svg',
     quoteCard: 'quotes/quote-timon.svg',
+    audio: 'sounds/MaStobbe-timonVerbeeck.mp3',
     movement: 'swing',
     height: 260,
     enabled: true,
