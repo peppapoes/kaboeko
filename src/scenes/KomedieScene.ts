@@ -1571,8 +1571,8 @@ export class KomedieScene extends Scene {
     const cannon = this.cannon;
     if (!cannon) return;
     this.tweens.add({ targets: cannon, x: { from: CANNON.x - 30, to: CANNON.x }, angle: { from: -6, to: 0 }, duration: 350, ease: 'Quad.Out' });
-    // Test: the same pop as Theo's ball.
-    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: POP_SOUND.volume });
+    // The same pop as Theo's ball, but softer (it comes back with every shot).
+    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: CANNON_SOUND_VOLUME });
     const muzzle = this.muzzle();
     const smoke = this.add.image(muzzle.x + 40, muzzle.y - 30, 'km-smoke').setDepth(DEPTH.effects);
     const smokeScale = 260 / smoke.width;
@@ -1701,6 +1701,8 @@ const quoteKey = (def: ComedyCharacter) => `km-quote-${def.id}`;
 const SPLASH_SOUND = { file: 'sounds/Splash-pixabay.mp3', seek: 0.12, volume: 0.5 };
 /** Theo's ball bursting. seek: the pop itself starts at 0.21 s in the file. The file is very loud: softer. */
 const POP_SOUND = { file: 'sounds/balloon-pixabay.mp3', seek: 0.2, volume: 0.5 };
+/** The cannon's bang (the same pop): how loud (0 = silent, 1 = the file itself). */
+const CANNON_SOUND_VOLUME = 0.2;
 
 const audioKey = (def: ComedyCharacter) => `km-audio-${def.id}`;
 
