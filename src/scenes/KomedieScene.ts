@@ -1479,7 +1479,7 @@ export class KomedieScene extends Scene {
     const bubble = this.makeQuoteBubble(actor.def, SPOTLIGHT.x + b.dx, SPOTLIGHT.y + b.dy);
     bubble.setDepth(DEPTH.spotBubble).setAngle(b.angle);
     popIn(this, bubble, { delay: 300 });
-    if (this.cache.audio.exists(audioKey(actor.def))) this.sound.play(audioKey(actor.def));
+    this.playVoice(actor.def);
 
     // Then: the quote goes, the character tumbles out of the screen, the light comes back.
     this.time.delayedCall(CONFIG.REVEAL_TIME, () => {
@@ -1488,6 +1488,21 @@ export class KomedieScene extends Scene {
       this.tweens.add({ targets: dim, alpha: 0, delay: 300, duration: 400, onComplete: () => dim.destroy() });
     });
     this.time.delayedCall(CONFIG.REVEAL_TIME + CONFIG.NEXT_QUOTE_DELAY, () => this.nextQuote());
+  }
+
+  /** The character's sound (if it has one), or only the part set in audioPart. */
+  private playVoice(def: ComedyCharacter) {
+    const key = audioKey(def);
+    if (!this.cache.audio.exists(key)) return;
+    if (!def.audioPart) {
+      this.sound.play(key);
+      return;
+    }
+    const { start, end } = def.audioPart;
+    const sound = this.sound.add(key);
+    sound.addMarker({ name: 'part', start, duration: end - start });
+    sound.once('complete', () => sound.destroy());
+    sound.play('part');
   }
 
   /** Take the body out of its container, at the same place on screen (whole again, not cut off). */

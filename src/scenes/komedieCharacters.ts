@@ -7,6 +7,7 @@
  *  - sign:      wooden sign at the top: "Wie zegt deze quote?" + the quote, WITHOUT the name.
  *  - quoteCard: the big speech bubble shown after a hit: the quote WITH the name.
  *  - audio:     optional sound file (e.g. 'lambik.mp3'), played after a hit.
+ *  - audioPart: optional, only play this part of the sound: from start to end (seconds in the file).
  *
  * A character with `enabled: false` is never picked (e.g. while its art is missing).
  * If an image is missing anyway, the game shows a placeholder instead.
@@ -34,6 +35,7 @@ export interface ComedyCharacter {
   sign: string;
   quoteCard: string;
   audio?: string;
+  audioPart?: { start: number; end: number };
   movement: Movement;
   /** Height on screen, in game pixels (the screen is 1920 x 1280). */
   height: number;
@@ -62,6 +64,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     sign: 'signs/sign-theo.svg',
     quoteCard: 'quotes/quote-theo.svg',
     audio: 'sounds/zoo-wee-mama.mp3',
+    audioPart: { start: 0.85, end: 2.6 },
     movement: 'ball',
     height: 330,
     enabled: true,
