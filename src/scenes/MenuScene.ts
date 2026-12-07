@@ -1,8 +1,8 @@
-import { GameObjects, Scene, Time, Tweens } from 'phaser';
+import { GameObjects, type Input, Scene, Time, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { dropIn, riseIn, stopSway, sway, swing } from '../puppet';
+import { dropIn, popIn, riseIn, stopSway, sway, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
-import { PlayerPointers } from '../playerPointers';
+import { addHandImage, PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 import { addPressButtonText } from '../ui';
 
@@ -99,6 +99,13 @@ const CHOOSE_SWING = 6;
 /** How much bigger a book gets while a hand is over it (1.05 = 5%). */
 const HOVER_GROW = 1.05;
 
+/**
+ * With two players both have to click the same book before it is chosen. A player's choice shows
+ * as their hand (pointing down) above that book: height, how far left (player 1) or right
+ * (player 2) of the string, and how far above the middle of the book (game pixels).
+ */
+const CHOICE_HAND = { height: 130, dx: 50, aboveCenter: 230 };
+
 /** "Kies een genre" sign: center x and top of the post (above the screen), in design pixels. */
 const GENRE_SIGN = { x: 1082.5, topY: -120 };
 
@@ -117,6 +124,9 @@ export class MenuScene extends Scene {
   private idleTimer?: Time.TimerEvent;
   /** The players' hands on the genre screen. */
   private pointers!: PlayerPointers;
+  /** Who chose which book, and their hand above it. */
+  private choice: Partial<Record<1 | 2, Genre>> = {};
+  private choiceHands: Partial<Record<1 | 2, GameObjects.Container>> = {};
 
   constructor() {
     super('MenuScene');
@@ -146,6 +156,8 @@ export class MenuScene extends Scene {
     this.genreBooks = [];
     this.genreSign = undefined;
     this.idleTimer = undefined;
+    this.choice = {};
+    this.choiceHands = {};
     // The players' hands instead of the mouse cursor, in the whole menu (the mouse is player 2).
     this.pointers = new PlayerPointers(this);
     this.pointers.show();
@@ -330,7 +342,7 @@ export class MenuScene extends Scene {
         .setInteractive({ pixelPerfect: true })
         .on('pointerover', () => this.hoverBook(image, genre, true))
         .on('pointerout', () => this.hoverBook(image, genre, false))
-        .on('pointerup', () => this.chooseGenre(genre, image));
+        .on('pointerup', (pointer: Input.Pointer) => this.clickBook(genre, image, pointer.id === 99 ? 1 : 2));
       this.genreBooks.push(image);
     });
 
@@ -398,6 +410,7 @@ export class MenuScene extends Scene {
   private backToTitle() {
     this.state = 'busy';
     this.idleTimer?.remove();
+    this.clearChoices();
 
     this.fadeBackground('light');
 
@@ -424,6 +437,55 @@ export class MenuScene extends Scene {
     }
 
     this.time.delayedCall(900, () => this.showTitle());
+  }
+
+  /**
+   * A click on a book. With two players (a controller in use) both have to click the same book:
+   * each choice shows as that player's hand above the book, and only when both hands are above
+   * the same book it is chosen. With just the mouse, one click is enough.
+   * Pointer id 99 is player 1's controller click (see InputManager.pressAt).
+   */
+  private clickBook(genre: Genre, image: GameObjects.Image, player: 1 | 2) {
+    if (this.state !== 'genres') return;
+    if (inputManager.getMode() !== 'tilt') {
+      this.chooseGenre(genre, image);
+      return;
+    }
+
+    swing(this, image, HOVER_SWING * 2, BOOK_SWAY);
+    this.setChoice(player, genre);
+    const other = player === 1 ? 2 : 1;
+    if (this.choice[other] !== genre) return;
+    // Both chose this one.
+    this.time.delayedCall(250, () => {
+      if (this.state !== 'genres') return;
+      this.clearChoices();
+      this.chooseGenre(genre, image);
+    });
+  }
+
+  /** A player's choice: their hand (pointing down) above the book. Choosing another book moves it. */
+  private setChoice(player: 1 | 2, genre: Genre) {
+    if (this.choice[player] === genre) return;
+    this.choice[player] = genre;
+    this.choiceHands[player]?.destroy();
+
+    const x = genre.x * DESIGN + (player === 1 ? -1 : 1) * CHOICE_HAND.dx;
+    const y = genreTop(genre) + genre.svgBookY * DESIGN - CHOICE_HAND.aboveCenter;
+    const hand = addHandImage(this, player, x, y, CHOICE_HAND.height, 180).setDepth(DEPTH.sign + 1);
+    popIn(this, hand);
+    // Pointing: a little bob up and down.
+    this.tweens.add({ targets: hand, y: hand.y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.choiceHands[player] = hand;
+  }
+
+  private clearChoices() {
+    this.choice = {};
+    for (const hand of Object.values(this.choiceHands)) {
+      this.tweens.killTweensOf(hand);
+      this.tweens.add({ targets: hand, scale: 0, duration: 200, onComplete: () => hand.destroy() });
+    }
+    this.choiceHands = {};
   }
 
   private chooseGenre(genre: Genre, image: GameObjects.Image) {
