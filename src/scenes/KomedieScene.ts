@@ -1,6 +1,7 @@
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
+import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
@@ -372,10 +373,13 @@ export class KomedieScene extends Scene {
     this.load.svg('km-book', PATH + 'background/komedie-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     preloadBookPages(this, BOOK_PAGES);
     PlayerPointers.preload(this);
+    preloadMusic(this, 'humor');
+    preloadEndSound(this);
   }
 
   create() {
     setupCamera(this);
+    playMusic(this, 'tutorial');
     // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
     // Input is switched off while leaving the scene; switch it back on.
@@ -679,6 +683,8 @@ export class KomedieScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
+    // Silence during the countdown.
+    stopMusic(this, 400);
     const steps = [COUNTDOWN.text, ...COUNTDOWN.numbers, COUNTDOWN.go];
     let delay = 0;
     steps.forEach((step, i) => {
@@ -751,7 +757,11 @@ export class KomedieScene extends Scene {
     riseIn(this, podium, { delay: 600, sway: false, distance: 500 });
 
     // Hou je klaar, 3, 2, 1, start: then the characters come.
-    this.time.delayedCall(900, () => this.countdown(() => this.startRound()));
+    this.time.delayedCall(900, () => this.countdown(() => {
+      // The countdown is over: the tutorial music makes way for the main theme.
+      playMusic(this, 'humor');
+      this.startRound();
+    }));
   }
 
   /** After the countdown: the characters come out and the first quote comes. */
@@ -1524,6 +1534,8 @@ export class KomedieScene extends Scene {
 
   private showEnding() {
     this.state = 'ending';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
     this.stopHint();
     // No more throwing: the waiting balloons go down.
     for (const player of [1, 2] as const) {

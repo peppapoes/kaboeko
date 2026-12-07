@@ -2,6 +2,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens, type 
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
+import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
@@ -432,10 +433,13 @@ export class FantasyScene extends Scene {
     // Shared with the geschiedenis game.
     this.load.image('fantasy-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
+    preloadMusic(this, 'fantasy');
+    preloadEndSound(this);
   }
 
   create() {
     setupCamera(this);
+    playMusic(this, 'tutorial');
     // Dark blue behind the background (the same colour as its walls).
     this.cameras.main.setBackgroundColor('#03314E');
     // Fade in from black (the menu fades out to black).
@@ -857,6 +861,8 @@ export class FantasyScene extends Scene {
     this.time.delayedCall(800, () => objects.forEach((o) => o.destroy()));
 
     this.time.delayedCall(700, () => this.countdown(() => {
+      // The countdown is over: the tutorial music makes way for the main theme.
+      playMusic(this, 'fantasy');
       this.buildPlayfield();
       this.state = 'playing';
     }));
@@ -864,6 +870,8 @@ export class FantasyScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
+    // Silence during the countdown.
+    stopMusic(this, 400);
     const steps = [COUNTDOWN.text, ...COUNTDOWN.numbers, COUNTDOWN.go];
     let delay = 0;
     steps.forEach((step, i) => {
@@ -1534,6 +1542,8 @@ export class FantasyScene extends Scene {
 
   private winGame() {
     this.state = 'busy';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
 
     // Clear away what is still going on.
     if (this.attack) {

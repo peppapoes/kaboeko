@@ -5,6 +5,7 @@ import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
 import { addPressButtonText } from '../ui';
+import { playMusic, preloadMusic } from '../music';
 
 /*
  * Main menu.
@@ -147,10 +148,13 @@ export class MenuScene extends Scene {
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
     PlayerPointers.preload(this);
+    preloadMusic(this, 'menu');
+    preloadMusic(this, 'tutorial');
   }
 
   create(data: { skipTitle?: boolean }) {
     setupCamera(this);
+    playMusic(this, 'menu');
     this.cameras.main.fadeIn(600, 0, 0, 0);
     this.titleObjects = [];
     this.genreBooks = [];
@@ -501,6 +505,8 @@ export class MenuScene extends Scene {
     this.idleTimer?.remove();
     inputManager.setSplit(null);
     const scene = genre.scene;
+    // The tutorial music starts as soon as a genre is chosen.
+    playMusic(this, 'tutorial');
     swing(this, image, CHOOSE_SWING, BOOK_SWAY);
     this.cameras.main.fadeOut(600, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(scene));
