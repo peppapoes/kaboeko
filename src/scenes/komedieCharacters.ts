@@ -77,6 +77,9 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/kapitein-onderbroek.svg',
     sign: 'signs/sign-kapitein.svg',
     quoteCard: 'quotes/quote-kapitein.svg',
+    audio: 'sounds/captain-underpants-tra-la-laaa-voice-line-made-with-Voicemod.mp3',
+    // After 2.2 s only noise is left.
+    audioPart: { start: 0, end: 2.25 },
     movement: 'cannon',
     height: 250,
     enabled: true,
