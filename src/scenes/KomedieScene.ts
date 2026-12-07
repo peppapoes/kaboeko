@@ -356,6 +356,7 @@ export class KomedieScene extends Scene {
     this.load.image('km-label-p2', 'assets/general/player2.png');
     svg('km-splash', 'effects/splash.svg');
     this.load.audio('km-splash-sound', PATH + SPLASH_SOUND.file);
+    this.load.audio('km-pop-sound', PATH + POP_SOUND.file);
     svg('km-ball', 'props/bal.svg');
     svg('km-swing', 'props/swing.svg');
     svg('km-cannon', 'props/canon.svg');
@@ -1340,7 +1341,9 @@ export class KomedieScene extends Scene {
     puff.setScale(puffScale * 0.4);
     this.tweens.add({ targets: puff, scale: puffScale, duration: 220, ease: 'Back.Out' });
     this.tweens.add({ targets: puff, alpha: 0, scale: puffScale * 1.15, delay: 450, duration: 500, onComplete: () => puff.destroy() });
-    this.splash(center.x, center.y);
+    // The balloon that hit it already made its splash sound: now the pop.
+    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: POP_SOUND.volume });
+    this.splash(center.x, center.y, false);
 
     // A character already hit (in the spotlight or falling out) doesn't need to fall any more.
     if (actor.state !== 'free') return;
@@ -1404,9 +1407,9 @@ export class KomedieScene extends Scene {
     if (mark) this.tweens.add({ targets: mark, scale: 0, duration: 200, onComplete: () => mark.destroy() });
   }
 
-  private splash(x: number, y: number) {
+  private splash(x: number, y: number, sound = true) {
     // A little higher or lower each time, so many splashes in a row don't sound the same.
-    this.sound.play('km-splash-sound', { seek: SPLASH_SOUND.seek, volume: SPLASH_SOUND.volume, rate: PMath.FloatBetween(0.9, 1.1) });
+    if (sound) this.sound.play('km-splash-sound', { seek: SPLASH_SOUND.seek, volume: SPLASH_SOUND.volume, rate: PMath.FloatBetween(0.9, 1.1) });
     const splash = this.add.image(x, y, 'km-splash').setDepth(DEPTH.effects).setAngle(PMath.Between(0, 360));
     const scale = 170 / splash.width;
     splash.setScale(scale * 0.3);
@@ -1694,6 +1697,8 @@ const quoteKey = (def: ComedyCharacter) => `km-quote-${def.id}`;
  * splash itself begins (the file has a short click before it). volume: softer than the characters' voices.
  */
 const SPLASH_SOUND = { file: 'sounds/Splash-pixabay.mp3', seek: 0.12, volume: 0.5 };
+/** Theo's ball bursting. seek: the pop itself starts at 0.21 s in the file. The file is very loud: softer. */
+const POP_SOUND = { file: 'sounds/balloon-pixabay.mp3', seek: 0.2, volume: 0.5 };
 
 const audioKey = (def: ComedyCharacter) => `km-audio-${def.id}`;
 

@@ -51,6 +51,8 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/lambik.svg',
     sign: 'signs/sign-lambik.svg',
     quoteCard: 'quotes/quote-lambik.svg',
+    audio: 'sounds/miljaar-lambik.mp3',
+    audioPart: { start: 0.15, end: 1.1 },
     movement: 'bounce',
     height: 430,
     enabled: true,
