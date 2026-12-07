@@ -1,3 +1,4 @@
+import { playSound } from '../sounds';
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
@@ -440,6 +441,7 @@ export class GeschiedenisScene extends Scene {
       .on('pointerup', (_p: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         // Don't let this click also count as "the button".
         event.stopPropagation();
+        playSound(this, 'click');
         // Fade to black, then back to the genre choice in the menu (without the title screen).
         this.input.enabled = false;
         this.cameras.main.fadeOut(400, 0, 0, 0);

@@ -1,3 +1,4 @@
+import { playSound, preloadSounds } from '../sounds';
 import { GameObjects, Scene, Time, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, riseIn, stopSway, sway, swing } from '../puppet';
@@ -137,6 +138,7 @@ export class MenuScene extends Scene {
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
     PlayerPointers.preload(this);
+    preloadSounds(this);
   }
 
   create(data: { skipTitle?: boolean }) {
@@ -428,6 +430,7 @@ export class MenuScene extends Scene {
 
   private chooseGenre(genre: Genre, image: GameObjects.Image) {
     if (this.state !== 'genres') return;
+    playSound(this, 'click');
 
     // No game for this genre yet: just give the book a shake.
     if (!genre.scene) {
