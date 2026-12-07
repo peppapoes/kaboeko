@@ -111,8 +111,6 @@ const TITLE = { x: 918, y: 627, scale: 0.898 };
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on to the intro by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
-/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
-const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 1000 };
 
 /** Title: a blue and a red balloon; width = size on screen (game pixels). */
 const TOOL_SPOTS = {
@@ -383,8 +381,7 @@ export class KomedieScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    // The calibration message goes under the title.
-    inputManager.startRecenter(this, RECENTER_MESSAGE);
+    inputManager.startRecenter(this);
 
     this.state = 'title';
     this.letters = [];
@@ -487,7 +484,7 @@ export class KomedieScene extends Scene {
       document.fonts.load(`700 150px ${FONT}`),
     ]);
     // The player may have left the scene while the letters were being prepared.
-    if (!this.sys.isActive() || this.state !== 'title') return;
+    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
 
     // Letters fall in one by one, like puppets on a string.
     this.letters = title.parts.map((part, i) => {

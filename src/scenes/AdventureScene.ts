@@ -182,8 +182,6 @@ const TITLE_CAP_SHIFT = 0.047;
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
-/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
-const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 900 };
 /** Where the bucket and the hand are on the title screen and in the intro. */
 const TOOL_SPOTS = {
   title: { bucket: { x: d(617), y: d(495) }, hand: { x: d(1666), y: d(928) } },
@@ -498,8 +496,7 @@ export class AdventureScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    // The calibration message goes under the title.
-    inputManager.startRecenter(this, RECENTER_MESSAGE);
+    inputManager.startRecenter(this);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
@@ -639,7 +636,7 @@ export class AdventureScene extends Scene {
     // For the tutorial texts later on.
     void loadTutorialFont();
     // The player may have left the scene while the font was loading.
-    if (!this.sys.isActive() || this.state !== 'title') return;
+    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
 
     // Letters fall in one by one, like puppets on a string.
     // Each letter in its own container, so it can be moved like a puppet.
@@ -1433,7 +1430,10 @@ export class AdventureScene extends Scene {
       event.stopImmediatePropagation();
       if (event.type === 'keydown') this.heldKeys.add(key);
       else this.heldKeys.delete(key);
-    } else if (['Space', 'Enter', 'NumpadEnter'].includes(key) && event.type === 'keydown') {
+    } else if (['Space', 'Enter', 'NumpadEnter'].includes(key)) {
+      // While calibrating, InputManager needs to see Space being held (and released).
+      if (inputManager.cursorsHidden()) return;
+      if (event.type !== 'keydown') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) this.onSelect({ player: 1 });

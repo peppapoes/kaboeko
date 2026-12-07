@@ -55,8 +55,6 @@ const TITLE_LETTER_OFFSETS = [6, -10, 12, -4, 10, -12, 4, -8];
 const TITLE_LETTER_DELAY = 70;
 /** The title goes on by itself after this many ms (a button press goes on sooner). */
 const TITLE_TIME = 4500;
-/** Where the calibration message goes on the title screen (top middle of the text, under the title). */
-const RECENTER_MESSAGE = { x: GAME_WIDTH / 2, y: 1000 };
 
 /**
  * Where the wand and umbrella are on the title screen and in the intro.
@@ -79,6 +77,9 @@ const PROP_SPOTS = {
  * then "Start!" and the game starts by itself. Times in ms.
  */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
+/** How long step 1 is shown at least before player 1 can complete it (ms). */
+const PRACTICE_STEP1_TIME = 2500;
+
 /**
  * The mini tutorial, on the split screen: player 1 goes to the blue circle and opens
  * the umbrella there; player 2 draws a short spell (size = its width).
@@ -323,6 +324,8 @@ interface Practice {
   checks: GameObjects.Container[];
   /** Player 1's closed umbrella is on the circle (step 2: open it). */
   p1OnCircle: boolean;
+  /** Step 1 ("Ga naar de cirkel") has been on screen long enough; before that, being on the circle doesn't count. */
+  p1Ready: boolean;
   p1Done: boolean;
   p2Done: boolean;
 }
@@ -440,8 +443,7 @@ export class FantasyScene extends Scene {
     // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
     // Controller in 'point' mode: "point at the star" first, to set the center.
-    // The calibration message goes under the title.
-    inputManager.startRecenter(this, RECENTER_MESSAGE);
+    inputManager.startRecenter(this);
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
@@ -536,7 +538,7 @@ export class FantasyScene extends Scene {
       document.fonts.load(`400 24px ${TUTORIAL_FONT}`),
     ]);
     // The player may have left the scene while the font was loading.
-    if (!this.sys.isActive() || this.state !== 'title') return;
+    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
 
     // Make the letters first, to know how wide the word is.
     const texts = Array.from(TITLE.text).map((character) =>
@@ -740,15 +742,19 @@ export class FantasyScene extends Scene {
       SPELL.hitRadius,
     );
 
-    this.practice = { circle, trace, local, traced, start, line, checks: [], p1OnCircle: false, p1Done: false, p2Done: false };
-    // The umbrella may already be on the circle.
-    this.checkPracticeUmbrella();
+    this.practice = { circle, trace, local, traced, start, line, checks: [], p1OnCircle: false, p1Ready: false, p1Done: false, p2Done: false };
+    // The umbrella may already be on the circle (the cursor starts somewhere): show step 1 for a
+    // moment first, then check.
+    this.time.delayedCall(PRACTICE_STEP1_TIME, () => {
+      if (this.practice) this.practice.p1Ready = true;
+      this.checkPracticeUmbrella();
+    });
   }
 
   /** Player 1 in the tutorial: is the open umbrella on the circle? */
   private checkPracticeUmbrella() {
     const practice = this.practice;
-    if (this.state !== 'tutorial' || !practice || practice.p1Done) return;
+    if (this.state !== 'tutorial' || !practice || !practice.p1Ready || practice.p1Done) return;
     const { x, y, scale } = PRACTICE.circle;
     const onCircle = PMath.Distance.Between(x, y, this.umbrellaAt.x, this.umbrellaAt.y) < ATTACK.blockRadius * scale;
     // On the circle: step 2, open the umbrella.
