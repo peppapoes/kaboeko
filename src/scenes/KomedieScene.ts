@@ -1571,6 +1571,8 @@ export class KomedieScene extends Scene {
     const cannon = this.cannon;
     if (!cannon) return;
     this.tweens.add({ targets: cannon, x: { from: CANNON.x - 30, to: CANNON.x }, angle: { from: -6, to: 0 }, duration: 350, ease: 'Quad.Out' });
+    // Test: the same pop as Theo's ball.
+    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: POP_SOUND.volume });
     const muzzle = this.muzzle();
     const smoke = this.add.image(muzzle.x + 40, muzzle.y - 30, 'km-smoke').setDepth(DEPTH.effects);
     const smokeScale = 260 / smoke.width;
