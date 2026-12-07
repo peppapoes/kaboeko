@@ -1534,6 +1534,8 @@ export class KomedieScene extends Scene {
 
   private showEnding() {
     this.state = 'ending';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
     this.stopHint();
     // No more throwing: the waiting balloons go down.
     for (const player of [1, 2] as const) {
@@ -1613,7 +1615,6 @@ export class KomedieScene extends Scene {
           onComplete: () => {
             // ...and the open book with the recommendations takes over.
             book.destroy();
-            playEndSound(this);
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
             // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
             void addEndButton(this, DEPTH.book + 1, this.backButton);

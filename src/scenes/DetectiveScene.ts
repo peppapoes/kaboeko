@@ -1607,6 +1607,8 @@ export class DetectiveScene extends Scene {
 
   private catchThief(thief: SuspectState) {
     this.state = 'done';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
     this.hideWrong();
     const { image } = thief;
 
@@ -1674,7 +1676,6 @@ export class DetectiveScene extends Scene {
     // Lighter than before: the background stays visible around the book (like in the other games).
     if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
-    playEndSound(this);
     void showBookPages(this, BOOK_PAGES, DEPTH.message + 1);
     // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.message + 2, this.backButton);

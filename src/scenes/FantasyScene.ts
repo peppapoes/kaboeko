@@ -1542,6 +1542,8 @@ export class FantasyScene extends Scene {
 
   private winGame() {
     this.state = 'busy';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
 
     // Clear away what is still going on.
     if (this.attack) {
@@ -1623,7 +1625,6 @@ export class FantasyScene extends Scene {
     this.tweens.add({ targets: overlay, alpha: 0.5, duration: 400 });
 
     // The book opens with four fantasy books to read next.
-    playEndSound(this);
     void showBookPages(this, BOOK_PAGES, DEPTH.book + 1);
     // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.book + 2, this.backButton);

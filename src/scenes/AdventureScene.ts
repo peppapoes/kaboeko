@@ -1594,6 +1594,8 @@ export class AdventureScene extends Scene {
     const island = this.island;
     if (!chest || !island) return;
     this.state = 'opening';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
 
     this.tweens.killTweensOf(chest);
     chest.setAngle(0).setTexture('av-chest-open').setOrigin(280 / 571, 487 / 498);
@@ -1641,7 +1643,6 @@ export class AdventureScene extends Scene {
           onComplete: () => {
             // The open book with the recommendations takes over.
             book.destroy();
-            playEndSound(this);
             void showBookPages(this, BOOK_PAGES, DEPTH.book);
             // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
             void addEndButton(this, DEPTH.book + 1, this.backButton);

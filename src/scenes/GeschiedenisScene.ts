@@ -1286,6 +1286,8 @@ export class GeschiedenisScene extends Scene {
 
   private finishCleaning(find: Find) {
     this.state = 'busy';
+    // The game is won: the celebration starts right away.
+    if (find.def.kind === 'book') playEndSound(this);
     this.hideProgress();
 
     // Small "clean!" pop.
@@ -1528,7 +1530,6 @@ export class GeschiedenisScene extends Scene {
     this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
     // The book opens with four history books to read next.
-    playEndSound(this);
     void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
     // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.active + 2, this.backButton);
