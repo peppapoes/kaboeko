@@ -727,6 +727,8 @@ export class DetectiveScene extends Scene {
    */
   private startTutorial() {
     this.state = 'tutorial';
+    // During the tutorial each player stays on their own half of the screen.
+    inputManager.setHalves(this);
 
     // The tools of the title take over from the hands, right where they are.
     const glassAt = { x: this.glass?.x ?? TOOL_SPOTS.intro.glass.x, y: this.glass?.y ?? TOOL_SPOTS.intro.glass.y };
@@ -975,6 +977,8 @@ export class DetectiveScene extends Scene {
 
   private startGame() {
     this.state = 'busy';
+    // The tutorial is over: the whole screen for both again.
+    inputManager.setHalves(null);
 
     // The intro goes: the sign back up, the split screen fades, the step pills and the rest down, tools away.
     const sign = this.introSign;

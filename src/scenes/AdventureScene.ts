@@ -790,6 +790,8 @@ export class AdventureScene extends Scene {
   /** The bucket and the hand become the players' cursors, and each player tries their job once. */
   private startTutorial() {
     this.state = 'tutorial';
+    // During the tutorial each player stays on their own half of the screen.
+    inputManager.setHalves(this);
 
     // They take over from where they are now.
     for (const tool of [this.bucket, this.hand]) {
@@ -898,6 +900,8 @@ export class AdventureScene extends Scene {
 
   private startGame() {
     this.state = 'starting';
+    // The tutorial is over: the whole screen for both again.
+    inputManager.setHalves(null);
 
     this.removePractice();
     // The wheel and the bucket start the game straight and empty.

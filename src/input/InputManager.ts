@@ -171,6 +171,8 @@ interface StillSample {
 }
 
 const DEBUG_REFRESH_MS = 250;
+/** Tutorial halves (setHalves): how far (game pixels) a cursor stays from the middle line. */
+const HALVES_GAP = 20;
 /** Developer shortcut: both controller buttons held this long (ms) = back to the start screen. */
 const RESET_HOLD_MS = 3000;
 /** A frame that took longer than this means the page was busy (e.g. loading): don't time out then. */
@@ -185,6 +187,8 @@ class InputManager extends Events.EventEmitter {
   private preferMouse = false;
   /** Scene in split mode (two pointers), if any. */
   private splitScene?: Scene;
+  /** A tutorial with two halves: each controller's cursor stays on its own half (see setHalves). */
+  private halvesScene?: Scene;
   /** What player 1's pointer is over in split mode (for hover). */
   private splitHover?: GameObjects.GameObject;
   /**
@@ -335,6 +339,18 @@ class InputManager extends Events.EventEmitter {
   /** Latest data of one controller (player 1 or 2), if it ever sent anything. */
   getPlayer(player: number): Readonly<PlayerState> | undefined {
     return this.players.get(player);
+  }
+
+  /**
+   * Tutorial with the screen in two halves (player 1 left, player 2 right): each controller's cursor
+   * stays on its own half; at the middle line it stops. Call setHalves(null) when the tutorial is
+   * over (also done automatically when the scene shuts down). The real mouse can't be held back.
+   */
+  setHalves(scene: Scene | null) {
+    this.halvesScene = scene ?? undefined;
+    scene?.events.once('shutdown', () => {
+      if (this.halvesScene === scene) this.halvesScene = undefined;
+    });
   }
 
   /**
@@ -568,6 +584,20 @@ class InputManager extends Events.EventEmitter {
 
     this.mouse = this.toGame(event.clientX, event.clientY);
     const onGame = event.target === this.canvas;
+
+    // Tutorial with halves (setHalves): the real mouse is player 2 and stays on the right half.
+    // Over the line, the game sees it at the line instead (the system cursor is hidden in the game).
+    // Only while player 1 has their own controller (or the keyboard): without it the mouse does both jobs.
+    if (this.halvesScene && this.splitScene && this.mode === 'tilt' && onGame) {
+      const kept = this.clamp(this.mouse, MOUSE_PLAYER);
+      if (kept.x !== this.mouse.x) {
+        event.stopImmediatePropagation();
+        this.mouse = kept;
+        this.sendMouseEvent(event.type as 'mousemove' | 'mousedown' | 'mouseup', event.button, kept);
+        if (event.type === 'mouseup') this.emit('select', { ...kept, player: MOUSE_PLAYER });
+        return;
+      }
+    }
 
     // Mouse mode, or split mode (mouse = player 2): normal mouse, just report clicks.
     if (this.mode === 'mouse' || this.splitScene || this.mouseOwnsPointer()) {
@@ -1242,7 +1272,7 @@ class InputManager extends Events.EventEmitter {
     const m = this.motion[2];
     if (!state || dt <= 0) return;
 
-    const next = this.clamp(this.targetFor(state, m, dt));
+    const next = this.clamp(this.targetFor(state, m, dt), MOUSE_PLAYER);
     if (Math.abs(next.x - m.cursor.x) < 0.01 && Math.abs(next.y - m.cursor.y) < 0.01) return;
     m.cursor = next;
     if (!this.player2DrivesPointer()) return;
@@ -1469,8 +1499,18 @@ class InputManager extends Events.EventEmitter {
   }
 
   /** Keep a controller's cursor so far inside the screen that the whole hand stays visible. */
-  private clamp(point: Point): Point {
-    return clampCursor(point);
+  /**
+   * Keep a controller's cursor so far inside the screen that the whole hand stays visible. During a
+   * tutorial with halves (see setHalves) also on the player's own half: player 1 left, player 2 right.
+   */
+  private clamp(point: Point, player: ControllerPlayer = TILT_PLAYER): Point {
+    const inside = clampCursor(point);
+    if (!this.halvesScene) return inside;
+    const line = GAME_WIDTH / 2;
+    const gap = HALVES_GAP;
+    return player === TILT_PLAYER
+      ? { x: Math.min(inside.x, line - gap), y: inside.y }
+      : { x: Math.max(inside.x, line + gap), y: inside.y };
   }
 
   private updateDebug(now: number) {

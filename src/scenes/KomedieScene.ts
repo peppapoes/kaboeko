@@ -592,6 +592,8 @@ export class KomedieScene extends Scene {
    */
   private startTutorial() {
     this.state = 'tutorial';
+    // During the tutorial each player stays on their own half of the screen.
+    inputManager.setHalves(this);
     this.aiming = true;
     this.pointers.hide();
     this.input.setDefaultCursor('none');
@@ -732,6 +734,8 @@ export class KomedieScene extends Scene {
   /** The intro goes (sign, cards, tutorial), the podium comes, then the countdown. */
   private startGame() {
     this.state = 'busy';
+    // The tutorial is over: the whole screen for both again.
+    inputManager.setHalves(null);
     this.removePractice();
 
     // The intro goes: the sign back up, the headers and the step pills down, the split screen fades.
