@@ -1,4 +1,4 @@
-import type { Scene } from 'phaser';
+import type { Scene, Sound } from 'phaser';
 
 /*
  * Sounds used in more than one scene (the files are in public/assets/general/sounds/).
@@ -6,13 +6,13 @@ import type { Scene } from 'phaser';
  * (Loaded once: the sound cache is shared by all scenes.)
  *
  * seek: start this far into the file (seconds), where the sound itself begins.
- * volume: 0 = silent, 1 = the file itself.
+ * volume: 0 = silent, 1 = the file itself (more than 1 = louder than the file).
  */
 const SOUNDS = {
   /** Clicking a book in the menu, or a back button. */
   click: { file: 'Klick.mp3', seek: 0.11, volume: 0.8 },
   /** The book with the recommendations opens at the end of a game. */
-  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 1 },
+  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 3 },
 };
 
 export type SoundName = keyof typeof SOUNDS;
@@ -30,4 +30,45 @@ export function playSound(scene: Scene, name: SoundName) {
   if (!scene.cache.audio.exists(key(name))) return;
   const { seek, volume } = SOUNDS[name];
   scene.sound.play(key(name), { seek, volume });
+}
+
+/**
+ * A looping sound that plays while something keeps happening (e.g. digging): call poke() every
+ * time it happens. When nothing happened for holdMs, it pauses; the next poke goes on where it was.
+ */
+export class ActivityLoop {
+  private sound?: Sound.BaseSound;
+  private lastPoke = -Infinity;
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly key: string,
+    private readonly config: { volume: number; seek?: number; holdMs?: number },
+  ) {
+    scene.events.on('update', this.update, this);
+    scene.events.once('shutdown', () => {
+      scene.events.off('update', this.update, this);
+      this.sound?.destroy();
+      this.sound = undefined;
+    });
+  }
+
+  poke() {
+    this.lastPoke = this.scene.time.now;
+  }
+
+  private update() {
+    const active = this.scene.time.now - this.lastPoke < (this.config.holdMs ?? 200);
+    if (active) {
+      if (!this.sound) {
+        if (!this.scene.cache.audio.exists(this.key)) return;
+        this.sound = this.scene.sound.add(this.key, { loop: true, volume: this.config.volume });
+        this.sound.play({ seek: this.config.seek ?? 0 });
+      } else if (this.sound.isPaused) {
+        this.sound.resume();
+      }
+    } else if (this.sound?.isPlaying) {
+      this.sound.pause();
+    }
+  }
 }

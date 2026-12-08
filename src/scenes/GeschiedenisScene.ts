@@ -1,5 +1,5 @@
-import { playSound } from '../sounds';
-import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
+import { ActivityLoop, playSound } from '../sounds';
+import { GameObjects, Input, Math as PMath, Scene, type Sound, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
@@ -46,6 +46,18 @@ import {
  */
 
 const PATH = 'assets/minigame-geschiedenis/';
+
+/**
+ * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself. seek: where the sound starts (s).
+ * dig / brush play on a loop while the trowel digs or the brush brushes, and pause when it stops.
+ * done: digging or brushing is finished. findBook: music while the book is still in the sand.
+ */
+const SOUND = {
+  dig: { key: 'gs-sound-dig', file: 'sounds/digging.mp3', volume: 0.8, seek: 0.5 },
+  brush: { key: 'gs-sound-brush', file: 'sounds/brushing.mp3', volume: 0.8, seek: 0.6 },
+  done: { key: 'gs-sound-done', file: 'sounds/done.mp3', volume: 0.7 },
+  findBook: { key: 'gs-sound-findbook', file: 'sounds/findthebook.mp3', volume: 0.7 },
+};
 
 // ---------------------------------------------------------------------------
 // Tuning: change these to make the game easier/harder or to move things around
@@ -325,6 +337,10 @@ export class GeschiedenisScene extends Scene {
   private card?: GameObjects.Image;
   private overlay!: GameObjects.Rectangle;
   private backButton?: GameObjects.Image;
+  /** Sounds: digging and brushing play while it happens; the music while the book is still in the sand. */
+  private digSound!: ActivityLoop;
+  private brushSound!: ActivityLoop;
+  private findBookSound?: Sound.BaseSound;
   private trowel!: GameObjects.Container;
   private brush!: GameObjects.Container;
 
@@ -344,6 +360,7 @@ export class GeschiedenisScene extends Scene {
     this.load.image('gs-player1', 'assets/general/player1.png');
     this.load.image('gs-player2', 'assets/general/player2.png');
     this.load.image('gs-back', 'assets/general/back-button.png');
+    for (const sound of Object.values(SOUND)) this.load.audio(sound.key, PATH + sound.file);
     image('gs-dust1', 'effects/dust1.png');
     image('gs-dust2', 'effects/dust2.png');
     image('gs-dust3', 'effects/dust3.png');
@@ -398,6 +415,9 @@ export class GeschiedenisScene extends Scene {
     this.sparkles = [];
     this.card = undefined;
     this.backButton = undefined;
+    this.digSound = new ActivityLoop(this, SOUND.dig.key, SOUND.dig);
+    this.brushSound = new ActivityLoop(this, SOUND.brush.key, SOUND.brush);
+    this.findBookSound = undefined;
 
     this.add.image(0, 0, 'gs-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
 
@@ -743,6 +763,7 @@ export class GeschiedenisScene extends Scene {
     const { sand } = practice;
     if (practice.step[1] !== 'dig' || moved === 0) return;
     if (PMath.Distance.Between(this.trowel.x, this.trowel.y, sand.x, sand.y) > PRACTICE.sand.radius) return;
+    this.digSound.poke();
     practice.dug += moved;
     const left = Math.max(1 - practice.dug / PRACTICE.sand.effort, 0);
     this.tweens.killTweensOf(sand);
@@ -753,6 +774,7 @@ export class GeschiedenisScene extends Scene {
     if (left > 0) return;
 
     practice.step[1] = 'pickUp';
+    this.playDone();
     this.finishBar(practice.digBar);
     practice.digBar = undefined;
     sand.setVisible(false);
@@ -768,6 +790,7 @@ export class GeschiedenisScene extends Scene {
       const x = coin2.x + spot.image.x;
       const y = coin2.y + spot.image.y;
       if (PMath.Distance.Between(this.brush.x, this.brush.y, x, y) > PRACTICE.dust.radius) continue;
+      this.brushSound.poke();
       spot.dirt -= moved;
       spot.image.setAlpha(Math.max(spot.dirt / PRACTICE.dust.effort, 0));
       if (spot.dirt <= 0) spot.image.destroy();
@@ -784,6 +807,7 @@ export class GeschiedenisScene extends Scene {
     if (practice.dust.length > 0) return;
 
     practice.step[2] = 'place';
+    this.playDone();
     if (practice.brushBar) this.finishBar(practice.brushBar);
     practice.brushBar = undefined;
     // A small "clean!" pop, like in the game.
@@ -1109,7 +1133,10 @@ export class GeschiedenisScene extends Scene {
     if (def.kind !== 'fake') this.addDust(this.buried);
 
     // The book is the last task: stars sparkle on its spot, so the players know where to dig.
-    if (def.kind === 'book') this.addSparkles(spot.x, spot.y);
+    if (def.kind === 'book') {
+      this.addSparkles(spot.x, spot.y);
+      this.startFindBookSound();
+    }
   }
 
   /** Random spot in the dig area, not right under the trowel. */
@@ -1130,6 +1157,7 @@ export class GeschiedenisScene extends Scene {
     if (!find) return;
     const { container } = find;
     if (PMath.Distance.Between(x, y, container.x, container.y) > DIG_RADIUS) return;
+    if (moved > 0) this.digSound.poke();
 
     find.effort += moved;
     const effort = find.def.kind === 'fake' ? FAKE_DIG_EFFORT : DIG_EFFORT;
@@ -1143,6 +1171,7 @@ export class GeschiedenisScene extends Scene {
 
     if (find.effort >= effort) {
       this.buried = undefined;
+      this.playDone();
       this.hideProgress();
       this.unearth(find);
     }
@@ -1150,7 +1179,10 @@ export class GeschiedenisScene extends Scene {
 
   private unearth(find: Find) {
     const { container } = find;
-    if (find.def.kind === 'book') this.removeSparkles();
+    if (find.def.kind === 'book') {
+      this.removeSparkles();
+      this.stopFindBookSound();
+    }
 
     // Joke find: hop, "GEFOPT!", wiggle and disappear. Then the next find goes in the sand.
     if (find.def.kind === 'fake') {
@@ -1184,6 +1216,28 @@ export class GeschiedenisScene extends Scene {
       // Put the card on the other side of the screen so it doesn't cover the find.
       this.showCard(CARDS.pickUp, container.x > GAME_WIDTH / 2 ? CARDS.pickUp.x : GAME_WIDTH - CARDS.pickUp.x);
     }
+  }
+
+  /** The short "done!" sound: digging or brushing is finished. */
+  private playDone() {
+    this.sound.play(SOUND.done.key, { volume: SOUND.done.volume });
+  }
+
+  /** The book is in the sand: music until it is dug up (also stops when leaving the scene). */
+  private startFindBookSound() {
+    if (this.findBookSound || !this.cache.audio.exists(SOUND.findBook.key)) return;
+    const sound = this.sound.add(SOUND.findBook.key, { loop: true, volume: SOUND.findBook.volume });
+    sound.play();
+    this.findBookSound = sound;
+    this.events.once('shutdown', () => sound.destroy());
+  }
+
+  private stopFindBookSound() {
+    const sound = this.findBookSound;
+    this.findBookSound = undefined;
+    if (!sound) return;
+    // Fades out instead of stopping at once.
+    this.tweens.add({ targets: sound, volume: 0, duration: 600, onComplete: () => sound.destroy() });
   }
 
   private addDust(find: Find) {
@@ -1264,6 +1318,7 @@ export class GeschiedenisScene extends Scene {
       const spotX = container.x + spot.image.x * container.scale;
       const spotY = container.y + spot.image.y * container.scale;
       if (PMath.Distance.Between(x, y, spotX, spotY) > (DUST_SIZE / 2) * container.scale) continue;
+      if (moved > 0) this.brushSound.poke();
 
       spot.dirt -= moved;
       spot.image.setAlpha(Math.max(spot.dirt / BRUSH_EFFORT, 0));
@@ -1280,6 +1335,7 @@ export class GeschiedenisScene extends Scene {
 
   private finishCleaning(find: Find) {
     this.state = 'busy';
+    this.playDone();
     this.hideProgress();
 
     // Small "clean!" pop.
