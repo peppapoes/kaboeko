@@ -682,6 +682,8 @@ export class GeschiedenisScene extends Scene {
    */
   private startTutorial() {
     this.state = 'tutorial';
+    // During the tutorial each player stays on their own half of the screen.
+    inputManager.setHalves(this);
 
     // The tools of the title take over from the hands, right where they are.
     const trowelAt = { x: this.introTrowel?.x ?? TOOL_SPOTS.intro.trowel.x, y: this.introTrowel?.y ?? TOOL_SPOTS.intro.trowel.y };
@@ -944,6 +946,8 @@ export class GeschiedenisScene extends Scene {
   /** The intro goes (sign, cards, tutorial), then the countdown, then the game. */
   private startGame() {
     this.state = 'busy';
+    // The tutorial is over: the whole screen for both again.
+    inputManager.setHalves(null);
 
     // The intro goes: the sign back up, the headers and the step pills down, the split screen fades.
     const sign = this.introSign;

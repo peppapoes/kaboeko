@@ -729,6 +729,8 @@ export class FantasyScene extends Scene {
    */
   private startTutorial() {
     this.state = 'tutorial';
+    // During the tutorial each player stays on their own half of the screen.
+    inputManager.setHalves(this);
 
     // The props from the title take over from the hands, right where they are.
     const umbrella = this.introUmbrella;
@@ -844,6 +846,8 @@ export class FantasyScene extends Scene {
   /** The intro goes (split screen, sign, step pills, tutorial), the full room appears, then the countdown and the game. */
   private startGame() {
     this.state = 'busy';
+    // The tutorial is over: the whole screen for both again.
+    inputManager.setHalves(null);
 
     // The sign goes back up, the headers and step pills down, the split screen fades.
     const sign = this.introSign;
