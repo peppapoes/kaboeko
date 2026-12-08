@@ -882,6 +882,9 @@ export class FantasyScene extends Scene {
       // The game starts when "Start!" goes away.
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
             fontFamily: 'Oswald',

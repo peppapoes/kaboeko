@@ -6,6 +6,7 @@ import type { Scene, Sound } from 'phaser';
  * (Loaded once: the sound cache is shared by all scenes.)
  *
  * seek: start this far into the file (seconds), where the sound itself begins.
+ * duration: only play this long (seconds) from seek (to play one part of a file).
  * volume: 0 = silent, 1 = the file itself (more than 1 = louder than the file).
  */
 const SOUNDS = {
@@ -13,7 +14,10 @@ const SOUNDS = {
   click: { file: 'Klick.mp3', seek: 0.11, volume: 0.8 },
   /** The book with the recommendations opens at the end of a game. */
   bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 3 },
-};
+  /** The countdown before a game: countdown.mp3 has three short beeps (0, 1, 2 s) and a long one (3 s). */
+  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.4 },
+  countdownGo: { file: 'countdown.mp3', seek: 3, duration: 1.05, volume: 0.4 },
+} satisfies Record<string, { file: string; seek: number; volume: number; duration?: number }>;
 
 export type SoundName = keyof typeof SOUNDS;
 
@@ -28,8 +32,15 @@ export function preloadSounds(scene: Scene) {
 
 export function playSound(scene: Scene, name: SoundName) {
   if (!scene.cache.audio.exists(key(name))) return;
-  const { seek, volume } = SOUNDS[name];
-  scene.sound.play(key(name), { seek, volume });
+  const sound: { seek: number; volume: number; duration?: number } = SOUNDS[name];
+  if (sound.duration === undefined) {
+    scene.sound.play(key(name), { seek: sound.seek, volume: sound.volume });
+    return;
+  }
+  const part = scene.sound.add(key(name));
+  part.addMarker({ name: 'part', start: sound.seek, duration: sound.duration, config: { volume: sound.volume } });
+  part.once('complete', () => part.destroy());
+  part.play('part');
 }
 
 /**

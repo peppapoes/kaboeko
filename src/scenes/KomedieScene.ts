@@ -696,6 +696,9 @@ export class KomedieScene extends Scene {
       const time = isNumber ? COUNTDOWN.numberTime : COUNTDOWN.readyTime;
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
             fontFamily: FONT,
@@ -1509,13 +1512,14 @@ export class KomedieScene extends Scene {
   private playVoice(def: ComedyCharacter) {
     const key = audioKey(def);
     if (!this.cache.audio.exists(key)) return;
+    const volume = def.audioVolume ?? 1;
     if (!def.audioPart) {
-      this.sound.play(key);
+      this.sound.play(key, { volume });
       return;
     }
     const { start, end } = def.audioPart;
     const sound = this.sound.add(key);
-    sound.addMarker({ name: 'part', start, duration: end - start });
+    sound.addMarker({ name: 'part', start, duration: end - start, config: { volume } });
     sound.once('complete', () => sound.destroy());
     sound.play('part');
   }
