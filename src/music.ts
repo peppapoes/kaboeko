@@ -14,19 +14,23 @@ interface Track {
   volume: number;
 }
 
+/*
+ * Volumes are measured per track (they are not recorded equally loud), so every track is just as
+ * quiet: real background, well under the sound effects.
+ */
 export const MUSIC = {
   /** From choosing a genre until the tutorial is done. */
-  tutorial: { file: `${SOUND}general/bg/menu/leberch-fun-kids-355584.mp3`, volume: 0.15 },
-  menu: { file: `${SOUND}general/bg/menu/leberch-fun-time-355594.mp3`, volume: 0.15 },
-  history: { file: `${SOUND}history/bg/whatssmooth-the-cheetah-under-orion-543082.mp3`, volume: 0.15 },
-  detective: { file: `${SOUND}detective/bg/music_for_creators-comedy-detective-127185.mp3`, volume: 0.15 },
-  humor: { file: `${SOUND}humor/bg/aberrantrealities-a-circus-purpose-303943.mp3`, volume: 0.15 },
-  fantasy: { file: `${SOUND}fantasy/bg/noctryx-disappointing-dark-scary-418346.mp3`, volume: 0.15 },
-  adventure: { file: `${SOUND}adventure/bg/ebunny-pirate-jolly-roger-loop-369969.mp3`, volume: 0.15 },
+  tutorial: { file: `${SOUND}general/bg/menu/leberch-fun-kids-355584.mp3`, volume: 0.14 },
+  menu: { file: `${SOUND}general/bg/menu/leberch-fun-time-355594.mp3`, volume: 0.1 },
+  history: { file: `${SOUND}history/bg/whatssmooth-the-cheetah-under-orion-543082.mp3`, volume: 0.06 },
+  detective: { file: `${SOUND}detective/bg/music_for_creators-comedy-detective-127185.mp3`, volume: 0.06 },
+  humor: { file: `${SOUND}humor/bg/aberrantrealities-a-circus-purpose-303943.mp3`, volume: 0.03 },
+  fantasy: { file: `${SOUND}fantasy/bg/noctryx-disappointing-dark-scary-418346.mp3`, volume: 0.06 },
+  adventure: { file: `${SOUND}adventure/bg/ebunny-pirate-jolly-roger-loop-369969.mp3`, volume: 0.04 },
 } satisfies Record<string, Track>;
 
 /** The fanfare when the book is found: plays once, on its own. */
-const END: Track = { file: `${SOUND}general/bg/end/pietix-cinematic-awards-fanfare-8-527249.mp3`, volume: 0.5 };
+const END: Track = { file: `${SOUND}general/bg/end/pietix-cinematic-awards-fanfare-8-527249.mp3`, volume: 0.34 };
 
 export type MusicName = keyof typeof MUSIC;
 

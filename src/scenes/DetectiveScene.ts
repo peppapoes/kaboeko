@@ -48,6 +48,19 @@ import {
 
 const PATH = 'assets/minigame-mysterie/';
 
+/**
+ * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
+ * sound itself starts in the file (seconds).
+ */
+const SOUND = {
+  /** Player 1's magnifying glass comes near a clue (it starts to show). */
+  spot: { key: 'dt-sound-spot', file: 'sounds/spot.mp3', volume: 0.6, seek: 0 },
+  /** Player 2 catches a suspect with the net. */
+  catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.67, seek: 0.1 },
+  /** The chosen suspect is not the thief (quiet recording). */
+  wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
+};
+
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
@@ -336,6 +349,8 @@ interface Practice {
   done: { p1: boolean; p2: boolean };
   /** Is the glass on the clue? */
   hover: boolean;
+  /** Is the glass near enough that the clue shows (for the spot sound)? */
+  near: boolean;
   /** The white glow under the clue when it lights up, and how much it lights up now (0 to 1). */
   glow: GameObjects.Graphics;
   shine: number;
@@ -345,6 +360,8 @@ interface ClueState {
   def: (typeof CLUES)[number];
   image: GameObjects.Image;
   found: boolean;
+  /** Is the glass near enough that it shows (for the spot sound)? */
+  near: boolean;
 }
 
 interface SuspectState {
@@ -413,6 +430,7 @@ export class DetectiveScene extends Scene {
   }
 
   preload() {
+    for (const sound of Object.values(SOUND)) this.load.audio(sound.key, PATH + sound.file);
     this.load.image('dt-background', PATH + 'background/background.png');
     this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
@@ -784,6 +802,7 @@ export class DetectiveScene extends Scene {
       found: { p1: false, p2: false },
       done: { p1: false, p2: false },
       hover: false,
+      near: false,
       glow,
       shine: 0,
     };
@@ -799,6 +818,10 @@ export class DetectiveScene extends Scene {
     const { full, none } = CLUE_HOVER.reveal;
     const { clue } = practice;
     const distance = distanceToRect(glass, clue.getData('bounds') as Geom.Rectangle);
+    // The glass comes near enough that the clue starts to show: the spot sound.
+    const near = distance < none;
+    if (near && !practice.near) this.playSound('spot');
+    practice.near = near;
     // Shows as the glass comes near, or while it lights up as a hint.
     clue.setAlpha(Math.max(PMath.Clamp((none - distance) / (none - full), 0, 1), practice.shine));
     practice.glow.setAlpha(practice.shine).setScale(0.8 + 0.3 * practice.shine);
@@ -858,6 +881,7 @@ export class DetectiveScene extends Scene {
     const { suspect } = practice;
     if (practice.done.p2 || !suspect.getBounds().contains(net.x, net.y)) return;
     practice.done.p2 = true;
+    this.playSound('catch');
     practice.found.p2 = true;
     practice.walk.stop();
     practice.bounce.stop();
@@ -1060,7 +1084,7 @@ export class DetectiveScene extends Scene {
       // Hidden until the magnifying glass comes near.
       image.setAlpha(0);
       this.searchObjects.push(image);
-      return { def, image, found: false };
+      return { def, image, found: false, near: false };
     });
 
     // Suspects: walk through the library in a random order, one at a time.
@@ -1123,6 +1147,9 @@ export class DetectiveScene extends Scene {
       if (clue.found) continue;
       const distance = distanceToRect(glass, clue.image.getData('bounds') as Geom.Rectangle);
       clue.image.setAlpha(PMath.Clamp((none - distance) / (none - full), 0, 1));
+      // The glass comes near enough that the clue starts to show: the spot sound.
+      if (distance < none && !clue.near) this.playSound('spot');
+      clue.near = distance < none;
       if (distance <= CLUE_HOVER.distance && !under) under = clue;
     }
     if (under === this.hoverClue) return;
@@ -1365,6 +1392,7 @@ export class DetectiveScene extends Scene {
     if (suspect.behind && this.bookcaseImages().some((b) => b.getBounds().contains(point.x, point.y))) return;
 
     // Caught! The sign folds out and he goes into his slot on it.
+    this.playSound('catch');
     this.hideSearchCard('p2');
     suspect.caught = true;
     this.tweens.killTweensOf(suspect.image);
@@ -1512,9 +1540,16 @@ export class DetectiveScene extends Scene {
    * have to choose the same one: each choice shows as that player's hand above the suspect, and
    * only when both hands are above the same suspect does it count. With just the mouse, one click.
    */
+  /** Play one of this game's sounds (see SOUND). */
+  private playSound(name: keyof typeof SOUND) {
+    const { key, volume, seek } = SOUND[name];
+    if (this.cache.audio.exists(key)) this.sound.play(key, { volume, seek });
+  }
+
   private tryAccuse(point: { x: number; y: number }, player: 1 | 2) {
     const suspect = this.suspects.find((s) => s.image.getBounds().contains(point.x, point.y));
     if (!suspect) return;
+    playSound(this, 'click');
     if (inputManager.getMode() !== 'tilt') {
       this.accuse(suspect);
       return;
@@ -1572,6 +1607,7 @@ export class DetectiveScene extends Scene {
   /** Wrong: "FOUT!" next to his head and his quote over him; they can choose again. */
   private showWrong(suspect: SuspectState) {
     this.hideWrong();
+    this.playSound('wrong');
     swing(this, suspect.image, 10);
     const { image } = suspect;
     const height = image.displayHeight;
