@@ -1,6 +1,7 @@
 import { playSound } from '../sounds';
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
+import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { inputManager } from '../input/InputManager';
@@ -434,6 +435,8 @@ export class DetectiveScene extends Scene {
     // Shared with the geschiedenis game.
     this.load.image('dt-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
+    preloadMusic(this, 'detective');
+    preloadEndSound(this);
 
     // Game
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
@@ -459,6 +462,7 @@ export class DetectiveScene extends Scene {
 
   create() {
     setupCamera(this);
+    playMusic(this, 'tutorial');
     // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
     // Input is switched off while leaving the scene; switch it back on.
@@ -933,6 +937,8 @@ export class DetectiveScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
+    // Silence during the countdown.
+    stopMusic(this, 400);
     const steps = [COUNTDOWN.text, ...COUNTDOWN.numbers, COUNTDOWN.go];
     let delay = 0;
     steps.forEach((step, i) => {
@@ -990,7 +996,11 @@ export class DetectiveScene extends Scene {
     this.removePractice();
 
     // Hou je klaar, 3, 2, 1, start: then the library.
-    this.time.delayedCall(700, () => this.countdown(() => this.buildSearch()));
+    this.time.delayedCall(700, () => this.countdown(() => {
+      // The countdown is over: the tutorial music makes way for the main theme.
+      playMusic(this, 'detective');
+      this.buildSearch();
+    }));
   }
 
   /** The tools follow the players: glass = player 1 (controller), net = player 2 (mouse). */
@@ -1599,6 +1609,8 @@ export class DetectiveScene extends Scene {
 
   private catchThief(thief: SuspectState) {
     this.state = 'done';
+    // The game is won: the celebration starts right away.
+    playEndSound(this);
     this.hideWrong();
     const { image } = thief;
 

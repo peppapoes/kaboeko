@@ -3,6 +3,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Sound, type Types } from
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
+import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
@@ -373,6 +374,8 @@ export class GeschiedenisScene extends Scene {
     // Loaded as text: it is split into one image per letter (see svgParts.ts).
     this.load.text('gs-title', PATH + 'background/geschiedenis.svg');
     PlayerPointers.preload(this);
+    preloadMusic(this, 'history');
+    preloadEndSound(this);
 
     // SVGs are turned into an image when loading (max 4096 px for GPU support).
     this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
@@ -386,6 +389,7 @@ export class GeschiedenisScene extends Scene {
 
   create() {
     setupCamera(this);
+    playMusic(this, 'tutorial');
     // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
     // Input is switched off while leaving the scene; switch it back on.
@@ -891,6 +895,8 @@ export class GeschiedenisScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
+    // Silence during the countdown.
+    stopMusic(this, 400);
     const steps = [COUNTDOWN.text, ...COUNTDOWN.numbers, COUNTDOWN.go];
     let delay = 0;
     steps.forEach((step, i) => {
@@ -939,6 +945,8 @@ export class GeschiedenisScene extends Scene {
 
     this.time.delayedCall(700, () =>
       this.countdown(() => {
+        // The countdown is over: the tutorial music makes way for the main theme.
+        playMusic(this, 'history');
         // The game itself: back to one pointer (the trowel and brush follow it, one at a time).
         this.splitTools = false;
         inputManager.setSplit(null);
@@ -1336,6 +1344,8 @@ export class GeschiedenisScene extends Scene {
   private finishCleaning(find: Find) {
     this.state = 'busy';
     this.playDone();
+    // The game is won: the celebration starts right away.
+    if (find.def.kind === 'book') playEndSound(this);
     this.hideProgress();
 
     // Small "clean!" pop.
