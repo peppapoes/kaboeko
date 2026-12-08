@@ -453,6 +453,8 @@ export class MenuScene extends Scene {
    */
   private clickBook(genre: Genre, image: GameObjects.Image, player: 1 | 2) {
     if (this.state !== 'genres') return;
+    // Feedback for this player's click (not again when the game is finally chosen).
+    playSound(this, 'click');
     if (inputManager.getMode() !== 'tilt') {
       this.chooseGenre(genre, image);
       return;
@@ -496,7 +498,6 @@ export class MenuScene extends Scene {
 
   private chooseGenre(genre: Genre, image: GameObjects.Image) {
     if (this.state !== 'genres') return;
-    playSound(this, 'click');
 
     // No game for this genre yet: just give the book a shake.
     if (!genre.scene) {

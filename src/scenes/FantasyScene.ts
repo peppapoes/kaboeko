@@ -44,6 +44,25 @@ import {
 
 const PATH = 'assets/minigame-fantasie/';
 
+/**
+ * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
+ * sound itself starts in the file (seconds).
+ */
+const SOUND = {
+  /** Player 1's umbrella bounces an attack back. */
+  bounce: { key: 'fantasy-sound-bounce', file: 'sounds/bounce.mp3', volume: 0.27, seek: 0 },
+  /** At the end: the clouds come and the witch is gone. */
+  zoef: { key: 'fantasy-sound-zoef', file: 'sounds/zoef.mp3', volume: 0.53, seek: 0.3 },
+  /** Player 2's spells, when they are cast (the sword when the pen turns into it). */
+  expelliarmus: { key: 'fantasy-sound-expelliarmus', file: 'sounds/expelliarmus.mp3', volume: 1.15, seek: 0.1 },
+  expectoPatronum: { key: 'fantasy-sound-patronum', file: 'sounds/expectopatronum.mp3', volume: 0.35, seek: 0 },
+  sword: { key: 'fantasy-sound-sword', file: 'sounds/sword.mp3', volume: 1.35, seek: 0.1 },
+  /** A potion lands: the "Toverdrank!" spell on the witch, or the witch's potion on the floor (or back on her). */
+  potion: { key: 'fantasy-sound-potion', file: 'sounds/potion.mp3', volume: 1.05, seek: 0.05 },
+  /** The witch throws a monkey. */
+  monkey: { key: 'fantasy-sound-monkey', file: 'sounds/monkey.mp3', volume: 0.8, seek: 0.4 },
+};
+
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
@@ -398,6 +417,7 @@ export class FantasyScene extends Scene {
   }
 
   preload() {
+    for (const sound of Object.values(SOUND)) this.load.audio(sound.key, PATH + sound.file);
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
 
     // The empty room, for the title and the explanation.
@@ -1189,6 +1209,12 @@ export class FantasyScene extends Scene {
     g.fillStyle(0xffffff, 0.9).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
   }
 
+  /** Play one of this game's sounds (see SOUND). */
+  private playSound(name: keyof typeof SOUND) {
+    const { key, volume, seek } = SOUND[name];
+    if (this.cache.audio.exists(key)) this.sound.play(key, { volume, seek });
+  }
+
   /** The movement is done: fire the spell at the witch. */
   private castSpell() {
     const spell = this.spell;
@@ -1198,6 +1224,9 @@ export class FantasyScene extends Scene {
 
     const from = { x: this.wandAt.x, y: this.wandAt.y };
     const target = this.witchChest();
+    // The spell's sound (the sword's when the pen turns into it, the potion's when it lands).
+    if (spell.def.effect === 'star') this.playSound('expelliarmus');
+    else if (spell.def.effect === 'deer') this.playSound('expectoPatronum');
     const onHit = () => {
       this.burst(target.x, target.y);
       this.damageWitch(DAMAGE.spell);
@@ -1213,6 +1242,7 @@ export class FantasyScene extends Scene {
       potion.setScale(110 / potion.height);
       this.flyArc(potion, from, target, 260, 750, () => {
         potion.destroy();
+        this.playSound('potion');
         this.splash(target.x, target.y, 0xe84b4b);
         onHit();
       });
@@ -1283,6 +1313,7 @@ export class FantasyScene extends Scene {
         // Halfway: flash, and the pen is a sword.
         if (!sword && p >= ps.changeAt) {
           sword = true;
+          this.playSound('sword');
           this.burst(item.x, item.y);
           item.setTexture(ps.swordKey);
           const swordScale = ps.swordSize / item.height;
@@ -1436,6 +1467,8 @@ export class FantasyScene extends Scene {
     const marker = this.drawLandingCircle(target.x, target.y).setDepth(DEPTH.marker);
 
     const key = kind === 'monkey' ? 'fantasy-monkey' : 'fantasy-potion';
+    // The potion makes its sound when it lands.
+    if (kind === 'monkey') this.playSound('monkey');
     const sprite = this.add.image(from.x, from.y, key).setDepth(DEPTH.projectile);
     const size = kind === 'monkey' ? ATTACK.monkeySize : ATTACK.potionSize;
     const fullScale = size / Math.max(sprite.width, sprite.height);
@@ -1496,6 +1529,7 @@ export class FantasyScene extends Scene {
 
   /** Player 1 caught it with the umbrella: it bounces back to the witch. */
   private bounceBack(attack: Attack) {
+    this.playSound('bounce');
     attack.tween?.remove();
     attack.marker.destroy();
 
@@ -1509,8 +1543,12 @@ export class FantasyScene extends Scene {
     const sprite = attack.sprite;
     this.flyArc(sprite, { x: sprite.x, y: sprite.y }, target, 200, 650, () => {
       sprite.destroy();
-      if (attack.kind === 'potion') this.splash(target.x, target.y, 0x7bd44b);
-      else this.burst(target.x, target.y);
+      if (attack.kind === 'potion') {
+        this.playSound('potion');
+        this.splash(target.x, target.y, 0x7bd44b);
+      } else {
+        this.burst(target.x, target.y);
+      }
       this.damageWitch(DAMAGE.bounce);
       this.endAttack(attack);
     });
@@ -1523,6 +1561,7 @@ export class FantasyScene extends Scene {
     const { sprite } = attack;
     this.cameras.main.shake(250, 0.004);
     if (attack.kind === 'potion') {
+      this.playSound('potion');
       this.splash(sprite.x, sprite.y, 0x7bd44b);
       sprite.destroy();
     } else {
@@ -1570,6 +1609,7 @@ export class FantasyScene extends Scene {
     // ...then POEF: a cartoon cloud, and she's gone. The book comes out when the cloud dissolves.
     this.time.delayedCall(WITCH_END.holdTime, () => {
       const chest = this.witchChest();
+      this.playSound('zoef');
       this.poof(chest.x, chest.y, () => this.showBook());
       // Hidden as soon as the cloud covers her.
       this.time.delayedCall(250, () => {

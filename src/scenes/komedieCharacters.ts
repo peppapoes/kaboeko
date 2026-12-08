@@ -54,6 +54,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     sign: 'signs/sign-lambik.svg',
     quoteCard: 'quotes/quote-lambik.svg',
     audio: 'sounds/miljaar-lambik.mp3',
+    audioVolume: 6.6,
     audioPart: { start: 0.15, end: 1.1 },
     movement: 'bounce',
     height: 430,
@@ -69,6 +70,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quoteCard: 'quotes/quote-theo.svg',
     audio: 'sounds/zoo-wee-mama.mp3',
     audioPart: { start: 0.85, end: 2.6 },
+    audioVolume: 1.2,
     movement: 'ball',
     height: 330,
     enabled: true,
@@ -84,8 +86,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     audio: 'sounds/captain-underpants-tra-la-laaa-voice-line-made-with-Voicemod.mp3',
     // After 2.2 s only noise is left.
     audioPart: { start: 0, end: 2.25 },
-    // The recording is about 3x quieter than the others.
-    audioVolume: 2.5,
+    audioVolume: 2.3,
     movement: 'cannon',
     height: 250,
     enabled: true,
@@ -99,6 +100,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     sign: 'signs/sign-timon.svg',
     quoteCard: 'quotes/quote-timon.svg',
     audio: 'sounds/MaStobbe-timonVerbeeck.mp3',
+    audioVolume: 1.15,
     movement: 'swing',
     height: 260,
     enabled: true,

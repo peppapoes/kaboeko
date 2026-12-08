@@ -54,11 +54,11 @@ const PATH = 'assets/minigame-mysterie/';
  */
 const SOUND = {
   /** Player 1's magnifying glass comes near a clue (it starts to show). */
-  spot: { key: 'dt-sound-spot', file: 'sounds/spot.mp3', volume: 0.7, seek: 0 },
+  spot: { key: 'dt-sound-spot', file: 'sounds/spot.mp3', volume: 0.6, seek: 0 },
   /** Player 2 catches a suspect with the net. */
-  catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.7, seek: 0.1 },
+  catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.67, seek: 0.1 },
   /** The chosen suspect is not the thief (quiet recording). */
-  wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.5, seek: 0 },
+  wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
 };
 
 // ---------------------------------------------------------------------------

@@ -54,10 +54,10 @@ const PATH = 'assets/minigame-geschiedenis/';
  * done: digging or brushing is finished. findBook: music while the book is still in the sand.
  */
 const SOUND = {
-  dig: { key: 'gs-sound-dig', file: 'sounds/digging.mp3', volume: 0.8, seek: 0.5 },
-  brush: { key: 'gs-sound-brush', file: 'sounds/brushing.mp3', volume: 0.8, seek: 0.6 },
-  done: { key: 'gs-sound-done', file: 'sounds/done.mp3', volume: 0.7 },
-  findBook: { key: 'gs-sound-findbook', file: 'sounds/findthebook.mp3', volume: 0.7 },
+  dig: { key: 'gs-sound-dig', file: 'sounds/digging.mp3', volume: 2, seek: 0.5 },
+  brush: { key: 'gs-sound-brush', file: 'sounds/brushing.mp3', volume: 1.15, seek: 0.6 },
+  done: { key: 'gs-sound-done', file: 'sounds/done.mp3', volume: 0.6 },
+  findBook: { key: 'gs-sound-findbook', file: 'sounds/findthebook.mp3', volume: 1.75 },
 };
 
 // ---------------------------------------------------------------------------

@@ -7,16 +7,20 @@ import type { Scene, Sound } from 'phaser';
  *
  * seek: start this far into the file (seconds), where the sound itself begins.
  * duration: only play this long (seconds) from seek (to play one part of a file).
- * volume: 0 = silent, 1 = the file itself (more than 1 = louder than the file).
+ * volume: 0 = silent, 1 = the file itself (more than 1 = louder than the file). The volumes of all
+ * sound effects are measured so they all sound about equally loud (quiet recordings get more than 1).
  */
 const SOUNDS = {
-  /** Clicking a book in the menu, or a back button. */
-  click: { file: 'Klick.mp3', seek: 0.11, volume: 0.8 },
+  /**
+   * Feedback when someone clicks a button: a book in the menu (every player's click), a back button,
+   * "Terug naar start", a suspect in Detective. Not for the clicks while playing. The click is at 0.75 s.
+   */
+  click: { file: 'click2.m4a', seek: 0.73, duration: 0.2, volume: 1.1 },
   /** The book with the recommendations opens at the end of a game. */
-  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 3 },
+  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 11 },
   /** The countdown before a game: countdown.mp3 has three short beeps (0, 1, 2 s) and a long one (3 s). */
-  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.4 },
-  countdownGo: { file: 'countdown.mp3', seek: 3, duration: 1.05, volume: 0.4 },
+  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.15 },
+  countdownGo: { file: 'countdown.mp3', seek: 3, duration: 1.05, volume: 0.14 },
 } satisfies Record<string, { file: string; seek: number; volume: number; duration?: number }>;
 
 export type SoundName = keyof typeof SOUNDS;

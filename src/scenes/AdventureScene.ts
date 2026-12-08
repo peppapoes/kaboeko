@@ -63,17 +63,17 @@ const PATH = 'assets/minigame-adventure/';
  */
 const SOUND = {
   /** The boat bumps into a rock, the whale or the crocodile. */
-  crash: { key: 'av-sound-crash', file: 'sounds/boatcrash.mp3', volume: 0.6, seek: 0 },
+  crash: { key: 'av-sound-crash', file: 'sounds/boatcrash.mp3', volume: 0.36, seek: 0 },
   /** Water splashes into the boat. */
-  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 0.6, seek: 0.1 },
+  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 1.6, seek: 0.1 },
   /** Player 1 starts scooping water with the bucket. */
-  scoop: { key: 'av-sound-scoop', file: 'sounds/waterinbucket.mp3', volume: 0.7, seek: 0.05 },
+  scoop: { key: 'av-sound-scoop', file: 'sounds/waterinbucket.mp3', volume: 1.1, seek: 0.05 },
   /** The whale shows up (quiet recording, starts after 0.5 s). */
-  whale: { key: 'av-sound-whale', file: 'sounds/whale.mp3', volume: 1.5, seek: 0.5 },
+  whale: { key: 'av-sound-whale', file: 'sounds/whale.mp3', volume: 1.15, seek: 0.5 },
   /** The crocodile shows up: tick-tock (stops when it is gone). */
-  clock: { key: 'av-sound-clock', file: 'sounds/clock.mp3', volume: 0.5, seek: 0 },
+  clock: { key: 'av-sound-clock', file: 'sounds/clock.mp3', volume: 0.9, seek: 0 },
   /** The treasure chest opens (quiet recording). */
-  chest: { key: 'av-sound-chest', file: 'sounds/chestopen.mp3', volume: 2.5, seek: 0 },
+  chest: { key: 'av-sound-chest', file: 'sounds/chestopen.mp3', volume: 3.85, seek: 0 },
 };
 /** Which obstacle makes which sound when it shows up. */
 const OBSTACLE_SOUND: Record<string, keyof typeof SOUND> = { 'av-whale': 'whale', 'av-croc': 'clock' };
