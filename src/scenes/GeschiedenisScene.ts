@@ -170,6 +170,17 @@ const PRACTICE = {
  * then "Start!" and the game starts. Times in ms.
  */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
+/**
+ * Whose turn it is, in the style of the countdown (white). When the game starts it
+ * is player 1's turn (player 2's hand goes away), so say so; the first time it is player 2's turn,
+ * say that too (only the first time: then they know how it goes). `time` = how long it stays (ms).
+ */
+const TURN_MESSAGE = {
+  p1: { text: 'Speler 1, jij start!', y: 510 },
+  p2: { text: 'Speler 2, jouw beurt!', y: 160 },
+  fontSize: 130,
+  time: 2000,
+};
 const FONT = 'Oswald';
 /** How far (degrees) the cards lean towards the outside of the screen. */
 const CARD_LEAN = 5;
@@ -315,6 +326,8 @@ export class GeschiedenisScene extends Scene {
   private seenCard = { pickUp: false, place: false };
   /** Scene time of the last movement or click (for the idle hint). */
   private lastActivity = 0;
+  /** Has "Speler 2, jouw beurt!" been shown yet (only the first time it is player 2's turn)? */
+  private player2TurnShown = false;
 
   private titleObjects: GameObjects.Image[] = [];
   /** The headers and step pills of the intro (they sink away when the game starts). */
@@ -405,6 +418,7 @@ export class GeschiedenisScene extends Scene {
     this.progress = undefined;
     this.signs = [];
     this.seenCard = { pickUp: false, place: false };
+    this.player2TurnShown = false;
     this.lastActivity = this.time.now;
     this.titleObjects = [];
     this.introObjects = [];
@@ -996,6 +1010,34 @@ export class GeschiedenisScene extends Scene {
       this.setTool('trowel');
       this.state = 'dig';
       this.lastActivity = this.time.now;
+      this.showTurnMessage('p1');
+    });
+  }
+
+  /** "Speler 1, jij start!" / "Speler 2, jouw beurt!": pops up like the countdown, stays a moment, then fades away. */
+  private showTurnMessage(player: 'p1' | 'p2') {
+    const message = TURN_MESSAGE[player];
+    const text = this.add
+      .text(GAME_WIDTH / 2, message.y, message.text, {
+        fontFamily: FONT,
+        fontStyle: '700',
+        fontSize: `${TURN_MESSAGE.fontSize}px`,
+        color: '#FFFFFF',
+        resolution: RENDER_SCALE,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.card)
+      // The same shadow as the countdown.
+      .setShadow(0, 6, 'rgba(3, 49, 78, 0.45)', 12)
+      .setAngle(-3);
+    this.tweens.add({ targets: text, scale: { from: 0.3, to: 1 }, duration: 350, ease: 'Back.Out' });
+    this.tweens.add({
+      targets: text,
+      alpha: 0,
+      scale: 1.15,
+      delay: TURN_MESSAGE.time - 300,
+      duration: 300,
+      onComplete: () => text.destroy(),
     });
   }
 
@@ -1311,6 +1353,11 @@ export class GeschiedenisScene extends Scene {
       onComplete: () => {
         this.state = 'clean';
         this.setTool('brush');
+        // The first time it is player 2's turn: say so.
+        if (!this.player2TurnShown) {
+          this.player2TurnShown = true;
+          this.showTurnMessage('p2');
+        }
         this.showProgress(GAME_WIDTH / 2, PROGRESS_BAR.cleanY, PROGRESS_BAR.cleanWidth, PROGRESS_COLOR.clean);
       },
     });
