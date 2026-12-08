@@ -1,8 +1,13 @@
 /*
  * The error screen: a card over the whole game when something is wrong with the controllers
- * (see controllerWatch.ts for when). It says what is wrong and, step by step, how to fix it,
- * for the people at the stand (Boektopia). HTML outside Phaser, like ControllerUI.
+ * (see controllerWatch.ts for when). On top, big, a message for the players: something went
+ * wrong and someone from Boektopia is coming. Below, smaller, for that person: what is wrong
+ * and, step by step, how to fix it. HTML outside Phaser, like ControllerUI.
  */
+
+/** What the players read, whatever the problem is. */
+const PLAYER_TITLE = 'Sorry, beste lezertjes!';
+const PLAYER_LEAD = 'Er is iets misgelopen. Een medewerker van Boektopia komt er zo dadelijk aan.';
 
 import { UI_ATTRIBUTE } from './ControllerUI';
 
@@ -35,6 +40,9 @@ const ICONS = {
   browser: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
     <rect x="5" y="8" width="38" height="32" rx="4"/><path d="M5 17h38"/><circle cx="11" cy="12.5" r="0.5"/><circle cx="16" cy="12.5" r="0.5"/>
     <path d="M19 26l10 8M29 26l-10 8"/></svg>`,
+  // An open book, for the players.
+  book: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 13c-4-3-10-4-17-3v26c7-1 13 0 17 3 4-3 10-4 17-3V10c-7-1-13 0-17 3z"/><path d="M24 13v26"/></svg>`,
   check: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M12 25l8 8 16-17"/></svg>`,
 };
@@ -102,7 +110,26 @@ const STYLE = `
   .kb-error-dev { width: 100%; font-size: 0.85em; opacity: 0.6; }
   .kb-error.solved .kb-error-icon { background: ${GREEN}; }
   .kb-error.solved h1 { color: ${GREEN}; }
-  .kb-error.solved ol, .kb-error.solved .kb-error-action, .kb-error.solved .kb-error-foot { display: none; }
+  .kb-error.solved .kb-error-staff { display: none; }
+  /* The part for the person from Boektopia: smaller, under a dashed line. */
+  .kb-error-staff {
+    margin-top: clamp(20px, 3.5vmin, 40px); padding-top: clamp(14px, 2.5vmin, 26px);
+    border-top: 2px dashed rgba(43, 33, 24, 0.25); font-size: 0.82em;
+  }
+  .kb-error-staff-label {
+    margin: 0 0 0.6em; font: 600 0.85em/1 Oswald, sans-serif; letter-spacing: 0.08em;
+    text-transform: uppercase; color: rgba(43, 33, 24, 0.6);
+  }
+  .kb-error-staff-head { display: flex; gap: 0.8em; align-items: center; }
+  .kb-error-staff-icon {
+    flex: none; width: 2.6em; aspect-ratio: 1; border-radius: 50%;
+    display: grid; place-items: center; color: #fff; background: ${RED};
+  }
+  .kb-error-staff-icon svg { width: 58%; height: 58%; }
+  .kb-error h2 { margin: 0; font: 700 1.35em/1.15 Oswald, sans-serif; color: ${RED}; }
+  .kb-error-staff-lead { margin: 0.2em 0 0; }
+  .kb-error-staff ol { margin-top: 1em; }
+  .kb-error-staff .kb-error-foot { margin-top: 1.2em; }
 `;
 
 export class ErrorScreen {
@@ -139,20 +166,32 @@ export class ErrorScreen {
 
     this.card.innerHTML = `
       <div class="kb-error-head">
-        <div class="kb-error-icon">${ICONS[problem.icon]}</div>
+        <div class="kb-error-icon">${ICONS.book}</div>
         <div>
           <h1></h1>
           <p class="kb-error-lead"></p>
         </div>
       </div>
-      <ol>${problem.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
-      <div class="kb-error-foot">
-        <span class="kb-error-live">Het spel blijft zoeken. Dit scherm verdwijnt vanzelf zodra alles weer werkt.</span>
-        <span>Lukt het niet? Geef deze code aan het Kaboeko-team: <span class="kb-error-code">${problem.code}</span></span>
-        <span class="kb-error-dev">Testen zonder controllers? Druk op Esc.</span>
-      </div>`;
-    this.card.querySelector('h1')!.textContent = problem.title;
-    this.card.querySelector('.kb-error-lead')!.textContent = problem.lead;
+      <section class="kb-error-staff">
+        <p class="kb-error-staff-label">Voor de medewerker</p>
+        <div class="kb-error-staff-head">
+          <div class="kb-error-staff-icon">${ICONS[problem.icon]}</div>
+          <div>
+            <h2></h2>
+            <p class="kb-error-staff-lead"></p>
+          </div>
+        </div>
+        <ol>${problem.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
+        <div class="kb-error-foot">
+          <span class="kb-error-live">Het spel blijft zoeken. Dit scherm verdwijnt vanzelf zodra alles weer werkt.</span>
+          <span>Lukt het niet? Geef deze code aan het Kaboeko-team: <span class="kb-error-code">${problem.code}</span></span>
+          <span class="kb-error-dev">Testen zonder controllers? Druk op Esc.</span>
+        </div>
+      </section>`;
+    this.card.querySelector('h1')!.textContent = PLAYER_TITLE;
+    this.card.querySelector('.kb-error-lead')!.textContent = PLAYER_LEAD;
+    this.card.querySelector('h2')!.textContent = problem.title;
+    this.card.querySelector('.kb-error-staff-lead')!.textContent = problem.lead;
     if (problem.action) {
       const button = document.createElement('button');
       button.className = 'kb-error-action';
@@ -170,7 +209,7 @@ export class ErrorScreen {
     this.root.classList.add('solved');
     this.card.querySelector('.kb-error-icon')!.innerHTML = ICONS.check;
     this.card.querySelector('h1')!.textContent = 'Alles werkt weer!';
-    this.card.querySelector('.kb-error-lead')!.textContent = 'Het spel gaat verder.';
+    this.card.querySelector('.kb-error-lead')!.textContent = 'Jullie kunnen verder spelen.';
     this.hideTimer = window.setTimeout(() => {
       this.root.classList.remove('show');
       then();

@@ -1,3 +1,4 @@
+import { playSound } from '../sounds';
 import { GameObjects, Geom, Input, Math as PMath, Scene, Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
@@ -539,6 +540,7 @@ export class DetectiveScene extends Scene {
       .on('pointerup', (_p: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         // Don't let this click also count as "the button".
         event.stopPropagation();
+        playSound(this, 'click');
         // Fade to black, then back to the genre choice in the menu (without the title screen).
         this.input.enabled = false;
         this.cameras.main.fadeOut(400, 0, 0, 0);
@@ -944,6 +946,9 @@ export class DetectiveScene extends Scene {
       const time = isNumber ? COUNTDOWN.numberTime : COUNTDOWN.readyTime;
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
             fontFamily: FONT,

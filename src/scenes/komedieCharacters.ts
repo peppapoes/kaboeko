@@ -7,6 +7,8 @@
  *  - sign:      wooden sign at the top: "Wie zegt deze quote?" + the quote, WITHOUT the name.
  *  - quoteCard: the big speech bubble shown after a hit: the quote WITH the name.
  *  - audio:     optional sound file (e.g. 'lambik.mp3'), played after a hit.
+ *  - audioPart: optional, only play this part of the sound: from start to end (seconds in the file).
+ *  - audioVolume: optional, how loud (1 = the file itself, more = louder; for a quiet recording).
  *
  * A character with `enabled: false` is never picked (e.g. while its art is missing).
  * If an image is missing anyway, the game shows a placeholder instead.
@@ -34,6 +36,8 @@ export interface ComedyCharacter {
   sign: string;
   quoteCard: string;
   audio?: string;
+  audioPart?: { start: number; end: number };
+  audioVolume?: number;
   movement: Movement;
   /** Height on screen, in game pixels (the screen is 1920 x 1280). */
   height: number;
@@ -49,6 +53,8 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/lambik.svg',
     sign: 'signs/sign-lambik.svg',
     quoteCard: 'quotes/quote-lambik.svg',
+    audio: 'sounds/miljaar-lambik.mp3',
+    audioPart: { start: 0.15, end: 1.1 },
     movement: 'bounce',
     height: 430,
     enabled: true,
@@ -61,6 +67,8 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/theo.svg',
     sign: 'signs/sign-theo.svg',
     quoteCard: 'quotes/quote-theo.svg',
+    audio: 'sounds/zoo-wee-mama.mp3',
+    audioPart: { start: 0.85, end: 2.6 },
     movement: 'ball',
     height: 330,
     enabled: true,
@@ -73,6 +81,11 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/kapitein-onderbroek.svg',
     sign: 'signs/sign-kapitein.svg',
     quoteCard: 'quotes/quote-kapitein.svg',
+    audio: 'sounds/captain-underpants-tra-la-laaa-voice-line-made-with-Voicemod.mp3',
+    // After 2.2 s only noise is left.
+    audioPart: { start: 0, end: 2.25 },
+    // The recording is about 3x quieter than the others.
+    audioVolume: 2.5,
     movement: 'cannon',
     height: 250,
     enabled: true,
@@ -85,6 +98,7 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/timon.svg',
     sign: 'signs/sign-timon.svg',
     quoteCard: 'quotes/quote-timon.svg',
+    audio: 'sounds/MaStobbe-timonVerbeeck.mp3',
     movement: 'swing',
     height: 260,
     enabled: true,

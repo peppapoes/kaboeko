@@ -1,3 +1,4 @@
+import { playSound } from '../sounds';
 import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
@@ -356,6 +357,8 @@ export class KomedieScene extends Scene {
     this.load.image('km-label-p1', 'assets/general/player1.png');
     this.load.image('km-label-p2', 'assets/general/player2.png');
     svg('km-splash', 'effects/splash.svg');
+    this.load.audio('km-splash-sound', PATH + SPLASH_SOUND.file);
+    this.load.audio('km-pop-sound', PATH + POP_SOUND.file);
     svg('km-ball', 'props/bal.svg');
     svg('km-swing', 'props/swing.svg');
     svg('km-cannon', 'props/canon.svg');
@@ -464,6 +467,7 @@ export class KomedieScene extends Scene {
       .on('pointerup', (_p: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         // Don't let this click also count as "the button".
         event.stopPropagation();
+        playSound(this, 'click');
         // Fade to black, then back to the genre choice in the menu (without the title screen).
         this.input.enabled = false;
         this.state = 'busy';
@@ -692,6 +696,9 @@ export class KomedieScene extends Scene {
       const time = isNumber ? COUNTDOWN.numberTime : COUNTDOWN.readyTime;
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
             fontFamily: FONT,
@@ -1349,7 +1356,9 @@ export class KomedieScene extends Scene {
     puff.setScale(puffScale * 0.4);
     this.tweens.add({ targets: puff, scale: puffScale, duration: 220, ease: 'Back.Out' });
     this.tweens.add({ targets: puff, alpha: 0, scale: puffScale * 1.15, delay: 450, duration: 500, onComplete: () => puff.destroy() });
-    this.splash(center.x, center.y);
+    // The balloon that hit it already made its splash sound: now the pop.
+    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: POP_SOUND.volume });
+    this.splash(center.x, center.y, false);
 
     // A character already hit (in the spotlight or falling out) doesn't need to fall any more.
     if (actor.state !== 'free') return;
@@ -1413,7 +1422,9 @@ export class KomedieScene extends Scene {
     if (mark) this.tweens.add({ targets: mark, scale: 0, duration: 200, onComplete: () => mark.destroy() });
   }
 
-  private splash(x: number, y: number) {
+  private splash(x: number, y: number, sound = true) {
+    // A little higher or lower each time, so many splashes in a row don't sound the same.
+    if (sound) this.sound.play('km-splash-sound', { seek: SPLASH_SOUND.seek, volume: SPLASH_SOUND.volume, rate: PMath.FloatBetween(0.9, 1.1) });
     const splash = this.add.image(x, y, 'km-splash').setDepth(DEPTH.effects).setAngle(PMath.Between(0, 360));
     const scale = 170 / splash.width;
     splash.setScale(scale * 0.3);
@@ -1486,7 +1497,7 @@ export class KomedieScene extends Scene {
     const bubble = this.makeQuoteBubble(actor.def, SPOTLIGHT.x + b.dx, SPOTLIGHT.y + b.dy);
     bubble.setDepth(DEPTH.spotBubble).setAngle(b.angle);
     popIn(this, bubble, { delay: 300 });
-    if (this.cache.audio.exists(audioKey(actor.def))) this.sound.play(audioKey(actor.def));
+    this.playVoice(actor.def);
 
     // Then: the quote goes, the character tumbles out of the screen, the light comes back.
     this.time.delayedCall(CONFIG.REVEAL_TIME, () => {
@@ -1495,6 +1506,22 @@ export class KomedieScene extends Scene {
       this.tweens.add({ targets: dim, alpha: 0, delay: 300, duration: 400, onComplete: () => dim.destroy() });
     });
     this.time.delayedCall(CONFIG.REVEAL_TIME + CONFIG.NEXT_QUOTE_DELAY, () => this.nextQuote());
+  }
+
+  /** The character's sound (if it has one), or only the part set in audioPart. */
+  private playVoice(def: ComedyCharacter) {
+    const key = audioKey(def);
+    if (!this.cache.audio.exists(key)) return;
+    const volume = def.audioVolume ?? 1;
+    if (!def.audioPart) {
+      this.sound.play(key, { volume });
+      return;
+    }
+    const { start, end } = def.audioPart;
+    const sound = this.sound.add(key);
+    sound.addMarker({ name: 'part', start, duration: end - start, config: { volume } });
+    sound.once('complete', () => sound.destroy());
+    sound.play('part');
   }
 
   /** Take the body out of its container, at the same place on screen (whole again, not cut off). */
@@ -1562,6 +1589,8 @@ export class KomedieScene extends Scene {
     const cannon = this.cannon;
     if (!cannon) return;
     this.tweens.add({ targets: cannon, x: { from: CANNON.x - 30, to: CANNON.x }, angle: { from: -6, to: 0 }, duration: 350, ease: 'Quad.Out' });
+    // The same pop as Theo's ball, but softer (it comes back with every shot).
+    this.sound.play('km-pop-sound', { seek: POP_SOUND.seek, volume: CANNON_SOUND_VOLUME });
     const muzzle = this.muzzle();
     const smoke = this.add.image(muzzle.x + 40, muzzle.y - 30, 'km-smoke').setDepth(DEPTH.effects);
     const smokeScale = 260 / smoke.width;
@@ -1683,6 +1712,16 @@ export class KomedieScene extends Scene {
 const charKey = (def: ComedyCharacter) => `km-char-${def.id}`;
 const signKey = (def: ComedyCharacter) => `km-sign-${def.id}`;
 const quoteKey = (def: ComedyCharacter) => `km-quote-${def.id}`;
+/**
+ * The splash of a water balloon (also when the ball bursts). seek: start this far in (s), where the
+ * splash itself begins (the file has a short click before it). volume: softer than the characters' voices.
+ */
+const SPLASH_SOUND = { file: 'sounds/Splash-pixabay.mp3', seek: 0.12, volume: 0.5 };
+/** Theo's ball bursting. seek: the pop itself starts at 0.21 s in the file. The file is very loud: softer. */
+const POP_SOUND = { file: 'sounds/balloon-pixabay.mp3', seek: 0.2, volume: 0.5 };
+/** The cannon's bang (the same pop): how loud (0 = silent, 1 = the file itself). */
+const CANNON_SOUND_VOLUME = 0.2;
+
 const audioKey = (def: ComedyCharacter) => `km-audio-${def.id}`;
 
 function shuffle<T>(items: T[]): T[] {

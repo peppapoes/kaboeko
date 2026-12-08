@@ -16,13 +16,13 @@ interface Track {
 
 export const MUSIC = {
   /** From choosing a genre until the tutorial is done. */
-  tutorial: { file: `${SOUND}general/bg/menu/leberch-fun-kids-355584.mp3`, volume: 0.3 },
-  menu: { file: `${SOUND}general/bg/menu/leberch-fun-time-355594.mp3`, volume: 0.3 },
-  history: { file: `${SOUND}history/bg/whatssmooth-the-cheetah-under-orion-543082.mp3`, volume: 0.3 },
-  detective: { file: `${SOUND}detective/bg/music_for_creators-comedy-detective-127185.mp3`, volume: 0.3 },
-  humor: { file: `${SOUND}humor/bg/aberrantrealities-a-circus-purpose-303943.mp3`, volume: 0.3 },
-  fantasy: { file: `${SOUND}fantasy/bg/noctryx-disappointing-dark-scary-418346.mp3`, volume: 0.3 },
-  adventure: { file: `${SOUND}adventure/bg/ebunny-pirate-jolly-roger-loop-369969.mp3`, volume: 0.3 },
+  tutorial: { file: `${SOUND}general/bg/menu/leberch-fun-kids-355584.mp3`, volume: 0.15 },
+  menu: { file: `${SOUND}general/bg/menu/leberch-fun-time-355594.mp3`, volume: 0.15 },
+  history: { file: `${SOUND}history/bg/whatssmooth-the-cheetah-under-orion-543082.mp3`, volume: 0.15 },
+  detective: { file: `${SOUND}detective/bg/music_for_creators-comedy-detective-127185.mp3`, volume: 0.15 },
+  humor: { file: `${SOUND}humor/bg/aberrantrealities-a-circus-purpose-303943.mp3`, volume: 0.15 },
+  fantasy: { file: `${SOUND}fantasy/bg/noctryx-disappointing-dark-scary-418346.mp3`, volume: 0.15 },
+  adventure: { file: `${SOUND}adventure/bg/ebunny-pirate-jolly-roger-loop-369969.mp3`, volume: 0.15 },
 } satisfies Record<string, Track>;
 
 /** The fanfare when the book is found: plays once, on its own. */

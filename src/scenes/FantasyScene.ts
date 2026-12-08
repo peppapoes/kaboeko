@@ -1,3 +1,4 @@
+import { playSound } from '../sounds';
 import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
@@ -521,6 +522,7 @@ export class FantasyScene extends Scene {
       .on('pointerup', (_pointer: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         // Don't let this click also count as "the button".
         event.stopPropagation();
+        playSound(this, 'click');
         // Fade to black, then back to the genre choice in the menu (without the title screen).
         this.input.enabled = false;
         this.cameras.main.fadeOut(400, 0, 0, 0);
@@ -880,6 +882,9 @@ export class FantasyScene extends Scene {
       // The game starts when "Start!" goes away.
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
             fontFamily: 'Oswald',

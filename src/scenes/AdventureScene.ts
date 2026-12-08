@@ -1,4 +1,5 @@
-import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
+import { playSound } from '../sounds';
+import { GameObjects, Input, Math as PMath, Scene, type Sound, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
 import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
@@ -55,6 +56,27 @@ import {
  */
 
 const PATH = 'assets/minigame-adventure/';
+
+/**
+ * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
+ * sound itself starts in the file (seconds).
+ */
+const SOUND = {
+  /** The boat bumps into a rock, the whale or the crocodile. */
+  crash: { key: 'av-sound-crash', file: 'sounds/boatcrash.mp3', volume: 0.6, seek: 0 },
+  /** Water splashes into the boat. */
+  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 0.6, seek: 0.1 },
+  /** Player 1 starts scooping water with the bucket. */
+  scoop: { key: 'av-sound-scoop', file: 'sounds/waterinbucket.mp3', volume: 0.7, seek: 0.05 },
+  /** The whale shows up (quiet recording, starts after 0.5 s). */
+  whale: { key: 'av-sound-whale', file: 'sounds/whale.mp3', volume: 1.5, seek: 0.5 },
+  /** The crocodile shows up: tick-tock (stops when it is gone). */
+  clock: { key: 'av-sound-clock', file: 'sounds/clock.mp3', volume: 0.5, seek: 0 },
+  /** The treasure chest opens (quiet recording). */
+  chest: { key: 'av-sound-chest', file: 'sounds/chestopen.mp3', volume: 2.5, seek: 0 },
+};
+/** Which obstacle makes which sound when it shows up. */
+const OBSTACLE_SOUND: Record<string, keyof typeof SOUND> = { 'av-whale': 'whale', 'av-croc': 'clock' };
 
 // ---------------------------------------------------------------------------
 // Tuning: change these to make the game easier or harder
@@ -333,6 +355,8 @@ interface Obstacle {
   p: number;
   /** Has it reached the boat? (Then it can't hit any more.) */
   passed: boolean;
+  /** Its sound while it is on screen (the whale, the crocodile's clock). */
+  sound?: Sound.BaseSound;
 }
 
 interface Puddle {
@@ -456,6 +480,7 @@ export class AdventureScene extends Scene {
 
   preload() {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: loadScale(key) });
+    for (const sound of Object.values(SOUND)) this.load.audio(sound.key, PATH + sound.file);
     svg('av-boat', 'controllers/boot.svg');
     svg('av-island', 'background/eiland.svg');
     svg('av-cloud1', 'background/wolk01.svg');
@@ -622,6 +647,7 @@ export class AdventureScene extends Scene {
       .on('pointerup', (_p: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         // Don't let this click also count as "the button".
         event.stopPropagation();
+        playSound(this, 'click');
         // Fade to black, then back to the genre choice in the menu (without the title screen).
         this.input.enabled = false;
         if (MENU_STATES.includes(this.state)) this.state = 'leaving';
@@ -935,6 +961,9 @@ export class AdventureScene extends Scene {
       // The game starts when "Start!" goes away.
       if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
       this.time.delayedCall(delay, () => {
+        // A beep with every number, a long one with "Start!" (see sounds.ts).
+        if (isNumber) playSound(this, 'countdownBeep');
+        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
         if (this.state === 'leaving') return;
         const text = this.add
           .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
@@ -1058,7 +1087,9 @@ export class AdventureScene extends Scene {
         ? PMath.Between(-O.aheadRange, O.aheadRange)
         : (Math.random() < 0.5 ? -1 : 1) * PMath.Between(...O.sideRange);
     const image = this.add.image(0, -2000, def.key).setOrigin(def.originX, def.originY);
-    this.obstacles.push({ def, image, wave, x: this.boatX + offset, p: this.sea.progress(wave), passed: false });
+    const soundName = OBSTACLE_SOUND[def.key];
+    const sound = soundName ? this.startSound(soundName) : undefined;
+    this.obstacles.push({ def, image, wave, x: this.boatX + offset, p: this.sea.progress(wave), passed: false, sound });
   }
 
   private updateObstacles() {
@@ -1098,12 +1129,14 @@ export class AdventureScene extends Scene {
     this.obstacles = this.obstacles.filter((obstacle) => {
       if (obstacle.p < GONE_P) return true;
       obstacle.image.destroy();
+      obstacle.sound?.destroy();
       return false;
     });
   }
 
   /** The boat bumps into something: it shakes, and extra water splashes in. */
   private hit(obstacle: Obstacle) {
+    this.playSound('crash');
     this.jolt = 1;
     this.cameras.main.shake(250, 0.004);
     const x = keepOffSides(GAME_WIDTH / 2 + (obstacle.x - this.boatX));
@@ -1141,6 +1174,23 @@ export class AdventureScene extends Scene {
   }
 
   /** Water splashes over the railing and leaves a puddle on the deck. */
+  /** Play one of this game's sounds once (see SOUND). */
+  private playSound(name: keyof typeof SOUND) {
+    const { key, volume, seek } = SOUND[name];
+    if (this.cache.audio.exists(key)) this.sound.play(key, { volume, seek });
+  }
+
+  /** Start a sound that can be stopped (destroy) earlier; it also stops when leaving the scene. */
+  private startSound(name: keyof typeof SOUND): Sound.BaseSound | undefined {
+    const { key, volume, seek } = SOUND[name];
+    if (!this.cache.audio.exists(key)) return undefined;
+    const sound = this.sound.add(key, { volume });
+    sound.play({ seek });
+    sound.once('complete', () => sound.destroy());
+    this.events.once('shutdown', () => sound.destroy());
+    return sound;
+  }
+
   private splashIn(side?: 'left' | 'right') {
     if (this.waterAmount() >= CONFIG.WATER.maxBuckets) return;
 
@@ -1165,6 +1215,7 @@ export class AdventureScene extends Scene {
     const fromLeft = spot.x < GAME_WIDTH / 2;
     const startX = keepOffSides(spot.x + (fromLeft ? -230 : 230));
     const landX = keepOffSides(spot.x);
+    this.playSound('waterIn');
     const splash = this.add
       .image(startX, railY(startX) + this.boatOffset() + 40 - CONFIG.WATER.splashLift, PMath.RND.pick(['av-splash1', 'av-splash2']))
       .setFlipX(fromLeft)
@@ -1247,6 +1298,8 @@ export class AdventureScene extends Scene {
         ? undefined
         : this.puddles.find((p) => p.buckets > 0 && isOn(PUDDLE_SPOTS[p.spot].x, PUDDLE_SPOTS[p.spot].y + this.boatOffset()));
       if (puddle || (inTutorial && isOn(PRACTICE.puddle.x, PRACTICE.puddle.y))) {
+        // The scoop sound when they start scooping.
+        if (this.filling === 0) this.playSound('scoop');
         this.filling += dt * 1000;
         // Scooping.
         angle = Math.sin(this.time0 * 18) * 14;
@@ -1594,6 +1647,7 @@ export class AdventureScene extends Scene {
     const island = this.island;
     if (!chest || !island) return;
     this.state = 'opening';
+    this.playSound('chest');
     // The game is won: the celebration starts right away.
     playEndSound(this);
 

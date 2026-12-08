@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
 import { inputManager } from './input/InputManager';
+import { playSound, preloadSounds } from './sounds';
 
 /*
  * The open book at the end of every minigame: four book recommendations, with
@@ -104,6 +105,8 @@ export function preloadBookPages(scene: Scene, pages: BookPages) {
   });
   // encodeURI: file names may have spaces in them.
   for (const book of pages.books) scene.load.image(book.key, encodeURI(book.file));
+  // The book's sound, and the click of the buttons.
+  preloadSounds(scene);
 }
 
 /**
@@ -134,6 +137,7 @@ export async function showBookPages(scene: Scene, pages: BookPages, depth: numbe
   });
 
   // The book pops open...
+  playSound(scene, 'bookOpen');
   book.setScale(0.6).setAlpha(0);
   scene.tweens.add({ targets: book, alpha: 1, duration: 300 });
   scene.tweens.add({ targets: book, scale: 1, duration: 600, ease: 'Back.Out' });
@@ -333,6 +337,7 @@ export async function addEndButton(scene: Scene, depth: number, backButton?: Gam
     .on('pointerup', (_pointer: unknown, _x: number, _y: number, event?: { stopPropagation(): void }) => {
       // Don't let this click also count as a click in the game.
       event?.stopPropagation();
+      if (!left && scene.input.enabled) playSound(scene, 'click');
       leave();
     });
 
