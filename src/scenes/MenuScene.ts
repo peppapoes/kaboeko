@@ -5,7 +5,7 @@ import { dropIn, popIn, riseIn, stopSway, sway, swing } from '../puppet';
 import { inputManager } from '../input/InputManager';
 import { addHandImage, PlayerPointers } from '../playerPointers';
 import { loadSvgParts } from '../svgParts';
-import { addPressButtonText } from '../ui';
+import { addPressButtonText, preloadPressButtonIcons } from '../ui';
 import { playMusic, preloadMusic } from '../music';
 
 /*
@@ -148,6 +148,7 @@ export class MenuScene extends Scene {
     GENRES.forEach((genre) => svg(genre.key, genre.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
+    preloadPressButtonIcons(this);
     PlayerPointers.preload(this);
     preloadSounds(this);
     preloadMusic(this, 'menu');
