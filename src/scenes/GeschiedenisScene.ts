@@ -71,9 +71,9 @@ const MIN_DISTANCE_FROM_TROWEL = 350;
 /** How close (px) the trowel has to be to a find to dig it up. */
 const DIG_RADIUS = 180;
 /** How far (px) the trowel has to move near a find before it is dug up. */
-const DIG_EFFORT = 1400;
+const DIG_EFFORT = 1750;
 /** Same for the joke finds (sock, poop): much less, about three strokes, so they don't take much energy. */
-const FAKE_DIG_EFFORT = 600;
+const FAKE_DIG_EFFORT = 700;
 /** Size of a find while it is in the sand. */
 const BURIED_SIZE = 260;
 /** Size of a find while it is being cleaned. */
@@ -84,8 +84,10 @@ const DUST_PER_FIND = 4;
 const DUST_SIZE = 210;
 /** Dust spots stay at least this far apart (center to center), so they don't clump together. */
 const DUST_MIN_DISTANCE = 190;
-/** How far (px) the brush has to move over a dust spot to remove it. */
-const BRUSH_EFFORT = 700;
+/** How far (px) the brush has to move over the object to clean it. All dust spots fade together. */
+const BRUSH_EFFORT = 3000;
+/** A dust spot never gets fainter than this while it is being brushed (so it stays visible), then it pops away. */
+const DUST_MIN_ALPHA = 0.1;
 /**
  * The little bar that shows how far digging or brushing is, so the players see when
  * it's almost done (like the witch's health bar in fantasy, but with a white rim).
@@ -150,8 +152,8 @@ const INTRO_SIGN = { key: 'gs-intro-sign', file: 'tutorial/sign.svg', x: 955, y:
  */
 const PRACTICE = {
   coin: { 1: { x: 420, y: 685 }, 2: { x: 1440, y: 690 }, width: 310 },
-  sand: { width: 350, radius: 175, effort: 900, barOffsetY: -195 },
-  dust: { count: 3, size: 115, radius: 80, effort: 450, barOffsetY: -195 },
+  sand: { width: 350, radius: 175, effort: DIG_EFFORT, barOffsetY: -195 },
+  dust: { count: 3, size: 115, radius: 80, effort: BRUSH_EFFORT, barOffsetY: -195 },
   objectSign: { x: 1705, y: 947, width: 437, angle: -3, hole: { x: 186 / 488, y: 121 / 252 }, coinWidth: 100 },
   heading: { 1: 'Graaf de schatten op', 2: 'Veeg de schatten af' },
   /** Where the step pills would like to be. */
@@ -806,14 +808,12 @@ export class GeschiedenisScene extends Scene {
   private brushPractice(practice: Practice, moved: number) {
     const { coin2 } = practice;
     if (practice.step[2] !== 'brush' || moved === 0) return;
+    // Brushing anywhere over the coin makes all the dust spots fade together.
+    if (PMath.Distance.Between(this.brush.x, this.brush.y, coin2.x, coin2.y) > PRACTICE.coin.width / 2) return;
+    this.brushSound.poke();
     for (const spot of practice.dust) {
-      const x = coin2.x + spot.image.x;
-      const y = coin2.y + spot.image.y;
-      if (PMath.Distance.Between(this.brush.x, this.brush.y, x, y) > PRACTICE.dust.radius) continue;
-      this.brushSound.poke();
       spot.dirt -= moved;
-      spot.image.setAlpha(Math.max(spot.dirt / PRACTICE.dust.effort, 0));
-      if (spot.dirt <= 0) spot.image.destroy();
+      this.fadeDust(spot, PRACTICE.dust.effort);
     }
     practice.dust = practice.dust.filter((spot) => spot.dirt > 0);
 
@@ -1374,17 +1374,14 @@ export class GeschiedenisScene extends Scene {
   private brushAt(x: number, y: number, moved: number) {
     const find = this.active;
     if (!find) return;
-    const { container } = find;
+
+    // Brushing anywhere over the object makes all its dust spots fade together.
+    if (find.dust.length === 0 || !find.item.getBounds().contains(x, y)) return;
+    if (moved > 0) this.brushSound.poke();
 
     for (const spot of find.dust) {
-      const spotX = container.x + spot.image.x * container.scale;
-      const spotY = container.y + spot.image.y * container.scale;
-      if (PMath.Distance.Between(x, y, spotX, spotY) > (DUST_SIZE / 2) * container.scale) continue;
-      if (moved > 0) this.brushSound.poke();
-
       spot.dirt -= moved;
-      spot.image.setAlpha(Math.max(spot.dirt / BRUSH_EFFORT, 0));
-      if (spot.dirt <= 0) spot.image.destroy();
+      this.fadeDust(spot, BRUSH_EFFORT);
     }
     find.dust = find.dust.filter((spot) => spot.dirt > 0);
 
@@ -1393,6 +1390,16 @@ export class GeschiedenisScene extends Scene {
     this.drawProgress(1 - dirtLeft / (DUST_PER_FIND * BRUSH_EFFORT));
 
     if (find.dust.length === 0) this.finishCleaning(find);
+  }
+
+  /** A dust spot fades to DUST_MIN_ALPHA while it is brushed, then quickly fades out and is removed. */
+  private fadeDust(spot: { image: GameObjects.Image; dirt: number }, effort: number) {
+    if (spot.dirt > 0) {
+      spot.image.setAlpha(DUST_MIN_ALPHA + (1 - DUST_MIN_ALPHA) * (spot.dirt / effort));
+      return;
+    }
+    const { image } = spot;
+    this.tweens.add({ targets: image, alpha: 0, scale: image.scale * 0.8, duration: 200, onComplete: () => image.destroy() });
   }
 
   private finishCleaning(find: Find) {

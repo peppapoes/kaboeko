@@ -13,9 +13,9 @@ import type { Scene, Sound } from 'phaser';
 const SOUNDS = {
   /**
    * Feedback when someone clicks a button: a book in the menu (every player's click), a back button,
-   * "Terug naar start", a suspect in Detective. Not for the clicks while playing. The click is at 0.75 s.
+   * "Terug naar start", a suspect in Detective. Not for the clicks while playing.
    */
-  click: { file: 'click2.m4a', seek: 0.73, duration: 0.2, volume: 1.1 },
+  click: { file: 'click.mp3', seek: 0, volume: 1 },
   /** The book with the recommendations opens at the end of a game. */
   bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 11 },
   /** The countdown before a game: countdown.mp3 has three short beeps (0, 1, 2 s) and a long one (3 s). */

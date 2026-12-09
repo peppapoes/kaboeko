@@ -194,7 +194,7 @@ const WITCH_POSE_TIME = { attack: 700, hit: 800 };
 /** How much health the witch loses per hit. */
 const DAMAGE = { bounce: 10, spell: 12 };
 /** How much health the witch gets back when an attack is not caught with the umbrella. */
-const HEAL_ON_MISS = 8;
+const HEAL_ON_MISS = 6;
 
 /**
  * The witch's health bar, with a heart in front, right above her head.
@@ -229,7 +229,7 @@ const ATTACK = {
    * When the attack arrives, the open umbrella has to be on the circle: at most
    * this far (px) from its middle. Only then it bounces back (not earlier in the air).
    */
-  blockRadius: 150,
+  blockRadius: 220,
   /** After bouncing an attack back, the umbrella closes by itself after this many ms. */
   closeAfterBounce: 600,
   monkeySize: 230,
@@ -252,7 +252,7 @@ const SPELL = {
   /** Distance between the dots of the movement. */
   dotSpacing: 42,
   /** How close (px) the tip of the wand has to come to a dot: bigger = easier. */
-  hitRadius: 75,
+  hitRadius: 115,
 };
 /** The players' colours: player 1 (umbrella) blue, player 2 (wand, spells) red. */
 const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
@@ -1511,8 +1511,8 @@ export class FantasyScene extends Scene {
    * A pulsing blue circle on the floor: where player 1 has to hold the umbrella.
    * In player 1's colour, with a white border (like the stickers) so it stands out on the dark floor.
    */
-  private drawLandingCircle(x: number, y: number, size = 1): GameObjects.Graphics {
-    const [w, h] = [220 * size, 90 * size];
+  private drawLandingCircle(x: number, y: number, size = 1.05): GameObjects.Graphics {
+    const [w, h] = [286 * size, 117 * size];
     const circle = this.add
       .graphics()
       .setPosition(x, y)
