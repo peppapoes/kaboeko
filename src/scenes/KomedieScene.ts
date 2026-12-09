@@ -57,14 +57,14 @@ export const CONFIG = {
   /** After this many ms without a correct hit, the right character starts to wiggle and glow. */
   HINT_DELAY: 8000,
   /** A player can throw again after this many ms. */
-  THROW_COOLDOWN: 400,
+  THROW_COOLDOWN: 250,
   /** How long a balloon flies (ms), and how high its arc goes (game pixels). */
   BALLOON_FLIGHT_TIME: 300,
   BALLOON_ARC_HEIGHT: 120,
   /** Balloon size at the end of its flight (it starts at the size of the waiting balloon, and shrinks: further away). */
   BALLOON_END_WIDTH: 70,
   /** Extra room around each character that still counts as a hit (game pixels). */
-  HITBOX_PADDING: 30,
+  HITBOX_PADDING: 100,
   /**
    * Both players must hit the right character, not at the same moment but within this many ms of each other.
    * (Only while two players play: with just the mouse, one hit is enough.)
@@ -79,22 +79,22 @@ export const CONFIG = {
   WRONG_TIME: 1000,
   SPEED: {
     /** Walking, in game pixels per second. */
-    walk: 160,
+    walk: 110,
     /** Peeking out of the podium (bounce): seconds hidden (random between these), seconds to come out or go back, seconds out. */
     peekHidden: [1.2, 3] as [number, number],
-    peekMove: 0.35,
-    peekHold: 1.8,
+    peekMove: 0.5,
+    peekHold: 2.4,
     /** While the hint is on, the character hides for at most this many seconds. */
     peekHiddenHint: 0.5,
     /** Balancing on the ball: how fast the ball rolls, in game pixels per second. */
-    ball: 120,
+    ball: 85,
     /** Shot from the cannon: seconds from the cannon to off the screen, then seconds until the next shot. */
-    cannonFlightTime: 3.2,
+    cannonFlightTime: 4.5,
     cannonPause: 1.2,
     /** Flying: seconds for one whole figure-eight. */
-    flyLoopTime: 11,
+    flyLoopTime: 15,
     /** Trapeze: seconds for one swing back and forth, and how far (degrees; about 36 or more swings out of the screen). */
-    swingTime: 10,
+    swingTime: 18,
     swingAngle: 42,
     /** walkFall and ball: seconds between two falls (random between these). */
     fallEvery: [4, 7] as [number, number],
