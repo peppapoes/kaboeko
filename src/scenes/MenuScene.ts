@@ -67,27 +67,42 @@ interface Genre {
   /** Where the string, the eyelet and the book center are inside the SVG (in SVG pixels). */
   svgStringX: number;
   svgHoleY: number;
+  svgBookX: number;
   svgBookY: number;
 }
 
-const genre = (name: string, scene: string, x: number, holeY: number, svgStringX: number, svgHoleY: number, svgBookY: number): Genre => ({
+const genre = (name: string, scene: string, svgStringX: number, svgHoleY: number, svgBookX: number, svgBookY: number): Genre => ({
   key: `menu-genre-${name}`,
   file: `${GENRE_PATH}${name}-boek.svg`,
   scene,
-  x,
-  holeY,
+  x: 0,
+  holeY: 0,
   svgStringX,
   svgHoleY,
+  svgBookX,
   svgBookY,
 });
 
-/** From left to right. */
+/**
+ * The five places the books hang (left to right): where the CENTER of the book is on screen
+ * (design pixels). Evenly spaced around the sign; high, low, middle, low, high.
+ * Which book hangs where is shuffled each time (see showGenres).
+ */
+const GENRE_SLOTS = [
+  { x: 240, y: 645 },
+  { x: 660, y: 1045 },
+  { x: 1080, y: 745 },
+  { x: 1500, y: 1045 },
+  { x: 1920, y: 645 },
+];
+
+/** The books. The numbers are measured in each SVG (SVG pixels): string, eyelet, book center. */
 const GENRES: Genre[] = [
-  genre('humor', 'KomedieScene', 228, 495, 161.5, 1014, 1160),
-  genre('geschiedenis', 'GeschiedenisScene', 639, 909, 228, 1034, 1170),
-  genre('avontuur', 'AdventureScene', 1097, 601, 214, 1042, 1180),
-  genre('detective', 'DetectiveScene', 1505, 881, 176, 1006, 1170),
-  genre('fantasie', 'FantasyScene', 1922, 497, 232, 1017, 1160),
+  genre('humor', 'KomedieScene', 193.5, 1050, 215, 1185),
+  genre('geschiedenis', 'GeschiedenisScene', 244.5, 1033, 219, 1170),
+  genre('avontuur', 'AdventureScene', 233.5, 1040, 213, 1180),
+  genre('detective', 'DetectiveScene', 200.5, 1007, 217, 1185),
+  genre('fantasie', 'FantasyScene', 251.5, 1015, 226, 1175),
 ];
 
 /** Screen y of the top of a book's SVG (the top of its string, above the screen). */
@@ -330,7 +345,21 @@ export class MenuScene extends Scene {
   private showGenres() {
     this.state = 'busy';
 
-    GENRES.forEach((genre, i) => {
+    // Every time the books appear, they hang in a different order: the five places
+    // (x and height) stay the same, only which book hangs where is shuffled.
+    const slots = [...GENRE_SLOTS];
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    // Place each book so its CENTER is on the slot (the string then hangs a bit left or right of it).
+    const placed = GENRES.map((g, i) => ({
+      ...g,
+      x: slots[i].x - (g.svgBookX - g.svgStringX),
+      holeY: slots[i].y - (g.svgBookY - g.svgHoleY),
+    }));
+
+    placed.forEach((genre, i) => {
       // Origin at the top of the string (above the screen), so the book swings from there.
       const image = this.add.image(0, 0, genre.key).setDepth(DEPTH.content);
       const svgWidth = image.width / RENDER_SCALE;
