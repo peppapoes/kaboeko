@@ -11,6 +11,7 @@
 
 const ASSETS = 'assets/general/calibrate/';
 const MENU = 'assets/menu/';
+const SOUNDS = 'assets/general/sounds/';
 
 /** The design size of the screen (pixels of the art). */
 const DESIGN = { width: 2160, height: 1440 };
@@ -179,6 +180,13 @@ export class CalibrateScreen {
     return root;
   }
 
+  private playDoneSound() {
+    // A new Audio each time, so two players that finish close together both make a sound.
+    const sound = new Audio(`${SOUNDS}calibrate-ok.mp3`);
+    sound.volume = 1;
+    sound.play().catch(() => {});
+  }
+
   /**
    * Show or hide the screen, over the canvas (`canvas` = its place on the page), and set how
    * far each player's ring is filled (0..1; 1 = done, with the check mark).
@@ -201,6 +209,8 @@ export class CalibrateScreen {
       const value = Math.min(Math.max(progress[i] ?? 0, 0), 1);
       const done = value >= 1;
       circle.fill.setAttribute('stroke-dashoffset', `${RING_LENGTH * (1 - value)}`);
+      // The check mark of this player appears: play the sound (once per player, each time it becomes done).
+      if (done && !circle.root.classList.contains('done')) this.playDoneSound();
       circle.root.classList.toggle('done', done);
       const text = done ? TEXT.done : TEXT.waiting;
       if (circle.status.textContent !== text) circle.status.textContent = text;
