@@ -65,7 +65,7 @@ const SOUND = {
   /** The boat bumps into a rock, the whale or the crocodile. */
   crash: { key: 'av-sound-crash', file: 'sounds/boatcrash.mp3', volume: 0.36, seek: 0 },
   /** Water splashes into the boat. */
-  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 1.6, seek: 0.1 },
+  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 0.5, seek: 0.1 },
   /** Player 1 starts scooping water with the bucket. */
   scoop: { key: 'av-sound-scoop', file: 'sounds/waterinbucket.mp3', volume: 1.1, seek: 0.05 },
   /** The whale shows up (quiet recording, starts after 0.5 s). */
