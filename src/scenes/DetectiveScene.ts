@@ -48,18 +48,20 @@ import {
 
 const PATH = 'assets/minigame-mysterie/';
 
+type SoundDef = { key: string; file: string; volume: number; seek: number; duration?: number };
+
 /**
  * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
- * sound itself starts in the file (seconds).
+ * sound itself starts in the file (seconds). duration: only play this long from seek (seconds).
  */
 const SOUND = {
-  /** Player 1's magnifying glass comes near a clue (it starts to show). */
-  spot: { key: 'dt-sound-spot', file: 'sounds/spot.mp3', volume: 0.6, seek: 0 },
+  /** A found clue is picked up and goes to the notebook (not in the tutorial). A short bit of a long file. */
+  writing: { key: 'dt-sound-writing', file: 'sounds/writing.mp3', volume: 3.5, seek: 0.45, duration: 1.15 },
   /** Player 2 catches a suspect with the net. */
   catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.67, seek: 0.1 },
   /** The chosen suspect is not the thief (quiet recording). */
   wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
-};
+} satisfies Record<string, SoundDef>;
 
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
@@ -185,7 +187,7 @@ type ClueId = 'footprints' | 'cloth' | 'moustache';
 /** The clues: where they are hidden (center, width on screen) and their line in the notebook. */
 const CLUES: { id: ClueId; key: string; file: string; x: number; y: number; width: number; tipKey: string; tipFile: string }[] = [
   { id: 'cloth', key: 'dt-clue-cloth', file: 'clues/stukje-textiel.svg', x: 738, y: 160, width: 185, tipKey: 'dt-tip-cloth', tipFile: 'clues/stof-tip.svg' },
-  { id: 'footprints', key: 'dt-clue-footprints', file: 'clues/voetstappen.svg', x: 430, y: 1200, width: 430, tipKey: 'dt-tip-footprints', tipFile: 'clues/voetafdruk-tip.svg' },
+  { id: 'footprints', key: 'dt-clue-footprints', file: 'clues/voetstappen.svg', x: 1490, y: 1200, width: 430, tipKey: 'dt-tip-footprints', tipFile: 'clues/voetafdruk-tip.svg' },
   { id: 'moustache', key: 'dt-clue-moustache', file: 'clues/kamensnorwax.svg', x: 1580, y: 726, width: 165, tipKey: 'dt-tip-moustache', tipFile: 'clues/snor-tip.svg' },
 ];
 
@@ -253,35 +255,35 @@ const WALK = {
   pause: 1300,
 };
 /**
- * Caught suspects go on the "Verdachtes" sign on the left. It is folded away
- * (only the label sticks out) and folds out each time someone is caught.
- * Fractions are of the sign image (699 x 888).
+ * Caught suspects go on the "Verdachten" sign on the right (player 2's side). It is folded
+ * away (only the label sticks out) and folds out each time someone is caught.
+ * Fractions are of the sign image (651 x 852).
  */
 const SUSPECT_SIGN = {
   key: 'dt-sign-suspects',
   file: 'signs/verdachtes-sign.svg',
-  width: 699,
-  height: 888,
+  width: 651,
+  height: 852,
   /**
-   * Left edge of the sign image on screen when open (negative = partly off screen,
-   * so only a bit of the post shows), its top, and its size.
-   * foldedOffset = how far it slides further left when folded away (fraction of its width).
+   * Left edge of the sign image on screen when open (its arm sticks out off the right edge
+   * of the screen), its top, and its size.
+   * foldedOffset = how far it slides further right when folded away (fraction of its width).
    */
-  x: -205,
+  x: 1566,
   y: 110,
   scale: 0.84,
-  foldedOffset: 0.5,
+  foldedOffset: 0.54,
   /** How long it stays open after a catch (ms). */
   openTime: 1800,
   /** The silhouettes: center of each slot, its height, and the board colour behind them. */
   slots: {
-    'dt-hook': { x: 0.63, y: 0.2 },
-    'dt-wolf': { x: 0.63, y: 0.385 },
-    'dt-moriarty': { x: 0.63, y: 0.585 },
-    'dt-bowler': { x: 0.63, y: 0.795 },
+    'dt-hook': { x: 0.343, y: 0.19 },
+    'dt-wolf': { x: 0.343, y: 0.387 },
+    'dt-moriarty': { x: 0.343, y: 0.594 },
+    'dt-bowler': { x: 0.343, y: 0.81 },
   } as Record<string, { x: number; y: number }>,
-  slotWidth: 0.27,
-  slotHeight: 0.19,
+  slotWidth: 0.29,
+  slotHeight: 0.2,
   board: 0x743e21,
 };
 
@@ -291,8 +293,11 @@ const NOTEBOOK = {
   file: 'signs/notitieboekje.svg',
   width: 578,
   height: 860,
-  /** In the corner: only the top shows. When a clue is found it comes up a bit, to the new line. */
-  corner: { x: 1628, y: 1356, scale: 0.83, angle: -3 },
+  /**
+   * In the bottom left corner (player 1's side): only the top shows. When a clue is found
+   * it comes up a bit, to the new line.
+   */
+  corner: { x: 292, y: 1356, scale: 0.83, angle: 3 },
   /** How much of the notebook shows below the new line when it comes up (px). */
   upMargin: 120,
   /** Centers of the three slots and the width of a clue line. */
@@ -349,8 +354,6 @@ interface Practice {
   done: { p1: boolean; p2: boolean };
   /** Is the glass on the clue? */
   hover: boolean;
-  /** Is the glass near enough that the clue shows (for the spot sound)? */
-  near: boolean;
   /** The white glow under the clue when it lights up, and how much it lights up now (0 to 1). */
   glow: GameObjects.Graphics;
   shine: number;
@@ -360,8 +363,6 @@ interface ClueState {
   def: (typeof CLUES)[number];
   image: GameObjects.Image;
   found: boolean;
-  /** Is the glass near enough that it shows (for the spot sound)? */
-  near: boolean;
 }
 
 interface SuspectState {
@@ -804,7 +805,6 @@ export class DetectiveScene extends Scene {
       found: { p1: false, p2: false },
       done: { p1: false, p2: false },
       hover: false,
-      near: false,
       glow,
       shine: 0,
     };
@@ -820,10 +820,6 @@ export class DetectiveScene extends Scene {
     const { full, none } = CLUE_HOVER.reveal;
     const { clue } = practice;
     const distance = distanceToRect(glass, clue.getData('bounds') as Geom.Rectangle);
-    // The glass comes near enough that the clue starts to show: the spot sound.
-    const near = distance < none;
-    if (near && !practice.near) this.playSound('spot');
-    practice.near = near;
     // Shows as the glass comes near, or while it lights up as a hint.
     clue.setAlpha(Math.max(PMath.Clamp((none - distance) / (none - full), 0, 1), practice.shine));
     practice.glow.setAlpha(practice.shine).setScale(0.8 + 0.3 * practice.shine);
@@ -1088,7 +1084,7 @@ export class DetectiveScene extends Scene {
       // Hidden until the magnifying glass comes near.
       image.setAlpha(0);
       this.searchObjects.push(image);
-      return { def, image, found: false, near: false };
+      return { def, image, found: false };
     });
 
     // Suspects: walk through the library in a random order, one at a time.
@@ -1151,9 +1147,6 @@ export class DetectiveScene extends Scene {
       if (clue.found) continue;
       const distance = distanceToRect(glass, clue.image.getData('bounds') as Geom.Rectangle);
       clue.image.setAlpha(PMath.Clamp((none - distance) / (none - full), 0, 1));
-      // The glass comes near enough that the clue starts to show: the spot sound.
-      if (distance < none && !clue.near) this.playSound('spot');
-      clue.near = distance < none;
       if (distance <= CLUE_HOVER.distance && !under) under = clue;
     }
     if (under === this.hoverClue) return;
@@ -1184,12 +1177,13 @@ export class DetectiveScene extends Scene {
     const upY = Math.min(NOTEBOOK.corner.y, GAME_HEIGHT - NOTEBOOK.upMargin - local.y * scale);
     this.tweens.add({ targets: notebook, y: upY, angle: 0, duration: 500, ease: 'Back.Out' });
 
-    // The clue slides into that line...
+    // The clue slides into that line (with a bit of writing)...
+    this.playSound('writing');
     this.tweens.killTweensOf(clue.image);
     clue.image.setDepth(DEPTH.notebook + 1);
     this.tweens.add({
       targets: clue.image,
-      x: NOTEBOOK.corner.x + local.x * scale - 90,
+      x: NOTEBOOK.corner.x + local.x * scale + 90,
       y: upY + local.y * scale,
       scale: (clue.image.getData('scale') as number) * 0.6,
       angle: -6,
@@ -1429,13 +1423,13 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(WALK.pause, () => this.walkNext());
   }
 
-  /** The "Verdachtes" sign on the left: folded away, only the label sticks out. */
+  /** The "Verdachten" sign on the right: folded away, only the label sticks out. */
   private addSuspectSign() {
     const S = SUSPECT_SIGN;
     const image = this.add.image(0, 0, S.key).setOrigin(0, 0);
     image.setScale(S.width / image.width);
     this.suspectSign = this.add
-      .container(-S.width * S.scale, S.y, [image])
+      .container(GAME_WIDTH, S.y, [image])
       .setScale(S.scale)
       .setDepth(DEPTH.caught);
     // Slides in, folded away.
@@ -1444,7 +1438,7 @@ export class DetectiveScene extends Scene {
   }
 
   private foldedX(): number {
-    return SUSPECT_SIGN.x - SUSPECT_SIGN.foldedOffset * SUSPECT_SIGN.width * SUSPECT_SIGN.scale;
+    return SUSPECT_SIGN.x + SUSPECT_SIGN.foldedOffset * SUSPECT_SIGN.width * SUSPECT_SIGN.scale;
   }
 
   /** Fold the sign out, and fold it away again a moment after the last catch. */
@@ -1546,8 +1540,17 @@ export class DetectiveScene extends Scene {
    */
   /** Play one of this game's sounds (see SOUND). */
   private playSound(name: keyof typeof SOUND) {
-    const { key, volume, seek } = SOUND[name];
-    if (this.cache.audio.exists(key)) this.sound.play(key, { volume, seek });
+    const { key, volume, seek, duration }: SoundDef = SOUND[name];
+    if (!this.cache.audio.exists(key)) return;
+    if (duration === undefined) {
+      this.sound.play(key, { volume, seek });
+      return;
+    }
+    // Only a part of the file: a marker from seek, duration long.
+    const part = this.sound.add(key);
+    part.addMarker({ name: 'part', start: seek, duration, config: { volume } });
+    part.once('complete', () => part.destroy());
+    part.play('part');
   }
 
   private tryAccuse(point: { x: number; y: number }, player: 1 | 2) {
