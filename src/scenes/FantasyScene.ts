@@ -194,7 +194,7 @@ const WITCH_POSE_TIME = { attack: 700, hit: 800 };
 /** How much health the witch loses per hit. */
 const DAMAGE = { bounce: 10, spell: 12 };
 /** How much health the witch gets back when an attack is not caught with the umbrella. */
-const HEAL_ON_MISS = 8;
+const HEAL_ON_MISS = 6;
 
 /**
  * The witch's health bar, with a heart in front, right above her head.
