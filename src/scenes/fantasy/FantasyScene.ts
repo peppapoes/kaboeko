@@ -1,5 +1,5 @@
 import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
-import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
+import { GameObjects, Geom, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../../shared/puppet';
@@ -9,19 +9,9 @@ import recommendations from '../../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
-import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
-import {
-  addCheck,
-  addSplitBackdrop,
-  addTutorialHeader,
-  loadTutorialFont,
-  preloadTutorial,
-  STEP_DONE,
-  StepPill,
-  TUTORIAL_FONT,
-  type Player,
-  type StepContent,
-} from '../../shared/tutorialSteps';
+import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
+import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
+import { loadTutorialFont, preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.
@@ -91,34 +81,6 @@ const PROP_SPOTS = {
     wand: { x: 1820, y: 900, height: 222, angle: 0 },
   },
 };
-
-/**
- * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
- * then "Start!" and the game starts by itself. Times in ms.
- */
-/** How long step 1 is shown at least before player 1 can complete it (ms). */
-const PRACTICE_STEP1_TIME = 2500;
-
-/**
- * The mini tutorial, on the split screen: player 1 goes to the blue circle and opens
- * the umbrella there; player 2 draws a short spell (size = its width).
- */
-const PRACTICE = {
-  circle: { x: 437, y: 900, scale: 1.7 },
-  line: { x: 1480, y: 700, size: 420 },
-  heading: { 1: 'Kaats haar\nspreuken terug', 2: 'Versla haar met\nspreuken' } as Record<Player, string>,
-  /** Where the middle of each step pill would like to be. */
-  stepX: { 1: 440, 2: 1470 } as Record<Player, number>,
-  steps: {
-    goTo: { number: '1/2', text: 'Ga naar de cirkel', icon: 'circle' },
-    open: { number: '2/2', text: 'Druk op de knop om de paraplu te openen', icon: 'button' },
-    draw: { number: '1/1', text: 'Teken de spreuk na', icon: 'draw' },
-  } satisfies Record<string, StepContent>,
-  /** After both are done, this long (ms) before the intro goes and the countdown starts. */
-  doneDelay: 900,
-};
-/** The wooden sign with the goal of the game hangs from the top, a bit tilted (its post stays off the screen). */
-const INTRO_SIGN = { key: 'fantasy-intro-sign', file: 'tutorial/sign.svg', x: GAME_WIDTH / 2, y: -125, scale: 0.88, angle: 2.5 };
 
 /**
  * The end: the book that comes out of the "poef" cloud: the fantasy book,
@@ -315,23 +277,6 @@ interface Attack {
   tween?: Tweens.Tween;
 }
 
-/** The mini tutorial in the intro: what each player has to try once. */
-interface Practice {
-  circle: GameObjects.Graphics;
-  trace: SpellTrace;
-  local: Point[];
-  traced: GameObjects.Graphics;
-  start: GameObjects.Arc;
-  line: GameObjects.Container;
-  checks: GameObjects.Container[];
-  /** Player 1's closed umbrella is on the circle (step 2: open it). */
-  p1OnCircle: boolean;
-  /** Step 1 ("Ga naar de cirkel") has been on screen long enough; before that, being on the circle doesn't count. */
-  p1Ready: boolean;
-  p1Done: boolean;
-  p2Done: boolean;
-}
-
 /** The spell the wizard is tracing now. */
 interface ActiveSpell {
   def: SpellDef;
@@ -345,19 +290,23 @@ interface ActiveSpell {
   local: { x: number; y: number }[];
 }
 
+/** The numbers that the tutorial (fantasyTutorial.ts) takes from the game. */
+const TUTORIAL_OPTIONS: TutorialOptions = {
+  depth: { backdrop: DEPTH.backdrop, card: DEPTH.card, practice: DEPTH.practice },
+  blockRadius: ATTACK.blockRadius,
+  closeAfterBounce: ATTACK.closeAfterBounce,
+  dotSpacing: SPELL.dotSpacing,
+  hitRadius: SPELL.hitRadius,
+};
+
 export class FantasyScene extends Scene {
   private state: State = 'title';
   private titleLetters: GameObjects.Container[] = [];
   /** Wand and umbrella shown on the title and intro screens. */
   private introWand?: GameObjects.Image;
   private introUmbrella?: GameObjects.Image;
-  /** The headers and step pills of the intro. */
-  private introObjects: GameObjects.Container[] = [];
-  /** The tutorial: the split screen, the sign and the step pills. */
-  private introBackdrop?: GameObjects.Graphics;
-  private introSign?: GameObjects.Image;
-  private stepPills?: Record<Player, StepPill>;
-  private practice?: Practice;
+  /** The intro and the mini tutorial (split screen, sign, step pills, the circle and the line). */
+  private tutorial = new FantasyTutorial(this, this.tutorialHost(), TUTORIAL_OPTIONS);
   /** The players' hands, on the title and intro (while playing, the wand and umbrella are the cursor). */
   private pointers!: PlayerPointers;
   private backButton?: GameObjects.Image;
@@ -456,11 +405,7 @@ export class FantasyScene extends Scene {
     this.titleLetters = [];
     this.introWand = undefined;
     this.introUmbrella = undefined;
-    this.introObjects = [];
-    this.introBackdrop = undefined;
-    this.introSign = undefined;
-    this.stepPills = undefined;
-    this.practice = undefined;
+    this.tutorial.reset();
     this.isUmbrellaOpen = false;
     this.witchHealth = WITCH.health;
     this.poseId = 0;
@@ -510,8 +455,23 @@ export class FantasyScene extends Scene {
   /** Player 1's button (controller button or Space): opens/closes the umbrella while playing. */
   private onPlayer1Button({ player }: { player?: number }) {
     if (player !== 1) return;
-    if (this.state === 'playing' || this.state === 'tutorial') this.toggleUmbrella();
-    else this.pressButton();
+    if (this.state === 'playing' || this.state === 'tutorial') {
+      // The back button was already pressed (the middle of the umbrella was on it): leaving.
+      if (!this.input.enabled) return;
+      // The whole umbrella counts, not only its middle: touching the back button presses it.
+      if (this.umbrellaTouchesBackButton()) {
+        this.backButton?.emit('pointerup', undefined, 0, 0, { stopPropagation: () => {} });
+        return;
+      }
+      this.toggleUmbrella();
+    } else this.pressButton();
+  }
+
+  /** Is the umbrella (the open or the closed one, whichever is shown) over the back button? */
+  private umbrellaTouchesBackButton(): boolean {
+    const umbrella = this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
+    if (!this.backButton || !umbrella) return false;
+    return Geom.Intersects.RectangleToRectangle(umbrella.getBounds(), this.backButton.getBounds());
   }
 
   private addBackButton() {
@@ -597,7 +557,7 @@ export class FantasyScene extends Scene {
 
     this.time.delayedCall(900, () => {
       letters.forEach((letter) => letter.destroy());
-      this.showIntro();
+      this.tutorial.show();
     });
   }
 
@@ -649,45 +609,26 @@ export class FantasyScene extends Scene {
   }
 
   // ---------------------------------------------------------------------------
-  // Intro
+  // Intro and mini tutorial (see fantasyTutorial.ts)
   // ---------------------------------------------------------------------------
 
-  private showIntro() {
-    this.state = 'intro';
-
-    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
-    this.introBackdrop = addSplitBackdrop(this, DEPTH.backdrop);
-
-    // The sign comes down from the top once and hangs still (its post stays off the screen).
-    const sign = this.add
-      .image(INTRO_SIGN.x, INTRO_SIGN.y - 600, INTRO_SIGN.key)
-      .setOrigin(0.5, 0)
-      .setScale(INTRO_SIGN.scale / RENDER_SCALE)
-      .setAngle(INTRO_SIGN.angle)
-      .setDepth(DEPTH.card);
-    this.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 100, duration: 800, ease: 'Cubic.Out' });
-    this.introSign = sign;
-
-    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
-    const makePill = (player: Player) => {
-      const delay = (player - 1) * 150;
-      this.introObjects.push(addTutorialHeader(this, player, PRACTICE.heading[player], DEPTH.card, 350 + delay));
-      const first = player === 1 ? PRACTICE.steps.goTo : PRACTICE.steps.draw;
-      const pill = new StepPill(this, player, PRACTICE.stepX[player], first, DEPTH.card, 450 + delay);
-      this.introObjects.push(pill.container);
-      return pill;
+  /** What the tutorial needs from this scene. */
+  private tutorialHost(): TutorialHost {
+    return {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state;
+      },
+      startTutorial: () => this.startTutorial(),
+      startGame: () => this.startGame(),
+      umbrella: () => ({ at: this.umbrellaAt, isOpen: this.isUmbrellaOpen, openImage: this.umbrellaOpen }),
+      toggleUmbrella: () => this.toggleUmbrella(),
+      drawLandingCircle: (x, y, scale) => this.drawLandingCircle(x, y, scale),
+      drawSpellDots: (local) => this.drawSpellDots(local),
+      drawTraced: (traced, start, local, reached) => this.drawTraced(traced, start, local, reached),
+      burst: (x, y) => this.burst(x, y),
     };
-    this.stepPills = { 1: makePill(1), 2: makePill(2) };
-
-    // When everything is in: the mini tutorial.
-    this.time.delayedCall(1400, () => {
-      if (this.state === 'intro') this.startTutorial();
-    });
   }
-
-  // ---------------------------------------------------------------------------
-  // Mini tutorial
-  // ---------------------------------------------------------------------------
 
   /**
    * The umbrella and wand become the players' cursors, and each player tries their
@@ -720,93 +661,7 @@ export class FantasyScene extends Scene {
       prop.destroy();
     }
 
-    // Player 1: the blue circle where the witch's attacks land (as in the game, but bigger).
-    const C = PRACTICE.circle;
-    const circle = this.drawLandingCircle(C.x, C.y, C.scale).setDepth(DEPTH.practice).setAlpha(0);
-    this.tweens.add({ targets: circle, alpha: 1, duration: 300, delay: 200 });
-
-    // Player 2: a short spell to draw, with dots like the spells in the game (without their dark circle).
-    const { x, y, size } = PRACTICE.line;
-    const local = resample(placeShape(PRACTICE_SHAPE, 0, 0, size), SPELL.dotSpacing);
-    const { dots, traced, start } = this.drawSpellDots(local);
-    const line = this.add.container(x, y, [dots, traced, start]).setDepth(DEPTH.practice);
-    popIn(this, line, { delay: 350 });
-    const trace = new SpellTrace(
-      local.map((d) => ({ x: d.x + x, y: d.y + y })),
-      SPELL.hitRadius,
-    );
-
-    this.practice = { circle, trace, local, traced, start, line, checks: [], p1OnCircle: false, p1Ready: false, p1Done: false, p2Done: false };
-    // The umbrella may already be on the circle (the cursor starts somewhere): show step 1 for a
-    // moment first, then check.
-    this.time.delayedCall(PRACTICE_STEP1_TIME, () => {
-      if (this.practice) this.practice.p1Ready = true;
-      this.checkPracticeUmbrella();
-    });
-  }
-
-  /** Player 1 in the tutorial: is the open umbrella on the circle? */
-  private checkPracticeUmbrella() {
-    const practice = this.practice;
-    if (this.state !== 'tutorial' || !practice || !practice.p1Ready || practice.p1Done) return;
-    const { x, y, scale } = PRACTICE.circle;
-    const onCircle = PMath.Distance.Between(x, y, this.umbrellaAt.x, this.umbrellaAt.y) < ATTACK.blockRadius * scale;
-    // On the circle: step 2, open the umbrella.
-    if (onCircle && !practice.p1OnCircle) {
-      practice.p1OnCircle = true;
-      this.stepPills?.[1].set(PRACTICE.steps.open);
-    }
-    if (!onCircle || !this.isUmbrellaOpen) return;
-
-    practice.p1Done = true;
-    this.tweens.killTweensOf(practice.circle);
-    practice.circle.setScale(1);
-    this.burst(x, y);
-    this.stepPills?.[1].set(STEP_DONE);
-    practice.checks.push(addCheck(this, x + 150, y - 90, 1, DEPTH.practice));
-    // Like in the game: the umbrella closes by itself.
-    this.tweens.add({ targets: this.umbrellaOpen, angle: { from: -12, to: 0 }, duration: 500, ease: 'Elastic.Out' });
-    this.time.delayedCall(ATTACK.closeAfterBounce, () => {
-      if (this.isUmbrellaOpen) this.toggleUmbrella();
-    });
-    this.checkPracticeDone();
-  }
-
-  /** Player 2 in the tutorial: the wand moved, does it follow the line? */
-  private tracePractice(from: Point, to: Point) {
-    const practice = this.practice;
-    if (this.state !== 'tutorial' || !practice || practice.p2Done || !practice.trace.feed(from, to)) return;
-    this.drawTraced(practice.traced, practice.start, practice.local, practice.trace.reached);
-    if (!practice.trace.done) return;
-
-    practice.p2Done = true;
-    const end = practice.local[practice.local.length - 1];
-    const x = PRACTICE.line.x + end.x;
-    const y = PRACTICE.line.y + end.y;
-    this.burst(x, y);
-    this.stepPills?.[2].set(STEP_DONE);
-    practice.checks.push(addCheck(this, x, y - 70, 2, DEPTH.practice));
-    this.checkPracticeDone();
-  }
-
-  /** Both tried it: after a moment the intro goes and the countdown starts. */
-  private checkPracticeDone() {
-    const practice = this.practice;
-    if (!practice || !practice.p1Done || !practice.p2Done) return;
-
-    this.time.delayedCall(PRACTICE.doneDelay, () => {
-      if (this.state === 'tutorial') this.startGame();
-    });
-  }
-
-  private removePractice() {
-    const practice = this.practice;
-    this.practice = undefined;
-    if (!practice) return;
-    for (const object of [practice.circle, practice.line, ...practice.checks]) {
-      this.tweens.killTweensOf(object);
-      this.tweens.add({ targets: object, alpha: 0, duration: 300, onComplete: () => object.destroy() });
-    }
+    this.tutorial.startPractice();
   }
 
   /** The intro goes (split screen, sign, step pills, tutorial), the full room appears, then the countdown and the game. */
@@ -816,16 +671,7 @@ export class FantasyScene extends Scene {
     inputManager.setHalves(null);
 
     // The sign goes back up, the headers and step pills down, the split screen fades.
-    const sign = this.introSign;
-    this.introSign = undefined;
-    if (sign) this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
-    const backdrop = this.introBackdrop;
-    this.introBackdrop = undefined;
-    if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, delay: 200, onComplete: () => backdrop.destroy() });
-    this.stepPills?.[1].retire();
-    this.stepPills?.[2].retire();
-    this.stepPills = undefined;
-    this.introObjects.forEach((object, i) => sinkOut(this, object, { delay: i * 60 }));
+    this.tutorial.dismiss();
 
     // The shelves, torch and cauldron appear: the full room fades in over the empty one.
     const room = this.add
@@ -835,9 +681,6 @@ export class FantasyScene extends Scene {
       .setDepth(DEPTH.background)
       .setAlpha(0);
     this.tweens.add({ targets: room, alpha: 1, duration: 700, delay: 300 });
-    const objects = this.introObjects;
-    this.introObjects = [];
-    this.removePractice();
     // The umbrella starts the game closed.
     if (this.isUmbrellaOpen) this.toggleUmbrella();
     // From their size next to the cards to their size in the game.
@@ -849,8 +692,6 @@ export class FantasyScene extends Scene {
       this.tweens.killTweensOf(prop);
       this.tweens.add({ targets: prop, scale, duration: 500, ease: 'Sine.InOut' });
     }
-
-    this.time.delayedCall(800, () => objects.forEach((o) => o.destroy()));
 
     this.time.delayedCall(700, () => this.countdown(() => {
       // The countdown is over: the tutorial music makes way for the main theme.
@@ -947,7 +788,7 @@ export class FantasyScene extends Scene {
     this.umbrellaOpen.setPosition(x, y);
     this.umbrellaClosed.setPosition(x, y);
     this.positionUmbrellaBadge();
-    this.checkPracticeUmbrella();
+    this.tutorial.checkUmbrella();
   }
 
   private toggleUmbrella() {
@@ -956,7 +797,7 @@ export class FantasyScene extends Scene {
     this.umbrellaOpen.setVisible(this.isUmbrellaOpen);
     this.positionUmbrellaBadge();
     this.updateSpellLock();
-    this.checkPracticeUmbrella();
+    this.tutorial.checkUmbrella();
     // A little pop, so you see it change.
     const shown = this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
     const scale = shown.scale;
@@ -978,7 +819,7 @@ export class FantasyScene extends Scene {
     const to = { x: pointer.worldX, y: pointer.worldY };
     this.wandAt = to;
     this.placeWand(to.x, to.y);
-    this.tracePractice(from, to);
+    this.tutorial.trace(from, to);
     this.traceSpell(from, to);
   }
 
