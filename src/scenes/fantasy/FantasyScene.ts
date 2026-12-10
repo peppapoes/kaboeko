@@ -4,11 +4,43 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config
 import { inputManager } from '../../input/InputManager';
 import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../../shared/puppet';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
-import recommendations from '../../data/recommendations.json';
+import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
+import {
+  PATH,
+  TITLE,
+  TITLE_LETTER_ANGLES,
+  TITLE_LETTER_OFFSETS,
+  TITLE_LETTER_DELAY,
+  PROP_SPOTS,
+  BOOK,
+  BOOK_PAGES,
+  WITCH_END,
+  WITCH,
+  WITCH_PHASES,
+  WITCH_POSE_FILES,
+  type WitchPose,
+  WITCH_FEET_OFFSET,
+  witchKey,
+  WITCH_POSE_TIME,
+  DAMAGE,
+  HEAL_ON_MISS,
+  HEALTH_BAR,
+  PLAYER_PROPS,
+  WAND_TIP,
+  ATTACK,
+  SPELL_AREA,
+  SPELL,
+  PLAYER_COLOR,
+  SPELL_COLOR,
+  QUOTE,
+  PATRONUS,
+  PATRONUS_KEY,
+  PEN_SWORD,
+  DEPTH,
+} from './fantasyConfig';
 import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
 import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import { loadTutorialFont, preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
@@ -33,8 +65,6 @@ import { loadTutorialFont, preloadTutorial, TUTORIAL_FONT } from '../../shared/t
  *     smoke and the book appears.
  */
 
-const PATH = 'assets/minigame-fantasie/';
-
 /**
  * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
  * sound itself starts in the file (seconds).
@@ -52,218 +82,6 @@ const SOUND = {
   potion: { key: 'fantasy-sound-potion', file: 'sounds/potion.mp3', volume: 1.05, seek: 0.05 },
   /** The witch throws a monkey. */
   monkey: { key: 'fantasy-sound-monkey', file: 'sounds/monkey.mp3', volume: 0.8, seek: 0.4 },
-};
-
-// ---------------------------------------------------------------------------
-// Layout (game coordinates) — tweak to move things around
-// ---------------------------------------------------------------------------
-
-/** Title letters (Oswald). x/y = center of the word; gap = space between two letters. */
-const TITLE = { text: 'FANTASIE', x: GAME_WIDTH / 2, y: 640, fontSize: 290, gap: 14 };
-/** Every letter is a bit tilted and moved up/down, like the geschiedenis title (degrees, game px). */
-const TITLE_LETTER_ANGLES = [-4, 3, -2, 4, -3, 2, -4, 3];
-const TITLE_LETTER_OFFSETS = [6, -10, 12, -4, 10, -12, 4, -8];
-/** Time between two letters falling in. */
-const TITLE_LETTER_DELAY = 70;
-
-/**
- * Where the wand and umbrella are on the title screen and in the intro.
- * height = how tall they are on screen (game pixels), whatever the size of the image file.
- */
-const PROP_SPOTS = {
-  title: {
-    umbrella: { x: 540, y: 340, height: 250, angle: -20 },
-    wand: { x: 1400, y: 860, height: 300, angle: 25 },
-  },
-  // Each prop in its player's half: umbrella (player 1, closed) above the circle, wand (player 2) next to the spell.
-  intro: {
-    umbrella: { x: 430, y: 690, height: 335, angle: 0 },
-    wand: { x: 1820, y: 900, height: 222, angle: 0 },
-  },
-};
-
-/**
- * The end: the book that comes out of the "poef" cloud: the fantasy book,
- * closed and then open.
- */
-const BOOK = {
-  closedKey: 'fantasy-book',
-  closedFile: 'assets/minigame-fantasie/background/fantasie-boek.svg',
-  /** Size of the closed book drawing (the SVG's own size) and its height on screen. */
-  fileWidth: 1457,
-  fileHeight: 1448,
-  closedHeight: 420,
-  /** The book opens by itself this long (ms) after it appeared (when the clouds are gone). */
-  openDelay: 2200,
-};
-/** What is in the open book: four fantasy books to read next (see bookRecommendations.ts). */
-const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, tovenaars!',
-  subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
-  stamp: 'fantasie',
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1465 },
-  books: recommendations.fantasie,
-};
-/**
- * The witch's disappearing act (ms): how long she holds her face, and how long
- * the cartoon "poef" cloud stays before it dissolves (and shows the book behind it).
- */
-const WITCH_END = { holdTime: 1300, cloudTime: 1300 };
-
-// ---------------------------------------------------------------------------
-// The game — tweak these to make it easier/harder or to move things around
-// ---------------------------------------------------------------------------
-
-
-/** The witch: where her feet are, her size, and how much she can take. */
-const WITCH = { x: 960, bottomY: 900, scale: 0.68, health: 100 };
-/**
- * Her phases, from not hurt (1) to almost defeated (4). Each phase has the same
- * poses (all drawn at the same scale, so they can be swapped). `feet` is where
- * the middle of her feet is in each drawing (SVG pixels from the left): the
- * drawings differ in width, so this keeps her standing on the same spot.
- */
-const WITCH_PHASES = [
-  { idle: 331, windUp: 381, attack: 380.5, hit: 240 },
-  { idle: 332.5, windUp: 381, attack: 381, hit: 240 },
-  { idle: 331.5, windUp: 380, attack: 380, hit: 241 },
-  { idle: 325, windUp: 447.5, attack: 448, hit: 237 },
-];
-/** The file of each pose (in witch-poses/phase0X/). */
-const WITCH_POSE_FILES = { idle: 'default', windUp: 'attack02', attack: 'attack01', hit: 'aangevallen' };
-type WitchPose = keyof typeof WITCH_POSE_FILES;
-/** Where her feet are on screen, right of WITCH.x (SVG pixels). */
-const WITCH_FEET_OFFSET = 42.5;
-/** `phase` counts from 0. */
-const witchKey = (phase: number, pose: WitchPose) => `fantasy-witch-${phase + 1}-${pose}`;
-/** How long (ms) a pose stays before she stands normally again. */
-const WITCH_POSE_TIME = { attack: 700, hit: 800 };
-/** How much health the witch loses per hit. */
-const DAMAGE = { bounce: 10, spell: 12 };
-/** How much health the witch gets back when an attack is not caught with the umbrella. */
-const HEAL_ON_MISS = 6;
-
-/**
- * The witch's health bar, with a heart in front, right above her head.
- * x = left end of the bar (the heart sits on it).
- */
-const HEALTH_BAR = { x: 960 - 230 + 20, y: 165, width: 460, height: 28, border: 5, heartSize: 76 };
-
-/**
- * The props the players hold while playing. Sizes in game pixels (of the whole
- * drawing, white edge included), based on the design, a little smaller.
- * badge: where the player label's middle is, from the umbrella's middle or the
- * wand's tip. The open umbrella reaches lower, so its label does too.
- */
-const PLAYER_PROPS = {
-  umbrella: { openWidth: 315, closedHeight: 355, badge: { x: 68, y: 180 }, openBadgeY: 215 },
-  wand: { height: 210, badge: { x: 190, y: 197 } },
-};
-/** Where the tip of the wand is in its image (0..1). */
-const WAND_TIP = { x: 0.15, y: 0.04 };
-
-/** The witch's attacks. */
-const ATTACK = {
-  /** First attack this many ms after the game starts; then a pause between minPause and maxPause. */
-  firstDelay: 3500,
-  minPause: 2500,
-  maxPause: 4500,
-  /** How long an attack takes to reach the players (ms): longer = easier. */
-  flyTime: 3200,
-  /** Where attacks can land (the floor in front of the witch). */
-  targetArea: { x: 200, y: 860, width: 1520, height: 260 },
-  /**
-   * When the attack arrives, the open umbrella has to be on the circle: at most
-   * this far (px) from its middle. Only then it bounces back (not earlier in the air).
-   */
-  blockRadius: 220,
-  /** After bouncing an attack back, the umbrella closes by itself after this many ms. */
-  closeAfterBounce: 600,
-  monkeySize: 230,
-  potionSize: 140,
-};
-
-/** Where the movement for a spell is shown: the wand has to follow its dots. */
-const SPELL_AREA = {
-  /** Middle of the movement on screen, and its size (game pixels). */
-  x: 1520,
-  y: 600,
-  size: 360,
-  /** The dark circle behind the movement, as a part of `size`. */
-  backdrop: 0.72,
-};
-const SPELL = {
-  /** First spell this many ms after the game starts; the next one this long after casting. */
-  firstDelay: 1500,
-  nextDelay: 1200,
-  /** Distance between the dots of the movement. */
-  dotSpacing: 42,
-  /** How close (px) the tip of the wand has to come to a dot: bigger = easier. */
-  hitRadius: 115,
-};
-/** The players' colours: player 1 (umbrella) blue, player 2 (wand, spells) red. */
-const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
-/** The spell movement (start dot, the part already done) is in player 2's colour. */
-const SPELL_COLOR = PLAYER_COLOR.p2;
-/**
- * Above the spell's movement, a quote card (like in geschiedenis) shows the
- * spell's words and where they come from. The card is the geschiedenis quote
- * without its text (quote.svg); the text is added here. Positions in SVG pixels.
- */
-const QUOTE = {
-  key: 'fantasy-quote',
-  file: 'quotes/quote.svg',
-  svgWidth: 782,
-  svgHeight: 358,
-  /** Width on screen. */
-  width: 540,
-  /** Left/right of the middle of the movement, and how far it overlaps the dark circle (px). */
-  x: -20,
-  overlap: 55,
-  /** The paper in the drawing is turned this much (degrees): the text turns with it. */
-  angle: -7.3,
-  text: { x: 392, y: 175 },
-};
-/** Expecto Patronum: the deer (size = width on screen, alpha = how see-through, runTime = ms to reach the witch). */
-const PATRONUS = { size: 260, alpha: 0.85, runTime: 1100 };
-
-const PATRONUS_KEY = 'fantasy-hert';
-/**
- * Anaklusmos (Percy Jackson): the pen is thrown, spinning, and halfway
- * (`changeAt`, 0..1 of the flight) it turns into the sword. Sizes = height on screen.
- */
-const PEN_SWORD = {
-  penKey: 'fantasy-pen',
-  swordKey: 'fantasy-sword',
-  penSize: 130,
-  swordSize: 260,
-  flyTime: 1000,
-  /** How high the throw goes (px above the straight line). */
-  arc: 240,
-  /** Turns per throw. */
-  spins: 3,
-  changeAt: 0.45,
-};
-
-/** Draw order (higher = on top). */
-const DEPTH = {
-  background: 0,
-  marker: 3,
-  witch: 4,
-  projectile: 5,
-  spell: 6,
-  hud: 8,
-  smoke: 11,
-  /** The split screen of the tutorial (below the back button). */
-  backdrop: 13,
-  backButton: 14,
-  card: 15,
-  /** The tutorial's circle and line (below the cards, above the floor). */
-  practice: 15.5,
-  /** The umbrella and wand: above the cards, because they are already used in the intro. */
-  players: 16,
-  introProp: 16,
-  book: 18,
 };
 
 type State = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'busy' | 'playing' | 'done';
