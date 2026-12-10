@@ -1,4 +1,5 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { GameTitle } from '../../shared/gameTitle';
+import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Math as PMath, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
@@ -8,13 +9,11 @@ import recommendations from '../../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { PlayerPointers } from '../../shared/playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../../shared/puppet';
-import { loadSvgParts } from '../../shared/svgParts';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
 import {
   addCheck,
   addSplitBackdrop,
   addTutorialHeader,
-  loadTutorialFont,
   preloadTutorial,
   STEP_DONE,
   StepPill,
@@ -109,8 +108,6 @@ export const CONFIG = {
 const TITLE_SVG_CENTER = { x: 512, y: 317 };
 /** Center of the title on screen, and its size. */
 const TITLE = { x: 918, y: 627, scale: 0.898 };
-/** Time between two letters falling in. */
-const TITLE_LETTER_DELAY = 70;
 
 /** Title: a blue and a red balloon; width = size on screen (game pixels). */
 const TOOL_SPOTS = {
@@ -295,9 +292,43 @@ export class KomedieScene extends Scene {
   /** The back button (top left), to press it when the end book is left alone. */
   private backButton?: GameObjects.Image;
   private state: State = 'title';
-  private letters: GameObjects.Image[] = [];
-  /** The red balloon of the title and intro (player 2). */
-  private balloon?: GameObjects.Image;
+  /** The title screen (see shared/gameTitle.ts). The blue (player 1) and the red balloon (player 2) are the two props. */
+  private title = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'busy' : state;
+      },
+      startIntro: () => this.showIntro(),
+    },
+    {
+      textKey: 'km-title',
+      at: TITLE,
+      center: TITLE_SVG_CENTER,
+      letterDepth: DEPTH.content,
+      introDelay: 0,
+      // The blue balloon and the podium are made from other drawings first.
+      prepare: () => Promise.all([this.makeBlueBalloon(), this.makePodium()]),
+      // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
+      props: [
+        {
+          create: () => this.add.image(0, 0, this.balloonKey(1)),
+          side: 'left',
+          title: TOOL_SPOTS.title.blue,
+          depth: DEPTH.tools,
+          idle: (balloon) => this.float(balloon),
+        },
+        {
+          key: 'km-balloon',
+          side: 'right',
+          title: TOOL_SPOTS.title.red,
+          depth: DEPTH.tools,
+          idle: (balloon) => this.float(balloon),
+        },
+      ],
+    },
+  );
   private pointers!: PlayerPointers;
   /** Everything of the intro that goes away when the game starts (sinks away; the sign and backdrop separately). */
   private introObjects: (GameObjects.Image | GameObjects.Container)[] = [];
@@ -305,8 +336,6 @@ export class KomedieScene extends Scene {
   private introBackdrop?: GameObjects.Graphics;
   /** The step pills of the intro and tutorial. */
   private stepPills?: Record<Player, StepPill>;
-  /** Player 1's balloon in the intro (the red one is `balloon`). */
-  private blueBalloon?: GameObjects.Image;
   /** The balloon waiting at the bottom edge for each player. */
   private waiting: Record<Player, GameObjects.Image | undefined> = { 1: undefined, 2: undefined };
 
@@ -388,8 +417,7 @@ export class KomedieScene extends Scene {
     inputManager.startRecenter(this);
 
     this.state = 'title';
-    this.letters = [];
-    this.balloon = undefined;
+    this.title.reset();
     this.introObjects = [];
     this.introSign = undefined;
     this.introBackdrop = undefined;
@@ -402,7 +430,6 @@ export class KomedieScene extends Scene {
     this.quoteSign = undefined;
     this.lastThrow = { 1: -Infinity, 2: -Infinity };
     this.cannon = undefined;
-    this.blueBalloon = undefined;
     this.waiting = { 1: undefined, 2: undefined };
     this.practice = undefined;
     this.aiming = false;
@@ -434,13 +461,13 @@ export class KomedieScene extends Scene {
       inputManager.off('select', this.onSelect, this);
     });
 
-    void this.showTitle();
+    void this.title.show();
   }
 
   /** "The button": a click, or player 1's controller button (which also arrives as a click). */
   private pressButton() {
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.showIntro();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
   // --- Input from the InputManager -------------------------------------------
@@ -468,75 +495,12 @@ export class KomedieScene extends Scene {
   // Title
   // ---------------------------------------------------------------------------
 
-  private async showTitle() {
-    const [title] = await Promise.all([
-      loadSvgParts(this, this.cache.text.get('km-title'), 'km-title', RENDER_SCALE),
-      this.makeBlueBalloon(),
-      this.makePodium(),
-      // The fonts of the tutorial text and the countdown, so they are ready in time.
-      loadTutorialFont(),
-      document.fonts.load(`700 150px ${FONT}`),
-    ]);
-    // The player may have left the scene while the letters were being prepared.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Letters fall in one by one, like puppets on a string.
-    this.letters = title.parts.map((part, i) => {
-      const letter = this.add
-        .image(
-          TITLE.x + (part.x - TITLE_SVG_CENTER.x) * TITLE.scale,
-          TITLE.y + (part.y - TITLE_SVG_CENTER.y) * TITLE.scale,
-          part.key,
-        )
-        .setScale(TITLE.scale / RENDER_SCALE)
-        .setDepth(DEPTH.content);
-      dropIn(this, letter, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return letter;
-    });
-
-    // Then the blue and the red balloon come in. They stay for the intro.
-    const toolsDelay = 400 + this.letters.length * TITLE_LETTER_DELAY;
-    const { blue: b, red: r } = TOOL_SPOTS.title;
-    const blue = this.add.image(b.x, b.y, this.balloonKey(1)).setDepth(DEPTH.tools);
-    blue.setScale(b.width / blue.width);
-    const red = this.add.image(r.x, r.y, 'km-balloon').setDepth(DEPTH.tools);
-    red.setScale(r.width / red.width);
-    this.blueBalloon = blue;
-    this.balloon = red;
-    slideIn(this, blue, 'left', { delay: toolsDelay, sway: false, onComplete: () => this.float(blue) });
-    slideIn(this, red, 'right', { delay: toolsDelay + 150, sway: false, onComplete: () => this.float(red) });
-
-    this.time.delayedCall(toolsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.showIntro();
-      });
-    });
-  }
-
   // ---------------------------------------------------------------------------
   // Intro
   // ---------------------------------------------------------------------------
 
   private showIntro() {
     this.state = 'busy';
-
-    // The letters go down, one after the other.
-    const letters = this.letters;
-    this.letters = [];
-    letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30, onComplete: () => letter.destroy() }));
-
-    // The balloons go: in the tutorial the players throw them from below the screen.
-    for (const balloon of [this.blueBalloon, this.balloon]) {
-      if (!balloon) continue;
-      this.tweens.killTweensOf(balloon);
-      sinkOut(this, balloon, { onComplete: () => balloon.destroy() });
-    }
-    this.balloon = undefined;
-    this.blueBalloon = undefined;
 
     // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
     this.introBackdrop = addSplitBackdrop(this, DEPTH.content - 0.5);

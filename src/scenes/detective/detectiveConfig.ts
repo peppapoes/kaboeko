@@ -22,8 +22,6 @@ export const PATH = 'assets/minigame-mysterie/';
 export const TITLE_SVG_CENTER = { x: 837, y: 371 };
 /** The title on the title screen (in the intro it goes away). */
 export const TITLE_BIG = { x: 965, y: 588, scale: 0.89 };
-/** Time between two letters falling in. */
-export const TITLE_LETTER_DELAY = 70;
 
 /** Where the net (player 2) and the magnifying glass (player 1) are; width = size on screen. */
 export const TOOL_SPOTS = {

@@ -1,5 +1,6 @@
 import { playGameSound, playSound, preloadGameSounds } from '../../shared/sounds';
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { GameTitle } from '../../shared/gameTitle';
+import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Geom, Math as PMath, Scene, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
@@ -7,18 +8,15 @@ import { addEndButton, preloadBookPages, showBookPages } from '../../shared/book
 import { inputManager } from '../../input/InputManager';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
-import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../../shared/puppet';
-import { loadSvgParts } from '../../shared/svgParts';
+import { dropIn, popIn, riseIn, sinkOut, sway, swing } from '../../shared/puppet';
 import {
   PATH,
   TITLE_SVG_CENTER,
   TITLE_BIG,
-  TITLE_LETTER_DELAY,
   TOOL_SPOTS,
   BOTTOM_Y,
   INTRO_SIGN,
   PRACTICE,
-  FONT,
   BOOK_PAGES,
   DEPTH,
   BOOKCASES,
@@ -45,7 +43,6 @@ import {
   addCheck,
   addSplitBackdrop,
   addTutorialHeader,
-  loadTutorialFont,
   preloadTutorial,
   STEP_DONE,
   StepPill,
@@ -123,9 +120,45 @@ export class DetectiveScene extends Scene {
   /** The back button (top left), to press it when the end book is left alone. */
   private backButton?: GameObjects.Image;
   private state: State = 'title';
-  private letters: { image: GameObjects.Image; svgX: number; svgY: number }[] = [];
-  private net?: GameObjects.Image;
-  private glass?: GameObjects.Image;
+  /** The title screen (see shared/gameTitle.ts). The net and the magnifying glass are the two props. */
+  private title = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'busy' : state;
+      },
+      startIntro: () => this.showIntro(),
+    },
+    {
+      textKey: 'dt-title',
+      at: TITLE_BIG,
+      center: TITLE_SVG_CENTER,
+      letterDepth: DEPTH.content,
+      introDelay: 0,
+      props: [
+        {
+          key: 'dt-net',
+          side: 'left',
+          title: TOOL_SPOTS.title.net,
+          intro: TOOL_SPOTS.intro.net,
+          depth: DEPTH.tools,
+          idle: (net) => this.netSwish(net),
+        },
+        {
+          key: 'dt-glass',
+          side: 'right',
+          title: TOOL_SPOTS.title.glass,
+          intro: TOOL_SPOTS.intro.glass,
+          depth: DEPTH.tools,
+          idle: (glass) => {
+            this.glassCircle(glass);
+            return () => this.stopCircle(glass);
+          },
+        },
+      ],
+    },
+  );
   private pointers!: PlayerPointers;
   /** Everything of the title and intro, to clear away when the game starts. */
   private introObjects: GameObjects.GameObject[] = [];
@@ -235,9 +268,7 @@ export class DetectiveScene extends Scene {
     inputManager.startRecenter(this);
 
     this.state = 'title';
-    this.letters = [];
-    this.net = undefined;
-    this.glass = undefined;
+    this.title.reset();
     this.introObjects = [];
     this.glassTool = undefined;
     this.netTool = undefined;
@@ -286,13 +317,13 @@ export class DetectiveScene extends Scene {
       inputManager.off('select', this.onSelect, this);
     });
 
-    void this.showTitle();
+    void this.title.show();
   }
 
   /** "The button" (mouse click for now, ESP32 button later). */
   private pressButton() {
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.showIntro();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
   private addBackButton() {
@@ -303,72 +334,12 @@ export class DetectiveScene extends Scene {
   // Title
   // ---------------------------------------------------------------------------
 
-  private async showTitle() {
-    const [title] = await Promise.all([
-      loadSvgParts(this, this.cache.text.get('dt-title'), 'dt-title', RENDER_SCALE),
-      // The fonts of the tutorial text and the countdown, so they are ready in time.
-      loadTutorialFont(),
-      document.fonts.load(`700 150px ${FONT}`),
-    ]);
-    // The player may have left the scene while the letters were being prepared.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Letters fall in one by one, like puppets on a string.
-    this.letters = title.parts.map((part, i) => {
-      const image = this.add
-        .image(this.titleX(part.x, TITLE_BIG), this.titleY(part.y, TITLE_BIG), part.key)
-        .setScale(TITLE_BIG.scale / RENDER_SCALE)
-        .setDepth(DEPTH.content);
-      dropIn(this, image, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return { image, svgX: part.x, svgY: part.y };
-    });
-
-    // Then the tools come in. They stay for the intro.
-    const toolsDelay = 400 + this.letters.length * TITLE_LETTER_DELAY;
-    const { net: n, glass: g } = TOOL_SPOTS.title;
-    this.net = this.add.image(n.x, n.y, 'dt-net').setDepth(DEPTH.tools);
-    this.net.setScale(n.width / this.net.width);
-    this.glass = this.add.image(g.x, g.y, 'dt-glass').setDepth(DEPTH.tools);
-    this.glass.setScale(g.width / this.glass.width);
-    const net = this.net;
-    const glass = this.glass;
-    slideIn(this, net, 'left', { delay: toolsDelay, sway: false, onComplete: () => this.netSwish(net) });
-    slideIn(this, glass, 'right', { delay: toolsDelay + 150, sway: false, onComplete: () => this.glassCircle(glass) });
-
-    this.time.delayedCall(toolsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.showIntro();
-      });
-    });
-  }
-
-  private titleX(svgX: number, at: { x: number; scale: number }) {
-    return at.x + (svgX - TITLE_SVG_CENTER.x) * at.scale;
-  }
-
-  private titleY(svgY: number, at: { y: number; scale: number }) {
-    return at.y + (svgY - TITLE_SVG_CENTER.y) * at.scale;
-  }
-
   // ---------------------------------------------------------------------------
   // Intro
   // ---------------------------------------------------------------------------
 
   private showIntro() {
     this.state = 'busy';
-
-    // The title goes down, letter by letter.
-    const letters = this.letters;
-    this.letters = [];
-    letters.forEach(({ image }, i) => sinkOut(this, image, { delay: i * 30, onComplete: () => image.destroy() }));
-
-    // The tools don't leave: they move to their player's card.
-    this.moveTool(this.net, TOOL_SPOTS.intro.net, (net) => this.netSwish(net));
-    this.moveTool(this.glass, TOOL_SPOTS.intro.glass, (glass) => this.glassCircle(glass));
 
     // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
     this.introBackdrop = addSplitBackdrop(this, DEPTH.backdrop);
@@ -410,27 +381,6 @@ export class DetectiveScene extends Scene {
     // When everything is in: the mini tutorial.
     this.time.delayedCall(1400, () => {
       if (this.state === 'busy') this.startTutorial();
-    });
-  }
-
-  /** Glide a tool to a new spot, then start its movement again. */
-  private moveTool(
-    tool: GameObjects.Image | undefined,
-    spot: { x: number; y: number; width: number },
-    then: (tool: GameObjects.Image) => void,
-  ) {
-    if (!tool) return;
-    this.tweens.killTweensOf(tool);
-    this.stopCircle(tool);
-    this.tweens.add({
-      targets: tool,
-      x: spot.x,
-      y: spot.y,
-      scale: spot.width / tool.width,
-      angle: 0,
-      duration: 900,
-      ease: 'Back.InOut',
-      onComplete: () => then(tool),
     });
   }
 
@@ -480,15 +430,14 @@ export class DetectiveScene extends Scene {
     inputManager.setHalves(this);
 
     // The tools of the title take over from the hands, right where they are.
-    const glassAt = { x: this.glass?.x ?? TOOL_SPOTS.intro.glass.x, y: this.glass?.y ?? TOOL_SPOTS.intro.glass.y };
-    for (const tool of [this.glass, this.net]) {
+    const { first: net, second: glass } = this.title.takeProps();
+    const glassAt = { x: glass?.x ?? TOOL_SPOTS.intro.glass.x, y: glass?.y ?? TOOL_SPOTS.intro.glass.y };
+    for (const tool of [glass, net]) {
       if (!tool) continue;
       this.stopCircle(tool);
       this.tweens.killTweensOf(tool);
       tool.destroy();
     }
-    this.glass = undefined;
-    this.net = undefined;
     // On the keyboard, player 1's pointer starts at the glass.
     inputManager.setKeyboardCursor(glassAt);
     this.addCursorTools();
@@ -712,15 +661,7 @@ export class DetectiveScene extends Scene {
     this.stepPills?.[1].retire();
     this.stepPills?.[2].retire();
     this.stepPills = undefined;
-    const leaving: GameObjects.GameObject[] = [...this.letters.map((l) => l.image), ...this.introObjects];
-    leaving.forEach((o, i) => sinkOut(this, o as GameObjects.Image, { delay: i * 25, onComplete: () => o.destroy() }));
-    for (const tool of [this.glass, this.net]) {
-      if (!tool) continue;
-      this.stopCircle(tool);
-      this.tweens.killTweensOf(tool);
-      this.tweens.add({ targets: tool, alpha: 0, scale: tool.scale * 0.6, duration: 300, onComplete: () => tool.destroy() });
-    }
-    this.letters = [];
+    this.introObjects.forEach((o, i) => sinkOut(this, o as GameObjects.Image, { delay: i * 25, onComplete: () => o.destroy() }));
     this.introObjects = [];
     this.removePractice();
 

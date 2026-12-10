@@ -1,20 +1,19 @@
 import { ActivityLoop } from '../../shared/sounds';
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { GameTitle } from '../../shared/gameTitle';
+import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
-import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../../shared/puppet';
+import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, swing } from '../../shared/puppet';
 import { inputManager } from '../../input/InputManager';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
 import recommendations from '../../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
-import { loadSvgParts } from '../../shared/svgParts';
 import {
   addCheck,
   addSplitBackdrop,
   addTutorialHeader,
-  loadTutorialFont,
   preloadTutorial,
   STEP_DONE,
   StepPill,
@@ -100,8 +99,6 @@ const PROGRESS_COLOR = { border: 0xffffff, track: 0x03314e, dig: 0xa8e4f0, clean
 
 // Title screen.
 const TITLE = { x: GAME_WIDTH / 2, y: 645, scale: 0.87 };
-/** Time between two letters falling in. */
-const TITLE_LETTER_DELAY = 70;
 
 /**
  * Where the brush and trowel are on the title screen and in the intro.
@@ -329,7 +326,40 @@ export class GeschiedenisScene extends Scene {
   /** Has "Speler 2, jouw beurt!" been shown yet (only the first time it is player 2's turn)? */
   private player2TurnShown = false;
 
-  private titleObjects: GameObjects.Image[] = [];
+  /** The title screen (see shared/gameTitle.ts). The brush (player 2) and the trowel (player 1) are the two props. */
+  private title = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'busy' : state;
+      },
+      startIntro: () => this.showIntro(),
+    },
+    {
+      textKey: 'gs-title',
+      at: TITLE,
+      letterDepth: DEPTH.card,
+      props: [
+        {
+          create: () => (this.introBrush = this.add.image(0, 0, 'gs-brush')),
+          side: 'left',
+          title: TOOL_SPOTS.title.brush,
+          intro: TOOL_SPOTS.intro.brush,
+          depth: DEPTH.card,
+          idle: (brush) => this.brushing(brush),
+        },
+        {
+          create: () => (this.introTrowel = this.add.image(0, 0, 'gs-trowel')),
+          side: 'right',
+          title: TOOL_SPOTS.title.trowel,
+          intro: TOOL_SPOTS.intro.trowel,
+          depth: DEPTH.card,
+          idle: (trowel) => this.scooping(trowel),
+        },
+      ],
+    },
+  );
   /** The headers and step pills of the intro (they sink away when the game starts). */
   private introObjects: (GameObjects.Image | GameObjects.Container)[] = [];
   private introSign?: GameObjects.Image;
@@ -420,7 +450,7 @@ export class GeschiedenisScene extends Scene {
     this.seenCard = { pickUp: false, place: false };
     this.player2TurnShown = false;
     this.lastActivity = this.time.now;
-    this.titleObjects = [];
+    this.title.reset();
     this.introObjects = [];
     this.introSign = undefined;
     this.introBackdrop = undefined;
@@ -472,7 +502,7 @@ export class GeschiedenisScene extends Scene {
     // The back button is there from the start (title and intro too).
     this.backButton = addBackButton(this, { key: 'gs-back', depth: DEPTH.backButton });
 
-    this.showTitle();
+    void this.title.show();
   }
 
   // ---------------------------------------------------------------------------
@@ -503,7 +533,7 @@ export class GeschiedenisScene extends Scene {
     this.hideCard();
 
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.leaveTitle();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
     else if (this.state === 'pickUp') this.pickUp();
     else if (this.state === 'place') this.placeOnSign();
   }
@@ -511,90 +541,6 @@ export class GeschiedenisScene extends Scene {
   // ---------------------------------------------------------------------------
   // Title
   // ---------------------------------------------------------------------------
-
-  private async showTitle() {
-    const [title] = await Promise.all([
-      loadSvgParts(this, this.cache.text.get('gs-title'), 'gs-title', RENDER_SCALE),
-      // The fonts of the tutorial text and the countdown, so they are ready in time.
-      loadTutorialFont(),
-      document.fonts.load(`700 150px ${FONT}`),
-    ]);
-    // The player may have left the scene while the letters were being prepared.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Letters fall in one by one, like puppets on a string.
-    const letters = title.parts.map((part, i) => {
-      const letter = this.add
-        .image(
-          TITLE.x + (part.x - title.width / 2) * TITLE.scale,
-          TITLE.y + (part.y - title.height / 2) * TITLE.scale,
-          part.key,
-        )
-        .setScale(TITLE.scale / RENDER_SCALE)
-        .setDepth(DEPTH.card);
-      dropIn(this, letter, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return letter;
-    });
-
-    // Then the tools come in and show what they do. They stay for the intro.
-    const toolsDelay = 400 + letters.length * TITLE_LETTER_DELAY;
-    const { brush: b, trowel: t } = TOOL_SPOTS.title;
-    this.introBrush = this.add.image(b.x, b.y, 'gs-brush').setDepth(DEPTH.card);
-    this.introBrush.setScale(b.width / this.introBrush.width);
-    this.introTrowel = this.add.image(t.x, t.y, 'gs-trowel').setDepth(DEPTH.card);
-    this.introTrowel.setScale(t.width / this.introTrowel.width);
-    const brush = this.introBrush;
-    const trowel = this.introTrowel;
-    slideIn(this, brush, 'left', { delay: toolsDelay, sway: false, onComplete: () => this.brushing(brush) });
-    slideIn(this, trowel, 'right', { delay: toolsDelay + 150, sway: false, onComplete: () => this.scooping(trowel) });
-
-    this.titleObjects = letters;
-    this.time.delayedCall(toolsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.leaveTitle();
-      });
-    });
-  }
-
-  private leaveTitle() {
-    this.state = 'busy';
-
-    const letters = this.titleObjects;
-    letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30 }));
-
-    // The tools don't leave: they move on to their place in the intro.
-    this.moveTool(this.introBrush, TOOL_SPOTS.intro.brush, (brush) => this.brushing(brush));
-    this.moveTool(this.introTrowel, TOOL_SPOTS.intro.trowel, (trowel) => this.scooping(trowel));
-
-    this.time.delayedCall(900, () => {
-      letters.forEach((o) => o.destroy());
-      this.showIntro();
-    });
-  }
-
-  /** Glide a tool to a new spot, then start its movement again. */
-  private moveTool(
-    tool: GameObjects.Image | undefined,
-    spot: { x: number; y: number; width: number },
-    then: (tool: GameObjects.Image) => void,
-  ) {
-    if (!tool) return;
-    this.tweens.killTweensOf(tool);
-    this.tweens.add({
-      targets: tool,
-      x: spot.x,
-      y: spot.y,
-      scale: spot.width / tool.width,
-      angle: 0,
-      duration: 900,
-      ease: 'Back.InOut',
-      onComplete: () => then(tool),
-    });
-  }
 
   /** Brushing back and forth. */
   private brushing(brush: GameObjects.Image) {

@@ -1,4 +1,4 @@
-import { Math as PMath, type Scene } from 'phaser';
+import { Math as PMath, type GameObjects, type Scene } from 'phaser';
 import { RENDER_SCALE } from '../../config';
 
 /*
@@ -217,5 +217,36 @@ export function poof(scene: Scene, x: number, y: number, options: PoofOptions) {
         });
       });
     });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The wand and the umbrella on the title and in the intro
+// ---------------------------------------------------------------------------
+
+/** The wand casts a spell: a quick flick, then a short rest. */
+export function wandCasting(scene: Scene, wand: GameObjects.Image) {
+  scene.tweens.add({
+    targets: wand,
+    angle: wand.angle + 22,
+    y: wand.y - 20,
+    duration: 260,
+    yoyo: true,
+    repeat: -1,
+    repeatDelay: 350,
+    ease: 'Sine.InOut',
+  });
+}
+
+/** The umbrella bobs up and down and tilts a little, as if it catches something. */
+export function umbrellaShielding(scene: Scene, umbrella: GameObjects.Image) {
+  scene.tweens.add({
+    targets: umbrella,
+    y: umbrella.y - 22,
+    angle: umbrella.angle - 10,
+    duration: 500,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.InOut',
   });
 }

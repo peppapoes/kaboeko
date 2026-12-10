@@ -1,3 +1,4 @@
+import { GameTitle } from '../../shared/gameTitle';
 import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Geom, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
@@ -8,11 +9,22 @@ import { addEndButton, preloadBookPages, showBookPages } from '../../shared/book
 import { playGameSound, preloadGameSounds } from '../../shared/sounds';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
-import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
+import {
+  burst,
+  HEART_KEY,
+  makeFantasyTextures,
+  poof,
+  SPARK_KEY,
+  sparkle,
+  splash,
+  umbrellaShielding,
+  wandCasting,
+} from './fantasyEffects';
 import {
   PATH,
   TITLE_LETTER_ANGLES,
   PROP_SPOTS,
+  TITLE,
   BOOK,
   BOOK_PAGES,
   WITCH_END,
@@ -40,7 +52,6 @@ import {
   DEPTH,
 } from './fantasyConfig';
 import { SOUND } from './fantasySounds';
-import { FantasyTitle } from './fantasyTitle';
 import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
 import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
@@ -100,14 +111,42 @@ const TUTORIAL_OPTIONS: TutorialOptions = {
 
 export class FantasyScene extends Scene {
   private state: State = 'title';
-  /** The title screen (see fantasyTitle.ts). */
-  private title = new FantasyTitle(this, {
-    inState: (state) => this.state === state,
-    setState: (state) => {
-      this.state = state;
+  /** The title screen (see shared/gameTitle.ts). */
+  private title = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'busy' : state;
+      },
+      startIntro: () => this.tutorial.show(),
     },
-    startIntro: () => this.tutorial.show(),
-  });
+    {
+      textKey: 'fantasy-title',
+      at: TITLE,
+      letterDepth: DEPTH.card,
+      props: [
+        {
+          key: 'fantasy-umbrella-open',
+          side: 'left',
+          title: PROP_SPOTS.title.umbrella,
+          intro: PROP_SPOTS.intro.umbrella,
+          depth: DEPTH.introProp,
+          idle: (umbrella) => umbrellaShielding(this, umbrella),
+          // In the intro the umbrella is closed.
+          onLeave: (umbrella) => umbrella.setTexture('fantasy-umbrella-closed'),
+        },
+        {
+          key: 'fantasy-wand',
+          side: 'right',
+          title: PROP_SPOTS.title.wand,
+          intro: PROP_SPOTS.intro.wand,
+          depth: DEPTH.introProp,
+          idle: (wand) => wandCasting(this, wand),
+        },
+      ],
+    },
+  );
   /** The intro and the mini tutorial (split screen, sign, step pills, the circle and the line). */
   private tutorial = new FantasyTutorial(this, this.tutorialHost(), TUTORIAL_OPTIONS);
   /** The players' hands, on the title and intro (while playing, the wand and umbrella are the cursor). */
@@ -168,6 +207,8 @@ export class FantasyScene extends Scene {
     });
     svg('fantasy-monkey', 'spells/monkey.svg');
     svg('fantasy-potion', 'spells/potion1.svg');
+    // The title, in one image per letter (see shared/gameTitle.ts).
+    this.load.text('fantasy-title', PATH + 'background/fantasie.svg');
     svg('fantasy-wand', 'controllers/wand.svg');
     svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
     svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
@@ -311,7 +352,7 @@ export class FantasyScene extends Scene {
     inputManager.setHalves(this);
 
     // The props from the title take over from the hands, right where they are.
-    const { umbrella, wand } = this.title.takeProps();
+    const { first: umbrella, second: wand } = this.title.takeProps();
     // The wand cursor is held at its tip, the prop at its middle.
     const wandHeight = PROP_SPOTS.intro.wand.height;
     const wandWidth = wand ? (wandHeight * wand.width) / wand.height : 0;

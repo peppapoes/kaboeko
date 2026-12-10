@@ -1,4 +1,5 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { GameTitle } from '../../shared/gameTitle';
+import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
@@ -7,13 +8,12 @@ import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '.
 import recommendations from '../../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { PlayerPointers } from '../../shared/playerPointers';
-import { dropIn, popIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../../shared/puppet';
+import { popIn, sinkOut, type Puppet } from '../../shared/puppet';
 import { Sea, SEA, waveY } from './adventureSea';
 import {
   addCheck,
   addSplitBackdrop,
   addTutorialHeader,
-  loadTutorialFont,
   preloadTutorial,
   STEP_DONE,
   StepPill,
@@ -185,24 +185,12 @@ const LABEL_OFFSET = {
 // Title and intro.
 
 /**
- * The title letters (Oswald). Per letter: where its middle is in the design,
- * how far it is tilted (degrees), and its font size if it differs.
+ * The title drawing (background/avontuur.svg): where its middle is on screen, and how big it is
+ * drawn (1 = as big as in the file).
  */
-const TITLE_LETTERS = [
-  { text: 'A', x: 478, y: 698, angle: 4 },
-  { text: 'V', x: 652, y: 754, angle: 0 },
-  { text: 'O', x: 829, y: 708, angle: 0 },
-  { text: 'N', x: 1008, y: 750, angle: 4 },
-  { text: 'T', x: 1153, y: 689, angle: 0 },
-  { text: 'U', x: 1299, y: 753, angle: 3 },
-  { text: 'U', x: 1490, y: 777, angle: -4 },
-  { text: 'R', x: 1673, y: 685, angle: -3 },
-];
-const TITLE_FONT_SIZE = d(338);
-/** Oswald's capitals sit this far (fraction of the font size) above the middle of a text object. */
-const TITLE_CAP_SHIFT = 0.047;
-/** Time between two letters falling in. */
-const TITLE_LETTER_DELAY = 70;
+const TITLE = { x: d(1070), y: d(725), scale: d(1) };
+/** The texts of the countdown ("Hou je klaar!", 3, 2, 1, "Start!") are a bit tilted, one after the other (degrees). */
+const COUNTDOWN_ANGLES = [4, 0, 0, 4, 0, 3, -4, -3];
 /** Where the bucket and the hand are on the title screen and in the intro. */
 const TOOL_SPOTS = {
   title: { bucket: { x: d(617), y: d(495) }, hand: { x: d(1666), y: d(928) } },
@@ -392,7 +380,39 @@ function railY(x: number): number {
 
 export class AdventureScene extends Scene {
   private state: State = 'title';
-  private titleLetters: GameObjects.Container[] = [];
+  /** The title screen (see shared/gameTitle.ts). The bucket and the hand are the two props. */
+  private title: GameTitle<GameObjects.Container> = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'intro' : state;
+      },
+      startIntro: () => this.showIntro(),
+    },
+    {
+      textKey: 'av-title',
+      at: TITLE,
+      letterDepth: DEPTH.intro,
+      introDelay: 0,
+      props: [
+        {
+          side: 'left',
+          create: () => this.bucket.setVisible(true),
+          title: TOOL_SPOTS.title.bucket,
+          intro: TOOL_SPOTS.intro.bucket,
+          idle: () => this.scooping(),
+        },
+        {
+          side: 'right',
+          create: () => this.hand.setVisible(true),
+          title: TOOL_SPOTS.title.hand,
+          intro: TOOL_SPOTS.intro.hand,
+          idle: () => this.steering(),
+        },
+      ],
+    },
+  );
   /** The sign, the cards and the button of the intro. */
   private practice?: Practice;
   private introSign?: GameObjects.Image;
@@ -488,6 +508,8 @@ export class AdventureScene extends Scene {
       width: VOYAGE_BAR.boatWidth * RENDER_SCALE,
       height: ((VOYAGE_BAR.boatWidth * 210) / 230) * RENDER_SCALE,
     });
+    // The title, in one image per letter (see shared/gameTitle.ts).
+    this.load.text('av-title', PATH + 'background/avontuur.svg');
     this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
@@ -525,7 +547,7 @@ export class AdventureScene extends Scene {
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
-    this.titleLetters = [];
+    this.title.reset();
     this.introSign = undefined;
     this.introObjects = [];
     this.introBackdrop = undefined;
@@ -599,7 +621,7 @@ export class AdventureScene extends Scene {
       this.input.setDefaultCursor('default');
     });
 
-    void this.showTitle();
+    void this.title.show();
   }
 
   private buildBoat() {
@@ -647,50 +669,6 @@ export class AdventureScene extends Scene {
   // Title
   // ---------------------------------------------------------------------------
 
-  private async showTitle() {
-    await document.fonts.load(`700 ${TITLE_FONT_SIZE}px Oswald`);
-    // For the tutorial texts later on.
-    void loadTutorialFont();
-    // The player may have left the scene while the font was loading.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Letters fall in one by one, like puppets on a string.
-    // Each letter in its own container, so it can be moved like a puppet.
-    this.titleLetters = TITLE_LETTERS.map((spot, i) => {
-      const text = this.add
-        .text(0, TITLE_FONT_SIZE * TITLE_CAP_SHIFT, spot.text, {
-          fontFamily: 'Oswald',
-          fontSize: `${TITLE_FONT_SIZE}px`,
-          fontStyle: '700',
-          color: '#ffffff',
-          resolution: RENDER_SCALE,
-        })
-        .setOrigin(0.5);
-      const letter = this.add.container(d(spot.x), d(spot.y), [text]).setDepth(DEPTH.intro);
-      setRestAngle(letter, spot.angle);
-      dropIn(this, letter, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return letter;
-    });
-
-    // Then the bucket and the hand come in. They stay for the intro.
-    const toolsDelay = 400 + this.titleLetters.length * TITLE_LETTER_DELAY;
-    const spots = TOOL_SPOTS.title;
-    this.bucket.setPosition(spots.bucket.x, spots.bucket.y).setVisible(true);
-    this.hand.setPosition(spots.hand.x, spots.hand.y).setVisible(true);
-    slideIn(this, this.bucket, 'left', { delay: toolsDelay, sway: false, onComplete: () => this.scooping() });
-    slideIn(this, this.hand, 'right', { delay: toolsDelay + 150, sway: false, onComplete: () => this.steering() });
-
-    this.time.delayedCall(toolsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.showIntro();
-      });
-    });
-  }
-
   /** Title and intro: the bucket goes from side to side, as if it scoops. */
   private scooping() {
     const { x } = this.bucket;
@@ -726,15 +704,6 @@ export class AdventureScene extends Scene {
   private showIntro() {
     this.state = 'intro';
 
-    // The letters go down, one after the other.
-    const letters = this.titleLetters;
-    this.titleLetters = [];
-    letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30, onComplete: () => letter.destroy() }));
-
-    // The bucket and the hand don't leave: they move on to their place next to the cards.
-    this.moveTool(this.bucket, TOOL_SPOTS.intro.bucket, 900, () => this.scooping());
-    this.moveTool(this.hand, TOOL_SPOTS.intro.hand, 900, () => this.steering());
-
     // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = this.add
       .image(SIGN.x, SIGN.y - 600, 'av-sign')
@@ -766,7 +735,7 @@ export class AdventureScene extends Scene {
   /** "The button": a click, or player 1's controller button / Space. */
   private pressButton() {
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.showIntro();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
   // ---------------------------------------------------------------------------
@@ -941,7 +910,7 @@ export class AdventureScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    runCountdown(this, { y: 300, depth: DEPTH.intro, angles: TITLE_LETTERS.map((letter) => letter.angle), skip: () => this.state === 'leaving' }, then);
+    runCountdown(this, { y: 300, depth: DEPTH.intro, angles: COUNTDOWN_ANGLES, skip: () => this.state === 'leaving' }, then);
   }
 
   // ---------------------------------------------------------------------------
