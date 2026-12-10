@@ -71,9 +71,9 @@ export const PRACTICE = {
   stepX: { 1: 445, 2: 1445 } as Record<Player, number>,
   steps: {
     search: { number: '1/2', text: 'Zoek de aanwijzing', icon: 'move' },
-    note: { number: '2/2', text: 'Klik op de knop om de aanwijzing te noteren', icon: 'button' },
+    note: { number: '2/2', text: 'Druk op de knop om de aanwijzing te noteren', icon: 'button' },
     goTo: { number: '1/2', text: 'Ga naar de verdachte', icon: 'move' },
-    catch: { number: '2/2', text: 'Klik op de knop om de verdachte te vangen', icon: 'button' },
+    catch: { number: '2/2', text: 'Druk op de knop om de verdachte te vangen', icon: 'button' },
   } satisfies Record<string, StepContent>,
   /**
    * When player 1 doesn't find the clue: after `delay` ms it lights up (`blinks` times,

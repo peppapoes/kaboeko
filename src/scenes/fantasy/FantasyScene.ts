@@ -1,6 +1,6 @@
 import { GameTitle } from '../../shared/gameTitle';
-import { addBackButton, runCountdown } from '../../shared/minigameShared';
-import { GameObjects, Geom, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
+import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
 import { popIn, riseIn } from '../../shared/puppet';
@@ -296,24 +296,17 @@ export class FantasyScene extends Scene {
 
   /** Player 1's button (controller button or Space): opens/closes the umbrella while playing. */
   private onPlayer1Button({ player }: { player?: number }) {
+    const playing = this.state === 'playing' || this.state === 'tutorial';
+    // The whole tool counts, not only its middle: touching the back button presses it.
+    if (playing && pressBackButtonIfTouched(this, this.backButton, player === 1 ? this.shownUmbrella() : this.wand)) return;
     if (player !== 1) return;
-    if (this.state === 'playing' || this.state === 'tutorial') {
-      // The back button was already pressed (the middle of the umbrella was on it): leaving.
-      if (!this.input.enabled) return;
-      // The whole umbrella counts, not only its middle: touching the back button presses it.
-      if (this.umbrellaTouchesBackButton()) {
-        this.backButton?.emit('pointerup', undefined, 0, 0, { stopPropagation: () => {} });
-        return;
-      }
-      this.toggleUmbrella();
-    } else this.pressButton();
+    if (playing) this.toggleUmbrella();
+    else this.pressButton();
   }
 
-  /** Is the umbrella (the open or the closed one, whichever is shown) over the back button? */
-  private umbrellaTouchesBackButton(): boolean {
-    const umbrella = this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
-    if (!this.backButton || !umbrella) return false;
-    return Geom.Intersects.RectangleToRectangle(umbrella.getBounds(), this.backButton.getBounds());
+  /** The umbrella that is shown now (the open or the closed one). */
+  private shownUmbrella() {
+    return this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
   }
 
   private addBackButton() {

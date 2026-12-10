@@ -73,8 +73,6 @@ export interface GameTitleOptions<T extends PropObject = GameObjects.Image> {
   letterDepth: number;
   /** Time (ms) between two letters falling in. */
   letterDelay?: number;
-  /** How long (ms) after the title starts to go the intro starts (default 900: when the letters are gone; 0: at once). */
-  introDelay?: number;
   /** The two props, the first one comes in first. */
   props: [TitleProp<T>, TitleProp<T>];
   /** Anything else to get ready before the title starts (for example more images). */
@@ -166,7 +164,7 @@ export class GameTitle<T extends PropObject = GameObjects.Image> {
     });
   }
 
-  /** The title goes: the letters sink away, the props move on to their place in the intro, then the intro starts. */
+  /** The title goes: the letters sink away and the props move on to their place in the intro, while the intro starts. */
   leave() {
     const { scene, host, options } = this;
     host.setState('leaving');
@@ -193,9 +191,8 @@ export class GameTitle<T extends PropObject = GameObjects.Image> {
     });
 
     scene.time.delayedCall(900, () => letters.forEach((letter) => letter.destroy()));
-    const introDelay = options.introDelay ?? 900;
-    if (introDelay <= 0) host.startIntro();
-    else scene.time.delayedCall(introDelay, () => host.startIntro());
+    // The intro starts right away, while the letters are still sinking.
+    host.startIntro();
   }
 
   /** Glide a prop to its spot in the intro, then start its own movement again. */

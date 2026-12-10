@@ -1,5 +1,5 @@
 import { GameTitle } from '../../shared/gameTitle';
-import { addBackButton, runCountdown } from '../../shared/minigameShared';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
@@ -213,8 +213,8 @@ const PRACTICE = {
   wheel: { x: 1461, y: 726, size: 0.9, grabRadius: 210, turn: 70 },
   steps: {
     fill: { number: '1/2', text: 'Hou de emmer boven het water' },
-    throw: { number: '2/2', text: 'Klik op de knop om te gieten', icon: 'button' },
-    grab: { number: '1/2', text: 'Klik op de knop om het stuur te pakken', icon: 'button' },
+    throw: { number: '2/2', text: 'Druk op de knop om te gieten', icon: 'button' },
+    grab: { number: '1/2', text: 'Druk op de knop om het stuur te pakken', icon: 'button' },
     steer: { number: '2/2', text: 'Draai het stuur heen en weer', icon: 'turn' },
   } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes. */
@@ -394,7 +394,6 @@ export class AdventureScene extends Scene {
       textKey: 'av-title',
       at: TITLE,
       letterDepth: DEPTH.intro,
-      introDelay: 0,
       props: [
         {
           side: 'left',
@@ -1396,6 +1395,12 @@ export class AdventureScene extends Scene {
 
   /** A click or button press of either player. */
   private onSelect(event: { player?: number }) {
+    // The whole tool counts, not only its middle: touching the back button presses it.
+    if (
+      (this.state === 'tutorial' || this.state === 'sailing') &&
+      pressBackButtonIfTouched(this, this.backButton, event.player === 1 ? this.bucket : this.hand)
+    )
+      return;
     // On the title and intro, mouse clicks arrive as 'pointerup' (see pressButton).
     if (this.state === 'tutorial') {
       if (event.player === 1) this.throwWater();

@@ -1,6 +1,6 @@
 import { ActivityLoop } from '../../shared/sounds';
 import { GameTitle } from '../../shared/gameTitle';
-import { addBackButton, runCountdown } from '../../shared/minigameShared';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, swing } from '../../shared/puppet';
@@ -776,6 +776,10 @@ export class GeschiedenisScene extends Scene {
    * (With only the mouse, the press is for whoever's turn it is.)
    */
   private onSelect(event: { player?: number }) {
+    // The whole tool counts, not only its middle: touching the back button presses it.
+    const playing = this.state !== 'title' && this.state !== 'titleReady' && this.state !== 'intro' && this.state !== 'busy' && this.state !== 'done';
+    if (playing && event.player && pressBackButtonIfTouched(this, this.backButton, event.player === 1 ? this.trowel : this.brush)) return;
+
     const practice = this.practice;
     if (!practice || this.state !== 'tutorial') return;
     const player: Player = this.hasPlayer1() ? (event.player === 1 ? 1 : 2) : practice.step[1] !== 'done' ? 1 : 2;
@@ -840,7 +844,7 @@ export class GeschiedenisScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    runCountdown(this, { y: 600, depth: DEPTH.card, angles: [-4, 3, -2, 4, -3], shadow: 'rgba(3, 49, 78, 0.45)' }, then);
+    runCountdown(this, { y: 600, depth: DEPTH.card, angles: [-4, 3, -2, 4, -3] }, then);
   }
 
   /** The intro goes (sign, cards, tutorial), then the countdown, then the game. */

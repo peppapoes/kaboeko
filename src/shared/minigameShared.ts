@@ -1,4 +1,4 @@
-import type { GameObjects, Input, Scene, Types } from 'phaser';
+import { Geom, type GameObjects, type Input, type Scene, type Types } from 'phaser';
 import { GAME_WIDTH, RENDER_SCALE } from '../config';
 import { stopMusic } from './music';
 import { popIn } from './puppet';
@@ -16,6 +16,9 @@ export const TITLE_TIME = 4500;
 /** The texts and the timing (ms) of the countdown. */
 const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', readyTime: 1300, numberTime: 850 };
 
+/** The shadow under the countdown texts (the same in every game). */
+const COUNTDOWN_SHADOW = 'rgba(3, 49, 78, 0.45)';
+
 export interface CountdownOptions {
   /** Height (game coordinates) of the countdown text. */
   y: number;
@@ -23,8 +26,6 @@ export interface CountdownOptions {
   depth: number;
   /** The tilt (degrees) of the texts, one after the other (starts over at the end of the list). */
   angles: number[];
-  /** A shadow under the text, as a CSS colour. Without it, no shadow. */
-  shadow?: string;
   /** Return true to leave out a text, for example because the player already left the game. */
   skip?: () => boolean;
 }
@@ -57,8 +58,8 @@ export function runCountdown(scene: Scene, options: CountdownOptions, then: () =
         })
         .setOrigin(0.5)
         .setDepth(options.depth)
-        .setAngle(options.angles[i % options.angles.length]);
-      if (options.shadow) text.setShadow(0, 6, options.shadow, 12);
+        .setAngle(options.angles[i % options.angles.length])
+        .setShadow(0, 6, COUNTDOWN_SHADOW, 12);
       // Pops up, stays a moment, then grows a little and fades away.
       scene.tweens.add({ targets: text, scale: { from: 0.3, to: 1 }, duration: 350, ease: 'Back.Out' });
       scene.tweens.add({ targets: text, alpha: 0, scale: 1.3, delay: time - 250, duration: 250, onComplete: () => text.destroy() });
@@ -97,4 +98,26 @@ export function addBackButton(scene: Scene, options: BackButtonOptions): GameObj
     });
   popIn(scene, button, { delay: 300 });
   return button;
+}
+
+/**
+ * The whole tool counts as the cursor for the back button: when the picture of a player's tool
+ * (the umbrella, the glass, the bucket, ...) overlaps the back button and that player presses their
+ * button, the back button is pressed. Returns true when it was pressed (the game should then do
+ * nothing else with this press).
+ *
+ * It does nothing when the back button is not there (gone, or replaced by the "Terug naar start"
+ * button at the end) or when the scene is already leaving (the press was already handled).
+ */
+export function pressBackButtonIfTouched(
+  scene: Scene,
+  backButton: GameObjects.Image | undefined,
+  tool: GameObjects.Image | GameObjects.Container | undefined,
+): boolean {
+  if (!backButton?.input?.enabled || !scene.input.enabled || !tool?.visible) return false;
+  // A container (picture + label): only the picture of the tool counts, not its label.
+  const picture = 'list' in tool ? (tool.getAt(0) as GameObjects.Image | undefined) ?? tool : tool;
+  if (!Geom.Intersects.RectangleToRectangle(picture.getBounds(), backButton.getBounds())) return false;
+  backButton.emit('pointerup', undefined, 0, 0, { stopPropagation: () => {} });
+  return true;
 }

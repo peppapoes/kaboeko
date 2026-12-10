@@ -1,6 +1,6 @@
 import { playGameSound, playSound, preloadGameSounds } from '../../shared/sounds';
 import { GameTitle } from '../../shared/gameTitle';
-import { addBackButton, runCountdown } from '../../shared/minigameShared';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Geom, Math as PMath, Scene, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
@@ -135,7 +135,6 @@ export class DetectiveScene extends Scene {
       at: TITLE_BIG,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      introDelay: 0,
       props: [
         {
           key: 'dt-net',
@@ -639,7 +638,7 @@ export class DetectiveScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    runCountdown(this, { y: 600, depth: DEPTH.message, angles: [-4, 3, -2, 4, -3], shadow: 'rgba(3, 49, 78, 0.6)' }, then);
+    runCountdown(this, { y: 600, depth: DEPTH.message, angles: [-4, 3, -2, 4, -3] }, then);
   }
 
   // ---------------------------------------------------------------------------
@@ -661,7 +660,7 @@ export class DetectiveScene extends Scene {
     this.stepPills?.[1].retire();
     this.stepPills?.[2].retire();
     this.stepPills = undefined;
-    this.introObjects.forEach((o, i) => sinkOut(this, o as GameObjects.Image, { delay: i * 25, onComplete: () => o.destroy() }));
+    this.introObjects.forEach((o, i) => sinkOut(this, o as GameObjects.Image, { delay: i * 60, onComplete: () => o.destroy() }));
     this.introObjects = [];
     this.removePractice();
 
@@ -1008,6 +1007,10 @@ export class DetectiveScene extends Scene {
    */
   private onSelect(event: { x: number; y: number; player?: number }) {
     const isPlayer1 = event.player === 1;
+
+    // The whole tool counts, not only its middle: touching the back button presses it.
+    const playing = this.state === 'tutorial' || this.state === 'search' || this.state === 'accuse';
+    if (playing && pressBackButtonIfTouched(this, this.backButton, isPlayer1 ? this.glassTool : this.netTool)) return;
 
     if (this.state === 'tutorial') {
       this.practiceSelect(isPlayer1);

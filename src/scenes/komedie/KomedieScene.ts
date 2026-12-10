@@ -1,5 +1,5 @@
 import { GameTitle } from '../../shared/gameTitle';
-import { addBackButton, runCountdown } from '../../shared/minigameShared';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Math as PMath, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
@@ -130,7 +130,7 @@ const PRACTICE = {
   stepX: { 1: 449, 2: 1461 } as const,
   steps: {
     aim: { number: '1/2', text: 'Mik op de roos', icon: 'aim' },
-    throw: { number: '2/2', text: 'Klik op de knop om een waterballon te gooien', icon: 'button' },
+    throw: { number: '2/2', text: 'Druk op de knop om een waterballon te gooien', icon: 'button' },
   } satisfies Record<string, StepContent>,
   /** In the tutorial the balloons come from below the screen (the step pills are at the bottom). */
   launchY: GAME_HEIGHT + 150,
@@ -307,7 +307,6 @@ export class KomedieScene extends Scene {
       at: TITLE,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      introDelay: 0,
       // The blue balloon and the podium are made from other drawings first.
       prepare: () => Promise.all([this.makeBlueBalloon(), this.makePodium()]),
       // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
@@ -474,7 +473,10 @@ export class KomedieScene extends Scene {
 
   /** A click (player 2: the mouse, or player 2's controller button) or player 1's button: throw. */
   private onSelect(event: { player?: number }) {
-    if (this.canThrow()) this.throwBalloon(event.player === 1 ? 1 : 2);
+    const player = event.player === 1 ? 1 : 2;
+    // The whole aim counts, not only its middle: touching the back button presses it.
+    if ((this.state === 'tutorial' || this.state === 'play') && pressBackButtonIfTouched(this, this.backButton, this.aims[player])) return;
+    if (this.canThrow()) this.throwBalloon(player);
   }
 
   /** Throwing works in the game, and already in the tutorial. */
@@ -639,7 +641,7 @@ export class KomedieScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    runCountdown(this, { y: 600, depth: DEPTH.text, angles: [-4, 3, -2, 4, -3], shadow: 'rgba(3, 49, 78, 0.45)' }, then);
+    runCountdown(this, { y: 600, depth: DEPTH.text, angles: [-4, 3, -2, 4, -3] }, then);
   }
 
   /** The balloon floats up and down and sways a little. */
