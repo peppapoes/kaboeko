@@ -1,8 +1,8 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { addBackButton, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Geom, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
-import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../../shared/puppet';
+import { popIn, riseIn } from '../../shared/puppet';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
 import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
 import { playGameSound, preloadGameSounds } from '../../shared/sounds';
@@ -11,10 +11,7 @@ import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointer
 import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
 import {
   PATH,
-  TITLE,
   TITLE_LETTER_ANGLES,
-  TITLE_LETTER_OFFSETS,
-  TITLE_LETTER_DELAY,
   PROP_SPOTS,
   BOOK,
   BOOK_PAGES,
@@ -43,9 +40,10 @@ import {
   DEPTH,
 } from './fantasyConfig';
 import { SOUND } from './fantasySounds';
+import { FantasyTitle } from './fantasyTitle';
 import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
 import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
-import { loadTutorialFont, preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
+import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.
@@ -102,10 +100,14 @@ const TUTORIAL_OPTIONS: TutorialOptions = {
 
 export class FantasyScene extends Scene {
   private state: State = 'title';
-  private titleLetters: GameObjects.Container[] = [];
-  /** Wand and umbrella shown on the title and intro screens. */
-  private introWand?: GameObjects.Image;
-  private introUmbrella?: GameObjects.Image;
+  /** The title screen (see fantasyTitle.ts). */
+  private title = new FantasyTitle(this, {
+    inState: (state) => this.state === state,
+    setState: (state) => {
+      this.state = state;
+    },
+    startIntro: () => this.tutorial.show(),
+  });
   /** The intro and the mini tutorial (split screen, sign, step pills, the circle and the line). */
   private tutorial = new FantasyTutorial(this, this.tutorialHost(), TUTORIAL_OPTIONS);
   /** The players' hands, on the title and intro (while playing, the wand and umbrella are the cursor). */
@@ -203,9 +205,7 @@ export class FantasyScene extends Scene {
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
-    this.titleLetters = [];
-    this.introWand = undefined;
-    this.introUmbrella = undefined;
+    this.title.reset();
     this.tutorial.reset();
     this.isUmbrellaOpen = false;
     this.witchHealth = WITCH.health;
@@ -240,7 +240,7 @@ export class FantasyScene extends Scene {
       this.removeGameplayInput();
     });
 
-    void this.showTitle();
+    void this.title.show();
   }
 
   // ---------------------------------------------------------------------------
@@ -250,7 +250,7 @@ export class FantasyScene extends Scene {
   /** "The button": a mouse click, or player 1's controller button / Space. */
   private pressButton() {
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.leaveTitle();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
   /** Player 1's button (controller button or Space): opens/closes the umbrella while playing. */
@@ -277,136 +277,6 @@ export class FantasyScene extends Scene {
 
   private addBackButton() {
     this.backButton = addBackButton(this, { key: 'fantasy-back', depth: DEPTH.backButton });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Title
-  // ---------------------------------------------------------------------------
-
-  private async showTitle() {
-    // Also the sign's font now, so it is ready when the intro comes.
-    await Promise.all([
-      document.fonts.load(`700 ${TITLE.fontSize}px Oswald`),
-      loadTutorialFont(),
-      document.fonts.load(`400 24px ${TUTORIAL_FONT}`),
-    ]);
-    // The player may have left the scene while the font was loading.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Make the letters first, to know how wide the word is.
-    const texts = Array.from(TITLE.text).map((character) =>
-      this.add
-        .text(0, 0, character, {
-          fontFamily: 'Oswald',
-          fontSize: `${TITLE.fontSize}px`,
-          fontStyle: '700',
-          color: '#ffffff',
-          resolution: RENDER_SCALE,
-        })
-        .setOrigin(0.5),
-    );
-    const totalWidth = texts.reduce((sum, text) => sum + text.width, 0) + TITLE.gap * (texts.length - 1);
-
-    // Each letter in its own container, so it can be moved like a puppet.
-    // Letters fall in one by one, like puppets on a string.
-    let x = TITLE.x - totalWidth / 2;
-    const letters = texts.map((text, i) => {
-      const letter = this.add
-        .container(x + text.width / 2, TITLE.y + TITLE_LETTER_OFFSETS[i % TITLE_LETTER_OFFSETS.length], [text])
-        .setDepth(DEPTH.card);
-      x += text.width + TITLE.gap;
-      setRestAngle(letter, TITLE_LETTER_ANGLES[i % TITLE_LETTER_ANGLES.length]);
-      dropIn(this, letter, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return letter;
-    });
-    this.titleLetters = letters;
-
-    // Then the wand and umbrella come in and show what they do. They stay for the intro.
-    const propsDelay = 400 + letters.length * TITLE_LETTER_DELAY;
-    const { wand: w, umbrella: u } = PROP_SPOTS.title;
-    this.introUmbrella = this.add.image(u.x, u.y, 'fantasy-umbrella-open').setDepth(DEPTH.introProp).setAngle(u.angle);
-    this.introUmbrella.setScale(u.height / this.introUmbrella.height);
-    this.introWand = this.add.image(w.x, w.y, 'fantasy-wand').setDepth(DEPTH.introProp).setAngle(w.angle);
-    this.introWand.setScale(w.height / this.introWand.height);
-    const umbrella = this.introUmbrella;
-    const wand = this.introWand;
-    slideIn(this, umbrella, 'left', { delay: propsDelay, sway: false, onComplete: () => this.shielding(umbrella) });
-    slideIn(this, wand, 'right', { delay: propsDelay + 150, sway: false, onComplete: () => this.casting(wand) });
-
-    this.time.delayedCall(propsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.leaveTitle();
-      });
-    });
-  }
-
-  private leaveTitle() {
-    this.state = 'busy';
-
-    const letters = this.titleLetters;
-    this.titleLetters = [];
-    letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30 }));
-
-    // The wand and umbrella don't leave: they move on to their place in the intro.
-    this.moveProp(this.introWand, PROP_SPOTS.intro.wand, (wand) => this.casting(wand));
-    this.introUmbrella?.setTexture('fantasy-umbrella-closed');
-    this.moveProp(this.introUmbrella, PROP_SPOTS.intro.umbrella, (umbrella) => this.shielding(umbrella));
-
-    this.time.delayedCall(900, () => {
-      letters.forEach((letter) => letter.destroy());
-      this.tutorial.show();
-    });
-  }
-
-  /** Glide a prop to a new spot, then start its movement again. */
-  private moveProp(
-    prop: GameObjects.Image | undefined,
-    spot: { x: number; y: number; height: number; angle: number },
-    then: (prop: GameObjects.Image) => void,
-  ) {
-    if (!prop) return;
-    this.tweens.killTweensOf(prop);
-    this.tweens.add({
-      targets: prop,
-      x: spot.x,
-      y: spot.y,
-      scale: spot.height / prop.height,
-      angle: spot.angle,
-      duration: 900,
-      ease: 'Back.InOut',
-      onComplete: () => then(prop),
-    });
-  }
-
-  /** The wand casts a spell: a quick flick, then a short rest. */
-  private casting(wand: GameObjects.Image) {
-    this.tweens.add({
-      targets: wand,
-      angle: wand.angle + 22,
-      y: wand.y - 20,
-      duration: 260,
-      yoyo: true,
-      repeat: -1,
-      repeatDelay: 350,
-      ease: 'Sine.InOut',
-    });
-  }
-
-  /** The umbrella bobs up and down and tilts a little, as if it catches something. */
-  private shielding(umbrella: GameObjects.Image) {
-    this.tweens.add({
-      targets: umbrella,
-      y: umbrella.y - 22,
-      angle: umbrella.angle - 10,
-      duration: 500,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.InOut',
-    });
   }
 
   // ---------------------------------------------------------------------------
@@ -441,10 +311,7 @@ export class FantasyScene extends Scene {
     inputManager.setHalves(this);
 
     // The props from the title take over from the hands, right where they are.
-    const umbrella = this.introUmbrella;
-    const wand = this.introWand;
-    this.introUmbrella = undefined;
-    this.introWand = undefined;
+    const { umbrella, wand } = this.title.takeProps();
     // The wand cursor is held at its tip, the prop at its middle.
     const wandHeight = PROP_SPOTS.intro.wand.height;
     const wandWidth = wand ? (wandHeight * wand.width) / wand.height : 0;
