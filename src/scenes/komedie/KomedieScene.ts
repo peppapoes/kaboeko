@@ -458,6 +458,7 @@ export class KomedieScene extends Scene {
     this.events.once('shutdown', () => {
       this.input.off('pointerup', this.pressButton, this);
       inputManager.off('select', this.onSelect, this);
+      this.input.setDefaultCursor('default');
     });
 
     void this.title.show();
@@ -549,6 +550,8 @@ export class KomedieScene extends Scene {
     this.aiming = true;
     this.pointers.hide();
     this.input.setDefaultCursor('none');
+    // On the keyboard, player 1's aim starts where the blue balloon was on the title.
+    inputManager.setKeyboardCursor(TOOL_SPOTS.title.blue);
 
     this.waiting = { 1: undefined, 2: undefined };
 

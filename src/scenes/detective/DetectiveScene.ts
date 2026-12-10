@@ -314,6 +314,7 @@ export class DetectiveScene extends Scene {
     this.events.once('shutdown', () => {
       this.input.off('pointerup', this.pressButton, this);
       inputManager.off('select', this.onSelect, this);
+      this.input.setDefaultCursor('default');
     });
 
     void this.title.show();

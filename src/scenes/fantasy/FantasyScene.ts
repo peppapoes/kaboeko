@@ -278,6 +278,7 @@ export class FantasyScene extends Scene {
     this.events.once('shutdown', () => {
       this.input.off('pointerup', this.pressButton, this);
       inputManager.off('select', this.onPlayer1Button, this);
+      this.input.setDefaultCursor('default');
       this.removeGameplayInput();
     });
 
