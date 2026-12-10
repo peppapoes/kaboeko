@@ -1,6 +1,6 @@
 import type { GameObjects, Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
-import { inputManager } from './input/InputManager';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
+import { inputManager } from '../input/InputManager';
 import { playSound, preloadSounds } from './sounds';
 
 /*

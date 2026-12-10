@@ -1,5 +1,5 @@
 import { Math as PMath, type Scene } from 'phaser';
-import { RENDER_SCALE } from '../config';
+import { RENDER_SCALE } from '../../config';
 
 /*
  * The effects of the fantasie minigame: stars, potion splashes and the cartoon "poef" cloud,

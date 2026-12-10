@@ -1,12 +1,12 @@
-import { playSound, preloadSounds } from '../sounds';
+import { playSound, preloadSounds } from '../shared/sounds';
 import { GameObjects, type Input, Scene, Time, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { dropIn, popIn, riseIn, stopSway, sway, swing } from '../puppet';
+import { dropIn, popIn, riseIn, stopSway, sway, swing } from '../shared/puppet';
 import { inputManager } from '../input/InputManager';
-import { addHandImage, PlayerPointers } from '../playerPointers';
-import { loadSvgParts } from '../svgParts';
-import { addPressButtonText, preloadPressButtonIcons } from '../ui';
-import { playMusic, preloadMusic } from '../music';
+import { addHandImage, PlayerPointers } from '../shared/playerPointers';
+import { loadSvgParts } from '../shared/svgParts';
+import { addPressButtonText, preloadPressButtonIcons } from '../shared/ui';
+import { playMusic, preloadMusic } from '../shared/music';
 
 /*
  * Main menu.

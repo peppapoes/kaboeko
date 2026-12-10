@@ -27,7 +27,10 @@ index.html          HTML-pagina waarin de game draait
 public/assets/      Afbeeldingen, geluid en andere bestanden (worden 1-op-1 gekopieerd)
 src/main.ts         Game-configuratie (schaalt mee met het scherm)
 src/config.ts       Gamegrootte (1920x1280, verhouding 3:2) en instellingen voor scherpe weergave
-src/scenes/         Phaser-scenes
+src/scenes/         Phaser-scenes: MenuScene, en per minigame een eigen map
+                    (fantasy/, adventure/, komedie/, detective/, geschiedenis/)
+src/shared/         Code die meerdere minigames gebruiken (countdown, terugknop,
+                    tutorial, geluid, muziek, poppetjes-animaties, ...)
 src/input/          Muis en controller (ESP32), voor alle scenes
 docs/               Demovideo's en andere documentatie (komt niet mee online)
 hardware/           Arduino-sketch van de controller (komt niet mee online)

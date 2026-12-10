@@ -1,15 +1,15 @@
-import { playSound } from '../sounds';
-import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { playSound } from '../../shared/sounds';
+import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
 import { GameObjects, Geom, Math as PMath, Scene, Tweens } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
-import recommendations from '../data/recommendations.json';
-import { inputManager } from '../input/InputManager';
-import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../playerPointers';
-import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../puppet';
-import { loadSvgParts } from '../svgParts';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
+import recommendations from '../../data/recommendations.json';
+import { inputManager } from '../../input/InputManager';
+import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
+import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
+import { dropIn, popIn, riseIn, sinkOut, slideIn, sway, swing } from '../../shared/puppet';
+import { loadSvgParts } from '../../shared/svgParts';
 import {
   addCheck,
   addSplitBackdrop,
@@ -20,7 +20,7 @@ import {
   StepPill,
   type Player,
   type StepContent,
-} from '../tutorialSteps';
+} from '../../shared/tutorialSteps';
 
 /*
  * Minigame "detective".

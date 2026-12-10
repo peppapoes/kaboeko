@@ -1,14 +1,14 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
 import { GameObjects, Math as PMath, Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { inputManager } from '../input/InputManager';
-import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
-import recommendations from '../data/recommendations.json';
-import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
-import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../puppet';
-import { loadSvgParts } from '../svgParts';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
+import { inputManager } from '../../input/InputManager';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
+import recommendations from '../../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
+import { PlayerPointers } from '../../shared/playerPointers';
+import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../../shared/puppet';
+import { loadSvgParts } from '../../shared/svgParts';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
 import {
   addCheck,
@@ -19,7 +19,7 @@ import {
   STEP_DONE,
   StepPill,
   type StepContent,
-} from '../tutorialSteps';
+} from '../../shared/tutorialSteps';
 
 /*
  * Minigame "humor" (called komedie in the code): "Wie zei dat?"

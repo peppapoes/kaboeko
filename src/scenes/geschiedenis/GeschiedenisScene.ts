@@ -1,15 +1,15 @@
-import { ActivityLoop } from '../sounds';
-import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { ActivityLoop } from '../../shared/sounds';
+import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../puppet';
-import { inputManager } from '../input/InputManager';
-import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
-import recommendations from '../data/recommendations.json';
-import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
-import { loadSvgParts } from '../svgParts';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
+import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, slideIn, swing } from '../../shared/puppet';
+import { inputManager } from '../../input/InputManager';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
+import recommendations from '../../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
+import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
+import { loadSvgParts } from '../../shared/svgParts';
 import {
   addCheck,
   addSplitBackdrop,
@@ -20,7 +20,7 @@ import {
   StepPill,
   type Player,
   type StepContent,
-} from '../tutorialSteps';
+} from '../../shared/tutorialSteps';
 
 /*
  * Minigame "geschiedenis".

@@ -2,12 +2,12 @@ import { AUTO, Game, Scale, type Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
 import { startControllerWatch } from './input/controllerWatch';
 import { inputManager } from './input/InputManager';
-import { AdventureScene } from './scenes/AdventureScene';
-import { DetectiveScene } from './scenes/DetectiveScene';
-import { KomedieScene } from './scenes/KomedieScene';
-import { GeschiedenisScene } from './scenes/GeschiedenisScene';
+import { AdventureScene } from './scenes/adventure/AdventureScene';
+import { DetectiveScene } from './scenes/detective/DetectiveScene';
+import { KomedieScene } from './scenes/komedie/KomedieScene';
+import { GeschiedenisScene } from './scenes/geschiedenis/GeschiedenisScene';
 import { MenuScene } from './scenes/MenuScene';
-import { FantasyScene } from './scenes/FantasyScene';
+import { FantasyScene } from './scenes/fantasy/FantasyScene';
 
 const config: Types.Core.GameConfig = {
   type: AUTO,

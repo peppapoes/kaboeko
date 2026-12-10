@@ -1,13 +1,13 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { inputManager } from '../input/InputManager';
-import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
-import recommendations from '../data/recommendations.json';
-import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { PlayerPointers } from '../playerPointers';
-import { dropIn, popIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../puppet';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
+import { inputManager } from '../../input/InputManager';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
+import recommendations from '../../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
+import { PlayerPointers } from '../../shared/playerPointers';
+import { dropIn, popIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../../shared/puppet';
 import { Sea, SEA, waveY } from './adventureSea';
 import {
   addCheck,
@@ -18,7 +18,7 @@ import {
   STEP_DONE,
   StepPill,
   type StepContent,
-} from '../tutorialSteps';
+} from '../../shared/tutorialSteps';
 
 /*
  * Minigame "avontuur": sail to the treasure island together.

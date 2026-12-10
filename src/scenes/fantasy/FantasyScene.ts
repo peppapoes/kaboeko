@@ -1,13 +1,13 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { inputManager } from '../input/InputManager';
-import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../puppet';
-import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
-import recommendations from '../data/recommendations.json';
-import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
-import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
+import { inputManager } from '../../input/InputManager';
+import { dropIn, popIn, riseIn, setRestAngle, sinkOut, slideIn } from '../../shared/puppet';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
+import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
+import recommendations from '../../data/recommendations.json';
+import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
+import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import {
@@ -21,7 +21,7 @@ import {
   TUTORIAL_FONT,
   type Player,
   type StepContent,
-} from '../tutorialSteps';
+} from '../../shared/tutorialSteps';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.

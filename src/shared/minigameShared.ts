@@ -1,5 +1,5 @@
 import type { GameObjects, Input, Scene, Types } from 'phaser';
-import { GAME_WIDTH, RENDER_SCALE } from './config';
+import { GAME_WIDTH, RENDER_SCALE } from '../config';
 import { stopMusic } from './music';
 import { popIn } from './puppet';
 import { playSound } from './sounds';
