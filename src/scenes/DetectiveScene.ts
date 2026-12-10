@@ -61,7 +61,26 @@ const SOUND = {
   catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.67, seek: 0.1 },
   /** The chosen suspect is not the thief (quiet recording). */
   wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
+  /** The glass goes onto a clue: a sparkle (see playSparkle: a long file, only the first part is used). */
+  sparkle: { key: 'dt-sound-sparkle', file: 'sounds/sparkle-clue.mp3', volume: 0.4, seek: 0 },
+  /** The sound each suspect makes when player 2 catches him (see CAUGHT_SOUND). */
+  wolfGrowl: { key: 'dt-sound-wolf-growl', file: 'sounds/wolf-growl.mp3', volume: 0.6, seek: 0.1 },
+  maleSigh: { key: 'dt-sound-male-sigh', file: 'sounds/male-sigh.mp3', volume: 0.6, seek: 0.1 },
+  maleScoff: { key: 'dt-sound-male-scoff', file: 'sounds/male-scoff.mp3', volume: 0.6, seek: 0 },
+  pirateArr: { key: 'dt-sound-pirate-arr', file: 'sounds/pirate-arr.mp3', volume: 0.5, seek: 0 },
 } satisfies Record<string, SoundDef>;
+
+/** The sparkle when the glass goes onto a clue: how long it plays (ms) and how much of that is fade-out (ms). */
+const SPARKLE_LENGTH = 2000;
+const SPARKLE_FADE = 800;
+
+/** Which sound each suspect makes when he is caught or wrongly accused (key of SUSPECTS -> name in SOUND). */
+const CAUGHT_SOUND: Record<string, keyof typeof SOUND> = {
+  'dt-wolf': 'wolfGrowl',
+  'dt-bowler': 'maleSigh',
+  'dt-moriarty': 'maleScoff',
+  'dt-hook': 'pirateArr',
+};
 
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
@@ -826,6 +845,7 @@ export class DetectiveScene extends Scene {
     const hover = distance <= CLUE_HOVER.distance;
     if (hover === practice.hover) return;
     practice.hover = hover;
+    if (hover) this.playSparkle();
     // Found it: on to step 2 (press the button).
     if (hover && !practice.found.p1) {
       practice.found.p1 = true;
@@ -1150,7 +1170,10 @@ export class DetectiveScene extends Scene {
       if (distance <= CLUE_HOVER.distance && !under) under = clue;
     }
     if (under === this.hoverClue) return;
-    if (under) this.showSearchCard('p1');
+    if (under) {
+      this.showSearchCard('p1');
+      this.playSparkle();
+    }
     for (const clue of [this.hoverClue, under]) {
       if (!clue || clue.found) continue;
       const base = clue.image.getData('scale') as number;
@@ -1391,6 +1414,8 @@ export class DetectiveScene extends Scene {
 
     // Caught! The sign folds out and he goes into his slot on it.
     this.playSound('catch');
+    const caughtSound = CAUGHT_SOUND[suspect.def.key];
+    if (caughtSound) this.playSound(caughtSound);
     this.hideSearchCard('p2');
     suspect.caught = true;
     this.tweens.killTweensOf(suspect.image);
@@ -1538,6 +1563,21 @@ export class DetectiveScene extends Scene {
    * have to choose the same one: each choice shows as that player's hand above the suspect, and
    * only when both hands are above the same suspect does it count. With just the mouse, one click.
    */
+  /** The glass goes onto a clue: a sparkle, once per hover. Only the start of the file, fading out. */
+  private playSparkle() {
+    const { key, volume, seek }: SoundDef = SOUND.sparkle;
+    if (!this.cache.audio.exists(key)) return;
+    const sparkle = this.sound.add(key, { volume });
+    sparkle.play({ seek });
+    this.tweens.add({
+      targets: sparkle,
+      volume: 0,
+      delay: SPARKLE_LENGTH - SPARKLE_FADE,
+      duration: SPARKLE_FADE,
+      onComplete: () => sparkle.destroy(),
+    });
+  }
+
   /** Play one of this game's sounds (see SOUND). */
   private playSound(name: keyof typeof SOUND) {
     const { key, volume, seek, duration }: SoundDef = SOUND[name];
@@ -1615,6 +1655,8 @@ export class DetectiveScene extends Scene {
   private showWrong(suspect: SuspectState) {
     this.hideWrong();
     this.playSound('wrong');
+    const suspectSound = CAUGHT_SOUND[suspect.def.key];
+    if (suspectSound) this.playSound(suspectSound);
     swing(this, suspect.image, 10);
     const { image } = suspect;
     const height = image.displayHeight;
