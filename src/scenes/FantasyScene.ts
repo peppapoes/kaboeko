@@ -8,6 +8,7 @@ import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '.
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../playerPointers';
+import { burst, HEART_KEY, makeFantasyTextures, poof, SPARK_KEY, sparkle, splash } from './fantasyEffects';
 import { placeShape, PRACTICE_SHAPE, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import {
   addCheck,
@@ -146,19 +147,6 @@ const BOOK_PAGES: BookPages = {
  * the cartoon "poef" cloud stays before it dissolves (and shows the book behind it).
  */
 const WITCH_END = { holdTime: 1300, cloudTime: 1300 };
-/**
- * The "poef" cloud: little clouds around the witch's middle (x/y offset in game
- * pixels, size = width on screen). Together they cover the whole witch.
- */
-const POOF_CLOUDS = [
-  { x: 0, y: 60, size: 520 },
-  { x: -170, y: -110, size: 380 },
-  { x: 170, y: -90, size: 400 },
-  { x: 0, y: -280, size: 400 },
-  { x: -150, y: 250, size: 360 },
-  { x: 150, y: 270, size: 360 },
-  { x: 10, y: -440, size: 300 },
-];
 
 // ---------------------------------------------------------------------------
 // The game — tweak these to make it easier/harder or to move things around
@@ -277,9 +265,6 @@ const QUOTE = {
 /** Expecto Patronum: the deer (size = width on screen, alpha = how see-through, runTime = ms to reach the witch). */
 const PATRONUS = { size: 260, alpha: 0.85, runTime: 1100 };
 
-/** Images that are drawn in code (see makeTextures). */
-const SPARK_KEY = 'fantasy-spark';
-const HEART_KEY = 'fantasy-heart';
 const PATRONUS_KEY = 'fantasy-hert';
 /**
  * Anaklusmos (Percy Jackson): the pen is thrown, spinning, and halfway
@@ -297,7 +282,6 @@ const PEN_SWORD = {
   spins: 3,
   changeAt: 0.45,
 };
-const CLOUD_KEY = 'fantasy-cloud';
 
 /** Draw order (higher = on top). */
 const DEPTH = {
@@ -485,7 +469,7 @@ export class FantasyScene extends Scene {
     this.lastSpell = undefined;
     this.closedBook = undefined;
     this.bookSparkles = undefined;
-    this.makeTextures();
+    makeFantasyTextures(this, HEALTH_BAR.heartSize);
 
     // The empty room first; the full room fades in when the game starts (see startGame).
     this.add
@@ -1633,187 +1617,22 @@ export class FantasyScene extends Scene {
   // ---------------------------------------------------------------------------
 
   /** Make the star and heart images (drawn here, so no extra files are needed). */
-  private makeTextures() {
-    if (!this.textures.exists(SPARK_KEY)) {
-      const size = 64 * RENDER_SCALE;
-      const texture = this.textures.createCanvas(SPARK_KEY, size, size);
-      const ctx = texture?.getContext();
-      if (texture && ctx) {
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const r = i % 2 === 0 ? size * 0.46 : size * 0.2;
-          const a = (i * Math.PI) / 5 - Math.PI / 2;
-          ctx.lineTo(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r);
-        }
-        ctx.closePath();
-        ctx.fillStyle = '#FFD84A';
-        ctx.fill();
-        ctx.lineWidth = 3 * RENDER_SCALE;
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.stroke();
-        texture.refresh();
-      }
-    }
-    if (!this.textures.exists(CLOUD_KEY)) {
-      // A flat cartoon cloud with a white sticker border, like the other drawings.
-      const w = 300 * RENDER_SCALE;
-      const h = 230 * RENDER_SCALE;
-      const texture = this.textures.createCanvas(CLOUD_KEY, w, h);
-      const ctx = texture?.getContext();
-      if (texture && ctx) {
-        // Bumps of the cloud: x, y, radius (as a fraction of the width).
-        const bumps = [
-          [0.27, 0.6, 0.19],
-          [0.45, 0.4, 0.24],
-          [0.68, 0.45, 0.2],
-          [0.75, 0.66, 0.16],
-          [0.5, 0.68, 0.2],
-        ];
-        const circles = (grow: number, dx = 0, dy = 0, shrink = 1) => {
-          ctx.beginPath();
-          for (const [x, y, r] of bumps) {
-            const cx = (x + dx) * w;
-            const cy = y * h + dy * w;
-            const radius = r * shrink * w + grow;
-            ctx.moveTo(cx + radius, cy);
-            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-          }
-        };
-        const border = 9 * RENDER_SCALE;
-        circles(border);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fill();
-        circles(0);
-        ctx.fillStyle = '#BFB2E6';
-        ctx.fill();
-        // Lighter top part, so the shadow shows at the bottom.
-        ctx.save();
-        circles(0);
-        ctx.clip();
-        circles(0, -0.02, -0.05, 0.92);
-        ctx.fillStyle = '#E9E3F8';
-        ctx.fill();
-        ctx.restore();
-        texture.refresh();
-      }
-    }
-    if (!this.textures.exists(HEART_KEY)) {
-      const size = HEALTH_BAR.heartSize * RENDER_SCALE;
-      const texture = this.textures.createCanvas(HEART_KEY, size, size);
-      const ctx = texture?.getContext();
-      if (texture && ctx) {
-        const s = size / 100;
-        ctx.beginPath();
-        ctx.moveTo(50 * s, 92 * s);
-        ctx.bezierCurveTo(10 * s, 62 * s, 2 * s, 40 * s, 6 * s, 26 * s);
-        ctx.bezierCurveTo(12 * s, 6 * s, 40 * s, 2 * s, 50 * s, 24 * s);
-        ctx.bezierCurveTo(60 * s, 2 * s, 88 * s, 6 * s, 94 * s, 26 * s);
-        ctx.bezierCurveTo(98 * s, 40 * s, 90 * s, 62 * s, 50 * s, 92 * s);
-        ctx.closePath();
-        ctx.fillStyle = '#E05555';
-        ctx.fill();
-        texture.refresh();
-      }
-    }
-  }
-
-  /** Text that pops up, floats up a bit and disappears. */
-  /** Stars flying out from a point (a hit). */
+  // The effects themselves are in fantasyEffects.ts; these only say at which depth they are drawn.
   private burst(x: number, y: number) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-      const star = this.add
-        .image(x, y, SPARK_KEY)
-        .setDepth(DEPTH.projectile)
-        .setScale((0.5 + Math.random() * 0.5) / RENDER_SCALE);
-      this.tweens.add({
-        targets: star,
-        x: x + Math.cos(a) * PMath.Between(110, 190),
-        y: y + Math.sin(a) * PMath.Between(110, 190),
-        angle: 180,
-        alpha: 0,
-        duration: 600,
-        ease: 'Cubic.Out',
-        onComplete: () => star.destroy(),
-      });
-    }
+    burst(this, x, y, DEPTH.projectile);
   }
 
-  /**
-   * Cartoon "poef": clouds pop up one after the other (with a burst of stars),
-   * stay a moment, then shrink away one by one. `onDissolve` is called just
-   * before they go, so something can appear behind them.
-   */
-  private poof(x: number, y: number, onDissolve: () => void) {
-    const clouds = POOF_CLOUDS.map((spot, i) => {
-      const cloud = this.add
-        .image(x + spot.x, y + spot.y, CLOUD_KEY)
-        .setDepth(DEPTH.smoke)
-        .setAngle(PMath.Between(-12, 12))
-        .setFlipX(i % 2 === 1)
-        .setScale(0);
-      const scale = spot.size / cloud.width;
-      this.tweens.add({ targets: cloud, scale, delay: i * 45, duration: 320, ease: 'Back.Out', easeParams: [2.5] });
-      // A little wobble while it hangs there.
-      this.tweens.add({
-        targets: cloud,
-        scale: scale * 1.06,
-        delay: 400 + i * 45,
-        duration: 260,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.InOut',
-      });
-      return cloud;
-    });
-
-    this.burst(x, y);
-
-    // Then the clouds shrink away one by one, with a few stars.
-    this.time.delayedCall(WITCH_END.cloudTime - 500, onDissolve);
-    this.time.delayedCall(WITCH_END.cloudTime, () => {
-      clouds.forEach((cloud, i) => {
-        this.time.delayedCall(i * 90, () => {
-          this.tweens.killTweensOf(cloud);
-          this.sparkle(cloud.x, cloud.y);
-          this.tweens.add({
-            targets: cloud,
-            scale: 0,
-            angle: cloud.angle + PMath.Between(-40, 40),
-            duration: 350,
-            ease: 'Back.In',
-            onComplete: () => cloud.destroy(),
-          });
-        });
-      });
-    });
-  }
-
-  /** A small fading star (trail behind a spell). */
   private sparkle(x: number, y: number) {
-    const star = this.add
-      .image(x + PMath.Between(-12, 12), y + PMath.Between(-12, 12), SPARK_KEY)
-      .setDepth(DEPTH.projectile)
-      .setScale(0.5 / RENDER_SCALE);
-    this.tweens.add({ targets: star, scale: 0, alpha: 0, duration: 400, onComplete: () => star.destroy() });
+    sparkle(this, x, y, DEPTH.projectile);
   }
 
-  /** A splash of potion. */
   private splash(x: number, y: number, color: number) {
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const drop = this.add.circle(x, y, PMath.Between(14, 26), color).setDepth(DEPTH.projectile);
-      this.tweens.add({
-        targets: drop,
-        x: x + Math.cos(a) * PMath.Between(80, 150),
-        y: y + Math.sin(a) * PMath.Between(60, 120),
-        scale: 0.3,
-        alpha: 0,
-        duration: 550,
-        ease: 'Cubic.Out',
-        onComplete: () => drop.destroy(),
-      });
-    }
+    splash(this, x, y, color, DEPTH.projectile);
+  }
+
+  /** The "poef" cloud over the witch. `onDissolve` is called just before the clouds go. */
+  private poof(x: number, y: number, onDissolve: () => void) {
+    poof(this, x, y, { depth: DEPTH.smoke, starDepth: DEPTH.projectile, cloudTime: WITCH_END.cloudTime, onDissolve });
   }
 
   /** Fly an object in an arch from one point to another. */
