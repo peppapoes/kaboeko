@@ -121,3 +121,10 @@ export function pressBackButtonIfTouched(
   backButton.emit('pointerup', undefined, 0, 0, { stopPropagation: () => {} });
   return true;
 }
+
+/** How far a point is from a rectangle (0 when it is inside). */
+export function distanceToRect(point: { x: number; y: number }, rect: Geom.Rectangle): number {
+  const dx = Math.max(rect.left - point.x, 0, point.x - rect.right);
+  const dy = Math.max(rect.top - point.y, 0, point.y - rect.bottom);
+  return Math.hypot(dx, dy);
+}
