@@ -1,5 +1,5 @@
 import { GameObjects, Math as PMath, Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
 
 /*
  * The sea of the adventure game: layers of "paper" waves that come towards the

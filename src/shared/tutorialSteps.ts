@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { dropIn, popIn, riseIn } from './puppet';
 
 /*

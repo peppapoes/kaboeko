@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './config';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 
 /*
  * The "speler 1 / 2" labels next to the tools the players move. They behave

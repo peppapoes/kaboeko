@@ -1,6 +1,6 @@
 import { TintModes, type GameObjects, type Input, type Scene } from 'phaser';
-import { RENDER_SCALE, clampCursor } from './config';
-import { inputManager } from './input/InputManager';
+import { RENDER_SCALE, clampCursor } from '../config';
+import { inputManager } from '../input/InputManager';
 
 /*
  * The players' hands, shown instead of the normal mouse cursor. Each player

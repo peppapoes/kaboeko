@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import { RENDER_SCALE } from './config';
+import { RENDER_SCALE } from '../config';
 
 /*
  * Shared bits of interface used on several screens.
