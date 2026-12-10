@@ -1,8 +1,8 @@
-import { playSound } from '../sounds';
-import { GameObjects, Input, Math as PMath, Scene, type Types } from 'phaser';
+import { addBackButton, runCountdown, TITLE_TIME } from '../minigameShared';
+import { GameObjects, Math as PMath, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
 import { inputManager } from '../input/InputManager';
-import { playEndSound, playMusic, stopMusic, preloadEndSound, preloadMusic } from '../music';
+import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../music';
 import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../bookRecommendations';
 import recommendations from '../data/recommendations.json';
 import { addPlayerLabel, playerLabelOffset } from '../playerLabel';
@@ -111,8 +111,6 @@ const TITLE_SVG_CENTER = { x: 512, y: 317 };
 const TITLE = { x: 918, y: 627, scale: 0.898 };
 /** Time between two letters falling in. */
 const TITLE_LETTER_DELAY = 70;
-/** The title goes on to the intro by itself after this many ms (a button press goes on sooner). */
-const TITLE_TIME = 4500;
 
 /** Title: a blue and a red balloon; width = size on screen (game pixels). */
 const TOOL_SPOTS = {
@@ -146,7 +144,6 @@ const PRACTICE = {
  * After the tutorial: "Hou je klaar!", then 3, 2, 1 in the middle of the screen,
  * then "Start!" and the game starts. Times in ms.
  */
-const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', y: 600, readyTime: 1300, numberTime: 850 };
 
 /**
  * Walkers (walk / walkFall) stand with their feet here and turn around at these x positions.
@@ -459,23 +456,12 @@ export class KomedieScene extends Scene {
   }
 
   private addBackButton() {
-    const button = this.add
-      .image(110, 84, 'km-back')
-      .setScale(95 / 335)
-      .setDepth(DEPTH.backButton)
-      .setInteractive()
-      .on('pointerup', (_p: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
-        // Don't let this click also count as "the button".
-        event.stopPropagation();
-        playSound(this, 'click');
-        // Fade to black, then back to the genre choice in the menu (without the title screen).
-        this.input.enabled = false;
+    this.backButton = addBackButton(this, {
+      key: 'km-back', depth: DEPTH.backButton,
+      onLeave: () => {
         this.state = 'busy';
-        this.cameras.main.fadeOut(400, 0, 0, 0);
-        this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene', { skipTitle: true }));
-      });
-    this.backButton = button;
-    popIn(this, button, { delay: 300 });
+      },
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -689,36 +675,7 @@ export class KomedieScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    // Silence during the countdown.
-    stopMusic(this, 400);
-    const steps = [COUNTDOWN.text, ...COUNTDOWN.numbers, COUNTDOWN.go];
-    let delay = 0;
-    steps.forEach((step, i) => {
-      const isNumber = i > 0 && i <= COUNTDOWN.numbers.length;
-      const time = isNumber ? COUNTDOWN.numberTime : COUNTDOWN.readyTime;
-      if (step === COUNTDOWN.go) this.time.delayedCall(delay + time - 250, then);
-      this.time.delayedCall(delay, () => {
-        // A beep with every number, a long one with "Start!" (see sounds.ts).
-        if (isNumber) playSound(this, 'countdownBeep');
-        else if (step === COUNTDOWN.go) playSound(this, 'countdownGo');
-        const text = this.add
-          .text(GAME_WIDTH / 2, COUNTDOWN.y, step, {
-            fontFamily: FONT,
-            fontStyle: '700',
-            fontSize: isNumber ? '300px' : '150px',
-            color: '#FFFFFF',
-            resolution: RENDER_SCALE,
-          })
-          .setOrigin(0.5)
-          .setDepth(DEPTH.text)
-          .setShadow(0, 6, 'rgba(3, 49, 78, 0.45)', 12)
-          .setAngle([-4, 3, -2, 4, -3][i % 5]);
-        // Pops up, stays a moment, then grows a little and fades away.
-        this.tweens.add({ targets: text, scale: { from: 0.3, to: 1 }, duration: 350, ease: 'Back.Out' });
-        this.tweens.add({ targets: text, alpha: 0, scale: 1.3, delay: time - 250, duration: 250, onComplete: () => text.destroy() });
-      });
-      delay += time;
-    });
+    runCountdown(this, { y: 600, depth: DEPTH.text, angles: [-4, 3, -2, 4, -3], shadow: 'rgba(3, 49, 78, 0.45)' }, then);
   }
 
   /** The balloon floats up and down and sways a little. */
