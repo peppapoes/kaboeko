@@ -35,14 +35,45 @@ export function preloadSounds(scene: Scene) {
 }
 
 export function playSound(scene: Scene, name: SoundName) {
-  if (!scene.cache.audio.exists(key(name))) return;
-  const sound: { seek: number; volume: number; duration?: number } = SOUNDS[name];
-  if (sound.duration === undefined) {
-    scene.sound.play(key(name), { seek: sound.seek, volume: sound.volume });
+  playClip(scene, key(name), SOUNDS[name]);
+}
+
+// ---------------------------------------------------------------------------
+// The sounds of one minigame
+// ---------------------------------------------------------------------------
+
+/**
+ * One sound of a minigame. key = its name in the sound cache, file = where it is (from the game's
+ * asset folder), volume: 0 = silent, 1 = the file itself, seek = where the sound itself starts in
+ * the file (seconds), duration = only play this long (seconds) from seek (when it is omitted: all of it).
+ */
+export interface GameSoundDef {
+  key: string;
+  file: string;
+  volume: number;
+  seek: number;
+  duration?: number;
+}
+
+/** Loads all the sounds of a minigame (call it in preload()). `path` is the folder of the game's assets. */
+export function preloadGameSounds(scene: Scene, table: Record<string, GameSoundDef>, path: string) {
+  for (const sound of Object.values(table)) scene.load.audio(sound.key, path + sound.file);
+}
+
+/** Plays one sound of a minigame's table, for example `playGameSound(this, SOUND, 'bounce')`. */
+export function playGameSound<T extends Record<string, GameSoundDef>>(scene: Scene, table: T, name: keyof T) {
+  playClip(scene, table[name].key, table[name]);
+}
+
+/** Plays a loaded sound (the whole file, or only the part from `seek`, `duration` long). */
+function playClip(scene: Scene, soundKey: string, { seek, volume, duration }: { seek: number; volume: number; duration?: number }) {
+  if (!scene.cache.audio.exists(soundKey)) return;
+  if (duration === undefined) {
+    scene.sound.play(soundKey, { seek, volume });
     return;
   }
-  const part = scene.sound.add(key(name));
-  part.addMarker({ name: 'part', start: sound.seek, duration: sound.duration, config: { volume: sound.volume } });
+  const part = scene.sound.add(soundKey);
+  part.addMarker({ name: 'part', start: seek, duration, config: { volume } });
   part.once('complete', () => part.destroy());
   part.play('part');
 }
