@@ -182,7 +182,7 @@ export class CalibrateScreen {
 
   private playDoneSound() {
     // A new Audio each time, so two players that finish close together both make a sound.
-    const sound = new Audio(`${SOUNDS}calibrate-ok.mp3`);
+    const sound = new Audio(`${SOUNDS}task-completed.mp3`);
     sound.volume = 1;
     sound.play().catch(() => {});
   }

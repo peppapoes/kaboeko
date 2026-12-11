@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { dropIn, popIn, riseIn } from './puppet';
+import { playSound } from './sounds';
 
 /*
  * The mini tutorial screen that the minigames share:
@@ -269,5 +270,6 @@ export function addCheck(scene: Scene, x: number, y: number, player: Player, dep
     .strokePath();
   const check = scene.add.container(x, y, [mark]).setDepth(depth);
   popIn(scene, check);
+  playSound(scene, 'taskCompleted');
   return check;
 }

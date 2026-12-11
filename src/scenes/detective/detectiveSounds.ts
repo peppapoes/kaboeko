@@ -23,6 +23,8 @@ export const SOUND = {
   maleSigh: { key: 'dt-sound-male-sigh', file: 'sounds/male-sigh.mp3', volume: 0.68, seek: 0.1 },
   maleScoff: { key: 'dt-sound-male-scoff', file: 'sounds/male-scoff.mp3', volume: 0.54, seek: 0 },
   pirateArr: { key: 'dt-sound-pirate-arr', file: 'sounds/pirate-arr.mp3', volume: 0.31, seek: 0 },
+  /** The stolen book falls out of Meneer Grondijs' coat at the end (a loud file, so a low volume). */
+  bookFall: { key: 'dt-sound-book-fall', file: 'sounds/book-fall-thud.mp3', volume: 0.3, seek: 0 },
 } satisfies Record<string, GameSoundDef>;
 
 /** The sparkle when the glass goes onto a clue: how long it plays (ms) and how much of that is fade-out (ms). */
