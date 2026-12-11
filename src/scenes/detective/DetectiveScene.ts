@@ -472,10 +472,9 @@ export class DetectiveScene extends Scene {
     this.addSuspectSign();
     this.addCursorTools();
 
-    this.time.delayedCall(1000, () => {
-      this.state = 'search';
-      this.time.delayedCall(800, () => this.walkNext());
-    });
+    // Search right away, so the glass already works while the library builds up.
+    this.state = 'search';
+    this.time.delayedCall(1800, () => this.walkNext());
   }
 
   // ---------------------------------------------------------------------------
@@ -498,7 +497,8 @@ export class DetectiveScene extends Scene {
     this.glassLabel?.setVisible(hasPlayer1);
     this.netLabel?.setVisible(showNet);
 
-    if (this.state === 'search' && !this.notebookBusy) this.searchClues(glass);
+    // Clues show under the glass even while the notebook is busy (clicking waits until it's done).
+    if (this.state === 'search') this.searchClues(glass);
     else if (this.state === 'tutorial') {
       this.tutorial.practiceClue(glass);
       if (showNet) this.tutorial.practiceNet(net);
@@ -577,7 +577,7 @@ export class DetectiveScene extends Scene {
     });
 
     // Back down, and on with the game.
-    this.time.delayedCall(2300, () => {
+    this.time.delayedCall(1500, () => {
       this.tweens.add({ targets: notebook, ...NOTEBOOK.corner, duration: 500, ease: 'Cubic.InOut' });
       this.time.delayedCall(500, () => {
         this.notebookBusy = false;
