@@ -241,6 +241,8 @@ export class AdventureScene extends Scene {
   // Ending
   private island?: GameObjects.Container;
   private chest?: GameObjects.Image;
+  /** The seagulls at the island (they get quieter when the book opens). */
+  private seagulls?: Sound.BaseSound;
   /** The voyage bar while sailing (see showVoyageBar). */
   private voyageBar?: { bar: GameObjects.Container; fill: GameObjects.Graphics; boat: GameObjects.Image };
   private arriveTime = 0;
@@ -328,6 +330,7 @@ export class AdventureScene extends Scene {
     this.grab = undefined;
     this.island = undefined;
     this.chest = undefined;
+    this.seagulls = undefined;
     this.arriveTime = 0;
     this.islandP = 0;
 
@@ -1071,6 +1074,7 @@ export class AdventureScene extends Scene {
     this.state = 'arriving';
     this.arriveTime = 0;
     this.grab = undefined;
+    this.seagulls = this.startSound('seagulls');
 
     this.finishVoyageBar();
     // No more water: the bucket empties and the puddles dry up.
@@ -1241,6 +1245,8 @@ export class AdventureScene extends Scene {
   private openBook(book: GameObjects.Image) {
     const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(DEPTH.overlay).setAlpha(0);
     this.tweens.add({ targets: overlay, alpha: 0.55, duration: 500 });
+    // The seagulls fade to a quiet background sound.
+    if (this.seagulls) this.tweens.add({ targets: this.seagulls, volume: 0.15, duration: 600 });
 
     this.tweens.add({
       targets: book,
