@@ -17,13 +17,13 @@ export const PATH = 'assets/minigame-fantasie/';
 // Layout (game coordinates) — tweak to move things around
 // ---------------------------------------------------------------------------
 
-/** Title letters (Oswald). x/y = center of the word; gap = space between two letters. */
-export const TITLE = { text: 'FANTASIE', x: GAME_WIDTH / 2, y: 640, fontSize: 290, gap: 14 };
-/** Every letter is a bit tilted and moved up/down, like the geschiedenis title (degrees, game px). */
+/**
+ * The title drawing (background/fantasie.svg): where its middle is on screen, and how big it is
+ * drawn (1 = as big as in the file).
+ */
+export const TITLE = { x: GAME_WIDTH / 2, y: 640, scale: 1 };
+/** The texts of the countdown ("Hou je klaar!", 3, 2, 1, "Start!") are a bit tilted, one after the other (degrees). */
 export const TITLE_LETTER_ANGLES = [-4, 3, -2, 4, -3, 2, -4, 3];
-export const TITLE_LETTER_OFFSETS = [6, -10, 12, -4, 10, -12, 4, -8];
-/** Time between two letters falling in. */
-export const TITLE_LETTER_DELAY = 70;
 
 /**
  * Where the wand and umbrella are on the title screen and in the intro.

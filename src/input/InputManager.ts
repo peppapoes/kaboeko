@@ -697,9 +697,12 @@ class InputManager extends Events.EventEmitter {
   private setSplitHover(object: GameObjects.GameObject | undefined) {
     if (object === this.splitHover) return;
     const scene = this.splitScene;
-    if (this.splitHover && scene) this.splitHover.emit('pointerout', this.fakePointer(scene, this.cursor));
+    // While a scene shuts down its camera is already gone (the fake pointer needs its zoom): then there
+    // is nobody left to tell that the pointer moved away, so only forget the hover.
+    const alive = !!scene?.cameras?.main;
+    if (this.splitHover && scene && alive) this.splitHover.emit('pointerout', this.fakePointer(scene, this.cursor));
     this.splitHover = object;
-    if (object && scene) object.emit('pointerover', this.fakePointer(scene, this.cursor), 0, 0, { stopPropagation() {} });
+    if (object && scene && alive) object.emit('pointerover', this.fakePointer(scene, this.cursor), 0, 0, { stopPropagation() {} });
   }
 
   private toGame(clientX: number, clientY: number): Point {

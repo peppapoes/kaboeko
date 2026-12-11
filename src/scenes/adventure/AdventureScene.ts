@@ -1,24 +1,58 @@
-import { addBackButton, runCountdown, TITLE_TIME } from '../../shared/minigameShared';
+import { playGameSound, preloadGameSounds } from '../../shared/sounds';
+import { GameTitle } from '../../shared/gameTitle';
+import { AdventureTutorial } from './adventureTutorial';
+import {
+  PATH,
+  CONFIG,
+  DESIGN,
+  PIVOT,
+  BOAT,
+  WHEEL,
+  CLOUDS,
+  RAIL,
+  PUDDLE_SPOTS,
+  PUDDLE_KEYS,
+  PUDDLE_REACH,
+  HAND_START,
+  BUCKET_START,
+  TOOL_SCALE,
+  LABEL_OFFSET,
+  TITLE,
+  COUNTDOWN_ANGLES,
+  TOOL_SPOTS,
+  PRACTICE,
+  BOAT_HIDDEN_DROP,
+  START_TIME,
+  type ObstacleDef,
+  OBSTACLES,
+  HIT_P,
+  GONE_P,
+  ISLAND,
+  CHEST,
+  CHEST_BOOK,
+  ARRIVE_BOAT_DROP,
+  ARRIVE_TIME,
+  VOYAGE_BAR,
+  VOYAGE_BAR_COLOR,
+  SHORE_WAVE_P,
+  BOOK,
+  BOOK_PAGES,
+  MOVE_KEYS,
+  DEPTH,
+  loadScale,
+} from './adventureConfig';
+import { SOUND, OBSTACLE_SOUND } from './adventureSounds';
+import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
-import { addEndButton, preloadBookPages, showBookPages, type BookPages } from '../../shared/bookRecommendations';
-import recommendations from '../../data/recommendations.json';
+import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { PlayerPointers } from '../../shared/playerPointers';
-import { dropIn, popIn, sinkOut, setRestAngle, slideIn, type Puppet } from '../../shared/puppet';
+import { popIn } from '../../shared/puppet';
 import { Sea, SEA, waveY } from './adventureSea';
-import {
-  addCheck,
-  addSplitBackdrop,
-  addTutorialHeader,
-  loadTutorialFont,
-  preloadTutorial,
-  STEP_DONE,
-  StepPill,
-  type StepContent,
-} from '../../shared/tutorialSteps';
+import { preloadTutorial } from '../../shared/tutorialSteps';
 
 /*
  * Minigame "avontuur": sail to the treasure island together.
@@ -55,287 +89,6 @@ import {
  * The water is drawn in code: see adventureSea.ts.
  */
 
-const PATH = 'assets/minigame-adventure/';
-
-/**
- * Sounds (in sounds/). volume: 0 = silent, 1 = the file itself (more = louder). seek: where the
- * sound itself starts in the file (seconds).
- */
-const SOUND = {
-  /** The boat bumps into a rock, the whale or the crocodile. */
-  crash: { key: 'av-sound-crash', file: 'sounds/boatcrash.mp3', volume: 0.36, seek: 0 },
-  /** Water splashes into the boat. */
-  waterIn: { key: 'av-sound-water-in', file: 'sounds/waterinboat.mp3', volume: 0.5, seek: 0.1 },
-  /** Player 1 starts scooping water with the bucket. */
-  scoop: { key: 'av-sound-scoop', file: 'sounds/waterinbucket.mp3', volume: 1.1, seek: 0.05 },
-  /** The whale shows up (quiet recording, starts after 0.5 s). */
-  whale: { key: 'av-sound-whale', file: 'sounds/whale.mp3', volume: 1.15, seek: 0.5 },
-  /** The crocodile shows up: tick-tock (stops when it is gone). */
-  clock: { key: 'av-sound-clock', file: 'sounds/clock.mp3', volume: 0.9, seek: 0 },
-  /** The treasure chest opens (quiet recording). */
-  chest: { key: 'av-sound-chest', file: 'sounds/chestopen.mp3', volume: 3.85, seek: 0 },
-};
-/** Which obstacle makes which sound when it shows up. */
-const OBSTACLE_SOUND: Record<string, keyof typeof SOUND> = { 'av-whale': 'whale', 'av-croc': 'clock' };
-
-// ---------------------------------------------------------------------------
-// Tuning: change these to make the game easier or harder
-// ---------------------------------------------------------------------------
-
-export const CONFIG = {
-  /** How long (seconds) the players sail before the island shows up. */
-  VOYAGE_TIME: 60,
-  /** How fast the waves come closer (1 = from the horizon to off the screen in one second). */
-  WAVE_SPEED: 0.09,
-
-  OBSTACLES: {
-    /** No obstacle during the first this many seconds. */
-    firstAfter: 4,
-    /** A new obstacle comes on every Nth new wave (random between these). */
-    everyWaves: [3, 4] as [number, number],
-    /** Chance that an obstacle is straight ahead (otherwise it is off to one side). */
-    aheadChance: 0.75,
-    /** Straight ahead: at most this far from the middle. Off to one side: between these. */
-    aheadRange: 200,
-    sideRange: [760, 950] as [number, number],
-    /**
-     * Half the width of the boat for hits: smaller = easier. An obstacle hits when it is closer to the
-     * middle than this + its own halfWidth (590 to 660 pixels). Keep sideRange bigger than that.
-     */
-    boatHalfWidth: 470,
-  },
-
-  /** How fast the boat moves sideways with the wheel turned all the way (game pixels per second). */
-  STEER_SPEED: 400,
-  WHEEL: {
-    /** The wheel can be turned this far (degrees) to each side... */
-    maxAngle: 160,
-    /** ...and steers at full strength from this angle on. */
-    fullSteerAngle: 100,
-    /** When let go, the wheel turns back this fast (degrees per second). */
-    returnSpeed: 90,
-    /** How close (px) to the middle of the wheel the hand has to be to grab it. */
-    grabRadius: 310,
-  },
-
-  WATER: {
-    /** First splash after this many seconds, then one every few seconds (random between these). */
-    firstSplash: 3,
-    splashEvery: [7, 11] as [number, number],
-    /** This many buckets of water in the boat = as low as it sinks. */
-    maxBuckets: 6,
-    /** How far (px) a full boat sits lower. It never sinks further. */
-    maxSink: 150,
-    /** How high the splashes of water come into the boat: bigger number = higher. The puddles stay put. */
-    splashLift: 100,
-    /** Splashes stay at least this far (px) from the left and right side of the screen. */
-    splashEdgeMargin: 420,
-    /** How long (ms) the bucket has to be on a puddle to fill. */
-    fillTime: 500,
-  },
-};
-
-// ---------------------------------------------------------------------------
-// Layout. The assets are drawn for a 2160 x 1440 screen: DESIGN turns those
-// sizes and positions into game coordinates.
-// ---------------------------------------------------------------------------
-
-const DESIGN = GAME_WIDTH / 2160;
-const d = (value: number) => value * DESIGN;
-
-/** The boat tilts around this point (bottom middle of the screen). */
-const PIVOT = { x: GAME_WIDTH / 2, y: GAME_HEIGHT };
-/** Top middle of boot.svg (the top of the mast), relative to the pivot. */
-const BOAT = { x: d(1083) - PIVOT.x, y: d(545) - PIVOT.y, originX: 1547.3 / 3103 };
-/** The middle of the wheel, relative to the pivot, and where that is inside stuur.svg. */
-const WHEEL = { x: d(1078) - PIVOT.x, y: d(1118) - PIVOT.y, originX: 293.57 / 594, originY: 288.7 / 590 };
-
-/** The clouds hang on their strings: x = the string, y = top of the image. */
-const CLOUDS = [
-  { key: 'av-cloud1', x: d(529), y: d(-1034), originX: 254.45 / 514 },
-  { key: 'av-cloud2', x: d(1724), y: d(-1070), originX: 226.5 / 424 },
-];
-
-/** Top of the railing (game coordinates, boat not sunk). Splashes come in over it. */
-const RAIL = [
-  [0, 975], [267, 908], [756, 813], [960, 787], [1156, 809], [1644, 903], [1920, 975],
-] as const;
-
-/** Where puddles can be on the deck (game coordinates, boat not sunk). */
-const PUDDLE_SPOTS = [
-  { x: 480, y: 1170 }, { x: 650, y: 1095 }, { x: 270, y: 1215 },
-  { x: 1450, y: 1170 }, { x: 1280, y: 1095 }, { x: 1660, y: 1215 },
-];
-/** The puddles that can lie on the deck: water01.svg, water02.svg and water03.svg. */
-const PUDDLE_KEYS = ['av-puddle1', 'av-puddle2', 'av-puddle3'];
-/** How close the bucket has to be to a puddle (an oval: wider than high). */
-const PUDDLE_REACH = { x: 200, y: 170 };
-
-/** Where player 2's hand and the bucket start. */
-const HAND_START = { x: d(1210), y: d(986) };
-const BUCKET_START = { x: d(565), y: d(1150) };
-/** The player labels next to the bucket and the hand. */
-/** The bucket and the hand are this much of their drawn size (a bit smaller, so they cover less). */
-const TOOL_SCALE = 0.85;
-const LABEL_OFFSET = {
-  bucket: { x: d(200) * TOOL_SCALE, y: d(-182) * TOOL_SCALE },
-  hand: { x: d(207) * TOOL_SCALE, y: d(-120) * TOOL_SCALE },
-};
-
-// Title and intro.
-
-/**
- * The title letters (Oswald). Per letter: where its middle is in the design,
- * how far it is tilted (degrees), and its font size if it differs.
- */
-const TITLE_LETTERS = [
-  { text: 'A', x: 478, y: 698, angle: 4 },
-  { text: 'V', x: 652, y: 754, angle: 0 },
-  { text: 'O', x: 829, y: 708, angle: 0 },
-  { text: 'N', x: 1008, y: 750, angle: 4 },
-  { text: 'T', x: 1153, y: 689, angle: 0 },
-  { text: 'U', x: 1299, y: 753, angle: 3 },
-  { text: 'U', x: 1490, y: 777, angle: -4 },
-  { text: 'R', x: 1673, y: 685, angle: -3 },
-];
-const TITLE_FONT_SIZE = d(338);
-/** Oswald's capitals sit this far (fraction of the font size) above the middle of a text object. */
-const TITLE_CAP_SHIFT = 0.047;
-/** Time between two letters falling in. */
-const TITLE_LETTER_DELAY = 70;
-/** Where the bucket and the hand are on the title screen and in the intro. */
-const TOOL_SPOTS = {
-  title: { bucket: { x: d(617), y: d(495) }, hand: { x: d(1666), y: d(928) } },
-  intro: { bucket: { x: d(684), y: d(808) }, hand: { x: d(1749), y: d(753) } },
-};
-/** The intro sign hangs from the top (its post goes up off the screen). y = top of the image. */
-const SIGN = { x: GAME_WIDTH / 2, y: -155 };
-/** Per player: the heading at the top and where the step pill would like to be (see tutorialSteps.ts). */
-const TUTORIAL_SIDES = [
-  { player: 1, heading: 'Jij schept water', stepX: 478 },
-  { player: 2, heading: 'Jij stuurt', stepX: 1458 },
-] as const;
-/**
- * The mini tutorial. Player 1: hold the bucket above the puddle until it is full, then
- * press the button. Player 2: turn the small wheel to the left and then to the right.
- */
-const PRACTICE = {
-  puddle: { x: 467, y: 873 },
-  /** size = compared to wheel.svg. */
-  wheel: { x: 1461, y: 726, size: 0.9, grabRadius: 210, turn: 70 },
-  steps: {
-    fill: { number: '1/2', text: 'Hou de emmer boven het water' },
-    throw: { number: '2/2', text: 'Klik op de knop om te gieten', icon: 'button' },
-    grab: { number: '1/2', text: 'Klik op de knop om het stuur te pakken', icon: 'button' },
-    steer: { number: '2/2', text: 'Draai het stuur heen en weer', icon: 'turn' },
-  } satisfies Record<string, StepContent>,
-  /** After both are done, this long (ms) before the intro goes. */
-  doneDelay: 900,
-};
-/** How far down the boat waits (out of view) during the title and intro. */
-const BOAT_HIDDEN_DROP = 900;
-/** How long (ms) the boat and the tools take to get in place after the intro. */
-const START_TIME = 1600;
-
-interface ObstacleDef {
-  key: string;
-  file: string;
-  /** Where the bottom middle of the drawing is in the image (fractions). */
-  originX: number;
-  originY: number;
-  /** Half the width for hits (game pixels, at full size). */
-  halfWidth: number;
-  /** How deep it sits in its wave (game pixels, at full size). */
-  sunk: number;
-  /** Animals bob up and down. */
-  bob: number;
-  /**
-   * The bottom must never show: it sits `sunk` below the deepest dip of its
-   * wave (not just below the middle of the wave), and only bobs further down.
-   */
-  keepBottomHidden?: boolean;
-}
-
-const OBSTACLES: ObstacleDef[] = [
-  { key: 'av-rock1', file: 'obstakels/steen01.svg', originX: 294 / 599, originY: 790 / 801, halfWidth: 170, sunk: 90, bob: 0 },
-  { key: 'av-rock2', file: 'obstakels/steen02.svg', originX: 191.6 / 393, originY: 961 / 974, halfWidth: 110, sunk: 90, bob: 0 },
-  { key: 'av-rock3', file: 'obstakels/steen03.svg', originX: 262 / 535, originY: 1011 / 1022, halfWidth: 140, sunk: 90, bob: 0 },
-  { key: 'av-whale', file: 'obstakels/walvis.svg', originX: 335 / 679, originY: 549 / 676, halfWidth: 190, sunk: 20, bob: 22, keepBottomHidden: true },
-  { key: 'av-croc', file: 'obstakels/tik-tok-krokodil.svg', originX: 252 / 512, originY: 616 / 641, halfWidth: 160, sunk: 50, bob: 22, keepBottomHidden: true },
-];
-
-/**
- * Obstacles ride on a wave. p = how close the wave is (0 = horizon).
- * At HIT_P it reaches the boat; between there and GONE_P it goes down and is gone.
- */
-const HIT_P = 0.62;
-const GONE_P = 0.84;
-
-/** How much lower than in the design the island (with chest and book) is. */
-const ISLAND_DOWN = 30;
-/** The island (with the chest on it): where its bottom middle ends up, and its size there. */
-const ISLAND = { x: d(1080), bottom: d(1313) + ISLAND_DOWN, scale: DESIGN, startScale: 0.1 };
-/** The chest and the book, as positions in the design (bottom middle of the chest, middle of the book). */
-const CHEST = { x: d(1080), bottom: d(1017) + ISLAND_DOWN };
-const CHEST_BOOK = { x: d(1083), y: d(575) + ISLAND_DOWN };
-/** How far down the boat goes when we arrive at the island. */
-const ARRIVE_BOAT_DROP = d(520);
-/** How long (seconds) the island takes to come closer. */
-const ARRIVE_TIME = 5;
-
-/**
- * The voyage bar at the top: how far it still is to the island. A small boat sails
- * along on the water (the fill) to the chest at the end. x/y = the middle of the bar.
- */
-const VOYAGE_BAR = { x: GAME_WIDTH / 2, y: 118, width: 560, height: 20, border: 5, boatWidth: 116, chestWidth: 78 };
-/** The water is the blue of the sea (the light blue of the other bars would vanish against the sky). */
-const VOYAGE_BAR_COLOR = { border: 0xffffff, track: 0x03314e, water: 0x3d9fd0 };
-/**
- * The island comes closer between the waves, like a wave itself (0 = horizon, 1 = off the screen).
- * When it stops, the wave in front of it is always here: below the chest, over the island's bottom
- * edge. Bigger = that wave ends up lower.
- */
-const SHORE_WAVE_P = 0.74;
-/** The book at the end: it grows in the middle (closed), then opens (see bookRecommendations.ts). */
-const BOOK = { y: 650, closedWidth: 600 };
-/** What is in the open book: four adventure books to read next. */
-const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, avonturiers!',
-  subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
-  stamp: 'avontuur',
-  // Taller than the others: the bookmark hangs further down.
-  book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1547 },
-  books: recommendations.avontuur,
-};
-
-/** Player 1's keys for testing (positions: ZQSD on AZERTY) and the arrows. */
-const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-
-/** Draw order (higher = on top). The waves and obstacles are between SEA.depth and SEA.depth + 1. */
-const DEPTH = {
-  clouds: 1,
-  boat: 20,
-  splash: 22,
-  /** The voyage bar at the top. */
-  hud: 26,
-  overlay: 30,
-  book: 31,
-  intro: 35,
-  practice: 36,
-  /** Under the bucket and the hand, so they stay in front when they go over it. */
-  backButton: 38,
-  tools: 40,
-};
-
-/** The images that are bigger than the GPU allows at RENDER_SCALE are loaded a bit smaller. */
-const LOAD_SCALE: Record<string, number> = { 'av-boat': 1.31, 'av-island': 1.59 };
-const loadScale = (key: string) => LOAD_SCALE[key] ?? RENDER_SCALE;
-
-/**
- * title/intro = busy animating; titleReady = waiting for a button press;
- * tutorial = both players try their job once;
- * starting = from the intro to the game; leaving = back to the menu.
- */
 type MenuState = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'starting' | 'leaving';
 const MENU_STATES: readonly string[] = ['title', 'titleReady', 'intro', 'tutorial', 'starting', 'leaving'];
 
@@ -363,17 +116,6 @@ interface Puddle {
 }
 
 /** The mini tutorial in the intro: what each player has to try once. */
-interface Practice {
-  puddle: GameObjects.Image;
-  wheel: GameObjects.Image;
-  checks: GameObjects.Container[];
-  grabbed: boolean;
-  turnedLeft: boolean;
-  turnedRight: boolean;
-  p1Done: boolean;
-  p2Done: boolean;
-}
-
 /** Where a splash of water may be: not too close to the sides of the screen. */
 function keepOffSides(x: number): number {
   const margin = CONFIG.WATER.splashEdgeMargin;
@@ -392,13 +134,49 @@ function railY(x: number): number {
 
 export class AdventureScene extends Scene {
   private state: State = 'title';
-  private titleLetters: GameObjects.Container[] = [];
-  /** The sign, the cards and the button of the intro. */
-  private practice?: Practice;
-  private introSign?: GameObjects.Image;
-  private introObjects: Puppet[] = [];
-  private introBackdrop?: GameObjects.Graphics;
-  private stepPills: StepPill[] = [];
+  /** The title screen (see shared/gameTitle.ts). The bucket and the hand are the two props. */
+  private title: GameTitle<GameObjects.Container> = new GameTitle(
+    this,
+    {
+      inState: (state) => this.state === state,
+      setState: (state) => {
+        this.state = state === 'leaving' ? 'intro' : state;
+      },
+      startIntro: () => this.tutorial.show(),
+    },
+    {
+      textKey: 'av-title',
+      at: TITLE,
+      letterDepth: DEPTH.intro,
+      props: [
+        {
+          side: 'left',
+          create: () => this.bucket.setVisible(true),
+          title: TOOL_SPOTS.title.bucket,
+          intro: TOOL_SPOTS.intro.bucket,
+          idle: () => this.scooping(),
+        },
+        {
+          side: 'right',
+          create: () => this.hand.setVisible(true),
+          title: TOOL_SPOTS.title.hand,
+          intro: TOOL_SPOTS.intro.hand,
+          idle: () => this.steering(),
+        },
+      ],
+    },
+  );
+  /** The intro and the mini tutorial (see adventureTutorial.ts). */
+  private tutorial = new AdventureTutorial(this, {
+    inState: (state) => this.state === state,
+    setState: (state) => {
+      this.state = state;
+    },
+    startTutorial: () => this.startTutorial(),
+    startGame: () => this.startGame(),
+    wheelAngle: () => this.wheelAngle,
+    wheelGrabbed: () => !!this.grab,
+  });
   /** The "speler 1 / 2" labels next to the bucket and the hand (shown from the mini tutorial on). */
   private toolLabels: GameObjects.Image[] = [];
   private sea!: Sea;
@@ -476,7 +254,7 @@ export class AdventureScene extends Scene {
 
   preload() {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: loadScale(key) });
-    for (const sound of Object.values(SOUND)) this.load.audio(sound.key, PATH + sound.file);
+    preloadGameSounds(this, SOUND, PATH);
     svg('av-boat', 'controllers/boot.svg');
     svg('av-island', 'background/eiland.svg');
     svg('av-cloud1', 'background/wolk01.svg');
@@ -488,6 +266,8 @@ export class AdventureScene extends Scene {
       width: VOYAGE_BAR.boatWidth * RENDER_SCALE,
       height: ((VOYAGE_BAR.boatWidth * 210) / 230) * RENDER_SCALE,
     });
+    // The title, in one image per letter (see shared/gameTitle.ts).
+    this.load.text('av-title', PATH + 'background/avontuur.svg');
     this.load.svg('av-book', PATH + 'background/avontuur-boek.svg', { width: BOOK.closedWidth * RENDER_SCALE });
     svg('av-wheel', 'controllers/stuur.svg');
     svg('av-hand', 'controllers/hand.svg');
@@ -525,12 +305,8 @@ export class AdventureScene extends Scene {
 
     // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
-    this.titleLetters = [];
-    this.introSign = undefined;
-    this.introObjects = [];
-    this.introBackdrop = undefined;
-    this.stepPills = [];
-    this.practice = undefined;
+    this.title.reset();
+    this.tutorial.reset();
     this.time0 = 0;
     this.voyageTime = 0;
     this.voyageBar = undefined;
@@ -599,7 +375,7 @@ export class AdventureScene extends Scene {
       this.input.setDefaultCursor('default');
     });
 
-    void this.showTitle();
+    void this.title.show();
   }
 
   private buildBoat() {
@@ -647,50 +423,6 @@ export class AdventureScene extends Scene {
   // Title
   // ---------------------------------------------------------------------------
 
-  private async showTitle() {
-    await document.fonts.load(`700 ${TITLE_FONT_SIZE}px Oswald`);
-    // For the tutorial texts later on.
-    void loadTutorialFont();
-    // The player may have left the scene while the font was loading.
-    if ((!this.sys.isActive() && !this.sys.isPaused()) || this.state !== 'title') return;
-
-    // Letters fall in one by one, like puppets on a string.
-    // Each letter in its own container, so it can be moved like a puppet.
-    this.titleLetters = TITLE_LETTERS.map((spot, i) => {
-      const text = this.add
-        .text(0, TITLE_FONT_SIZE * TITLE_CAP_SHIFT, spot.text, {
-          fontFamily: 'Oswald',
-          fontSize: `${TITLE_FONT_SIZE}px`,
-          fontStyle: '700',
-          color: '#ffffff',
-          resolution: RENDER_SCALE,
-        })
-        .setOrigin(0.5);
-      const letter = this.add.container(d(spot.x), d(spot.y), [text]).setDepth(DEPTH.intro);
-      setRestAngle(letter, spot.angle);
-      dropIn(this, letter, { delay: 200 + i * TITLE_LETTER_DELAY, distance: 900 });
-      return letter;
-    });
-
-    // Then the bucket and the hand come in. They stay for the intro.
-    const toolsDelay = 400 + this.titleLetters.length * TITLE_LETTER_DELAY;
-    const spots = TOOL_SPOTS.title;
-    this.bucket.setPosition(spots.bucket.x, spots.bucket.y).setVisible(true);
-    this.hand.setPosition(spots.hand.x, spots.hand.y).setVisible(true);
-    slideIn(this, this.bucket, 'left', { delay: toolsDelay, sway: false, onComplete: () => this.scooping() });
-    slideIn(this, this.hand, 'right', { delay: toolsDelay + 150, sway: false, onComplete: () => this.steering() });
-
-    this.time.delayedCall(toolsDelay + 600, () => {
-      if (this.state === 'title') this.state = 'titleReady';
-    });
-    // Only on to the explanation once the controllers are calibrated (in the holder, see startRecenter).
-    this.time.delayedCall(TITLE_TIME, () => {
-      inputManager.whenCalibrated(this, () => {
-        if (this.state === 'titleReady') this.showIntro();
-      });
-    });
-  }
-
   /** Title and intro: the bucket goes from side to side, as if it scoops. */
   private scooping() {
     const { x } = this.bucket;
@@ -723,50 +455,10 @@ export class AdventureScene extends Scene {
   // Intro
   // ---------------------------------------------------------------------------
 
-  private showIntro() {
-    this.state = 'intro';
-
-    // The letters go down, one after the other.
-    const letters = this.titleLetters;
-    this.titleLetters = [];
-    letters.forEach((letter, i) => sinkOut(this, letter, { delay: i * 30, onComplete: () => letter.destroy() }));
-
-    // The bucket and the hand don't leave: they move on to their place next to the cards.
-    this.moveTool(this.bucket, TOOL_SPOTS.intro.bucket, 900, () => this.scooping());
-    this.moveTool(this.hand, TOOL_SPOTS.intro.hand, 900, () => this.steering());
-
-    // The sign comes down from the top once and hangs still (its post stays off the screen).
-    const sign = this.add
-      .image(SIGN.x, SIGN.y - 600, 'av-sign')
-      .setOrigin(0.5, 0)
-      .setScale(DESIGN / RENDER_SCALE)
-      .setDepth(DEPTH.intro);
-    this.tweens.add({ targets: sign, y: SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
-    this.introSign = sign;
-
-    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
-    this.introBackdrop = addSplitBackdrop(this, DEPTH.intro - 1);
-
-    // Per player: the "speler" label with what they do, and the step pill coming up at the bottom.
-    this.introObjects = [];
-    this.stepPills = TUTORIAL_SIDES.map((side, i) => {
-      this.introObjects.push(addTutorialHeader(this, side.player, side.heading, DEPTH.intro, 550 + i * 150));
-      const first = side.player === 1 ? PRACTICE.steps.fill : PRACTICE.steps.grab;
-      const pill = new StepPill(this, side.player, side.stepX, first, DEPTH.intro, 650 + i * 150);
-      this.introObjects.push(pill.container);
-      return pill;
-    });
-
-    // When the pills are up: the mini tutorial.
-    this.time.delayedCall(1400, () => {
-      if (this.state === 'intro') this.startTutorial();
-    });
-  }
-
   /** "The button": a click, or player 1's controller button / Space. */
   private pressButton() {
     // Not before the controllers are calibrated.
-    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.showIntro();
+    if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
   // ---------------------------------------------------------------------------
@@ -795,89 +487,14 @@ export class AdventureScene extends Scene {
       popIn(this, image, { duration: 350 });
     });
 
-    const puddle = this.add
-      .image(PRACTICE.puddle.x, PRACTICE.puddle.y, 'av-practice-puddle')
-      .setScale(DESIGN / RENDER_SCALE)
-      .setDepth(DEPTH.practice);
-    popIn(this, puddle, { delay: 200 });
-    const wheel = this.add
-      .image(PRACTICE.wheel.x, PRACTICE.wheel.y, 'av-practice-wheel')
-      .setScale((PRACTICE.wheel.size * DESIGN) / RENDER_SCALE)
-      .setDepth(DEPTH.practice);
-    popIn(this, wheel, { delay: 350 });
-
-    this.practice = {
-      puddle,
-      wheel,
-      checks: [],
-      grabbed: false,
-      turnedLeft: false,
-      turnedRight: false,
-      p1Done: false,
-      p2Done: false,
-    };
+    this.tutorial.startPractice();
   }
 
   private updateTutorial(dt: number) {
     this.updateWheel(dt);
-    this.updatePracticeWheel();
+    this.tutorial.updateWheel();
     this.updateBucket(dt);
     this.updateHand();
-  }
-
-  /** Player 2: has the wheel been turned far enough to both sides? */
-  private updatePracticeWheel() {
-    const practice = this.practice;
-    if (!practice) return;
-    practice.wheel.angle = this.wheelAngle;
-    if (practice.p2Done) return;
-
-    // Step 1: grab the wheel.
-    if (!practice.grabbed) {
-      if (!this.grab) return;
-      practice.grabbed = true;
-      this.stepPills[1].set(PRACTICE.steps.steer);
-      return;
-    }
-    // Step 2: turn it far enough to both sides (in any order).
-    if (this.wheelAngle <= -PRACTICE.wheel.turn) practice.turnedLeft = true;
-    if (this.wheelAngle >= PRACTICE.wheel.turn) practice.turnedRight = true;
-    if (!practice.turnedLeft || !practice.turnedRight) return;
-
-    practice.p2Done = true;
-    this.stepPills[1].set(STEP_DONE);
-    practice.checks.push(addCheck(this, PRACTICE.wheel.x + 150, PRACTICE.wheel.y - 130, 2, DEPTH.practice + 1));
-    this.checkPracticeDone();
-  }
-
-  /** Player 1: the bucket was filled and emptied. */
-  private finishPracticeBucket() {
-    const practice = this.practice;
-    if (!practice || practice.p1Done) return;
-    practice.p1Done = true;
-    this.stepPills[0].set(STEP_DONE);
-    practice.checks.push(addCheck(this, PRACTICE.puddle.x + 190, PRACTICE.puddle.y - 90, 1, DEPTH.practice + 1));
-    this.checkPracticeDone();
-  }
-
-  /** Both tried it: after a moment the intro goes and the game starts. */
-  private checkPracticeDone() {
-    const practice = this.practice;
-    if (!practice || !practice.p1Done || !practice.p2Done) return;
-    this.time.delayedCall(PRACTICE.doneDelay, () => {
-      if (this.state === 'tutorial') this.startGame();
-    });
-  }
-
-  private removePractice() {
-    const practice = this.practice;
-    this.practice = undefined;
-    if (!practice) return;
-    const { puddle, wheel, checks } = practice;
-    for (const object of [puddle, wheel, ...checks]) {
-      this.tweens.killTweensOf(object);
-      this.tweens.add({ targets: object, alpha: 0, duration: 300, onComplete: () => object.destroy() });
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -889,7 +506,6 @@ export class AdventureScene extends Scene {
     // The tutorial is over: the whole screen for both again.
     inputManager.setHalves(null);
 
-    this.removePractice();
     // The wheel and the bucket start the game straight and empty.
     this.grab = undefined;
     this.wheelAngle = 0;
@@ -899,17 +515,7 @@ export class AdventureScene extends Scene {
     this.bucketImage.angle = 0;
 
     // The intro goes: the sign back up, the cards down.
-    const sign = this.introSign;
-    this.introSign = undefined;
-    if (sign) this.tweens.add({ targets: sign, y: sign.y - 700, duration: 600, ease: 'Back.In', onComplete: () => sign.destroy() });
-    const backdrop = this.introBackdrop;
-    this.introBackdrop = undefined;
-    if (backdrop) this.tweens.add({ targets: backdrop, alpha: 0, duration: 500, onComplete: () => backdrop.destroy() });
-    this.stepPills.forEach((pill) => pill.retire());
-    this.stepPills = [];
-    const intro = this.introObjects;
-    this.introObjects = [];
-    intro.forEach((object, i) => sinkOut(this, object, { delay: i * 60, onComplete: () => object.destroy() }));
+    this.tutorial.dismiss();
 
     // The boat comes up and the clouds come down.
     this.tweens.add({ targets: this, boatDrop: 0, delay: 400, duration: START_TIME - 500, ease: 'Cubic.Out' });
@@ -941,7 +547,7 @@ export class AdventureScene extends Scene {
 
   /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
-    runCountdown(this, { y: 300, depth: DEPTH.intro, angles: TITLE_LETTERS.map((letter) => letter.angle), skip: () => this.state === 'leaving' }, then);
+    runCountdown(this, { y: 300, depth: DEPTH.intro, angles: COUNTDOWN_ANGLES, skip: () => this.state === 'leaving' }, then);
   }
 
   // ---------------------------------------------------------------------------
@@ -1096,7 +702,7 @@ export class AdventureScene extends Scene {
 
   /** The boat bumps into something: it shakes, and extra water splashes in. */
   private hit(obstacle: Obstacle) {
-    this.playSound('crash');
+    playGameSound(this, SOUND, 'crash');
     this.jolt = 1;
     this.cameras.main.shake(250, 0.004);
     const x = keepOffSides(GAME_WIDTH / 2 + (obstacle.x - this.boatX));
@@ -1134,12 +740,6 @@ export class AdventureScene extends Scene {
   }
 
   /** Water splashes over the railing and leaves a puddle on the deck. */
-  /** Play one of this game's sounds once (see SOUND). */
-  private playSound(name: keyof typeof SOUND) {
-    const { key, volume, seek } = SOUND[name];
-    if (this.cache.audio.exists(key)) this.sound.play(key, { volume, seek });
-  }
-
   /** Start a sound that can be stopped (destroy) earlier; it also stops when leaving the scene. */
   private startSound(name: keyof typeof SOUND): Sound.BaseSound | undefined {
     const { key, volume, seek } = SOUND[name];
@@ -1175,7 +775,7 @@ export class AdventureScene extends Scene {
     const fromLeft = spot.x < GAME_WIDTH / 2;
     const startX = keepOffSides(spot.x + (fromLeft ? -230 : 230));
     const landX = keepOffSides(spot.x);
-    this.playSound('waterIn');
+    playGameSound(this, SOUND, 'waterIn');
     const splash = this.add
       .image(startX, railY(startX) + this.boatOffset() + 40 - CONFIG.WATER.splashLift, PMath.RND.pick(['av-splash1', 'av-splash2']))
       .setFlipX(fromLeft)
@@ -1249,7 +849,7 @@ export class AdventureScene extends Scene {
     this.placeToolLabel(this.bucket, LABEL_OFFSET.bucket);
 
     let angle = 0;
-    const inTutorial = this.state === 'tutorial' && this.practice && !this.practice.p1Done;
+    const inTutorial = this.state === 'tutorial' && this.tutorial.player1Practising;
     const playing = this.state === 'sailing' || inTutorial;
     if (playing && !this.bucketFull) {
       // The puddle under the bucket: the practice puddle, or one on the deck.
@@ -1259,7 +859,7 @@ export class AdventureScene extends Scene {
         : this.puddles.find((p) => p.buckets > 0 && isOn(PUDDLE_SPOTS[p.spot].x, PUDDLE_SPOTS[p.spot].y + this.boatOffset()));
       if (puddle || (inTutorial && isOn(PRACTICE.puddle.x, PRACTICE.puddle.y))) {
         // The scoop sound when they start scooping.
-        if (this.filling === 0) this.playSound('scoop');
+        if (this.filling === 0) playGameSound(this, SOUND, 'scoop');
         this.filling += dt * 1000;
         // Scooping.
         angle = Math.sin(this.time0 * 18) * 14;
@@ -1282,11 +882,7 @@ export class AdventureScene extends Scene {
     popIn(this, this.bucketImage, { duration: 300 });
 
     if (!puddle) {
-      const practice = this.practice;
-      if (!practice) return;
-      this.stepPills[0].set(PRACTICE.steps.throw);
-      this.tweens.killTweensOf(practice.puddle);
-      this.tweens.add({ targets: practice.puddle, scale: 0, duration: 300 });
+      this.tutorial.bucketFilled();
       return;
     }
     puddle.buckets--;
@@ -1309,7 +905,7 @@ export class AdventureScene extends Scene {
   private throwWater() {
     if (!this.bucketFull) return;
     this.emptyBucket();
-    if (this.state === 'tutorial') this.finishPracticeBucket();
+    if (this.state === 'tutorial') this.tutorial.bucketEmptied();
 
     // The water flies out, away from the boat.
     const side = this.bucket.x < GAME_WIDTH / 2 ? -1 : 1;
@@ -1427,6 +1023,12 @@ export class AdventureScene extends Scene {
 
   /** A click or button press of either player. */
   private onSelect(event: { player?: number }) {
+    // The whole tool counts, not only its middle: touching the back button presses it.
+    if (
+      (this.state === 'tutorial' || this.state === 'sailing') &&
+      pressBackButtonIfTouched(this, this.backButton, event.player === 1 ? this.bucket : this.hand)
+    )
+      return;
     // On the title and intro, mouse clicks arrive as 'pointerup' (see pressButton).
     if (this.state === 'tutorial') {
       if (event.player === 1) this.throwWater();
@@ -1607,7 +1209,7 @@ export class AdventureScene extends Scene {
     const island = this.island;
     if (!chest || !island) return;
     this.state = 'opening';
-    this.playSound('chest');
+    playGameSound(this, SOUND, 'chest');
     // The game is won: the celebration starts right away.
     playEndSound(this);
 

@@ -45,13 +45,13 @@ export function playSound(scene: Scene, name: SoundName) {
 /**
  * One sound of a minigame. key = its name in the sound cache, file = where it is (from the game's
  * asset folder), volume: 0 = silent, 1 = the file itself, seek = where the sound itself starts in
- * the file (seconds), duration = only play this long (seconds) from seek (when it is omitted: all of it).
+ * the file (seconds, 0 when left out), duration = only play this long (seconds) from seek (when it is omitted: all of it).
  */
 export interface GameSoundDef {
   key: string;
   file: string;
   volume: number;
-  seek: number;
+  seek?: number;
   duration?: number;
 }
 
@@ -66,7 +66,7 @@ export function playGameSound<T extends Record<string, GameSoundDef>>(scene: Sce
 }
 
 /** Plays a loaded sound (the whole file, or only the part from `seek`, `duration` long). */
-function playClip(scene: Scene, soundKey: string, { seek, volume, duration }: { seek: number; volume: number; duration?: number }) {
+function playClip(scene: Scene, soundKey: string, { seek, volume, duration }: { seek?: number; volume: number; duration?: number }) {
   if (!scene.cache.audio.exists(soundKey)) return;
   if (duration === undefined) {
     scene.sound.play(soundKey, { seek, volume });

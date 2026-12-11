@@ -134,15 +134,15 @@ export class FantasyTutorial {
       .setScale(INTRO_SIGN.scale / RENDER_SCALE)
       .setAngle(INTRO_SIGN.angle)
       .setDepth(options.depth.card);
-    scene.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 100, duration: 800, ease: 'Cubic.Out' });
+    scene.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
     this.sign = sign;
 
     // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
     const makePill = (player: Player) => {
       const delay = (player - 1) * 150;
-      this.objects.push(addTutorialHeader(scene, player, PRACTICE.heading[player], options.depth.card, 350 + delay));
+      this.objects.push(addTutorialHeader(scene, player, PRACTICE.heading[player], options.depth.card, 550 + delay));
       const first = player === 1 ? PRACTICE.steps.goTo : PRACTICE.steps.draw;
-      const pill = new StepPill(scene, player, PRACTICE.stepX[player], first, options.depth.card, 450 + delay);
+      const pill = new StepPill(scene, player, PRACTICE.stepX[player], first, options.depth.card, 650 + delay);
       this.objects.push(pill.container);
       return pill;
     };
