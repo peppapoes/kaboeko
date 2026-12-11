@@ -60,7 +60,7 @@ const HOVER_COOLDOWN = 700;
  * volume (0 to 1), how long it plays (ms) and how much of that is fade-out (ms).
  */
 const HOVER_SOUND_START = 0.3;
-const HOVER_SOUND_VOLUME = 0.5;
+const HOVER_SOUND_VOLUME = 0.95;
 const HOVER_SOUND_LENGTH = 400;
 const HOVER_SOUND_FADE = 250;
 

@@ -11,18 +11,18 @@ import type { GameSoundDef } from '../../shared/sounds';
  */
 export const SOUND = {
   /** A found clue is picked up and goes to the notebook (not in the tutorial). A short bit of a long file. */
-  writing: { key: 'dt-sound-writing', file: 'sounds/writing.mp3', volume: 3.5, seek: 0.45, duration: 1.15 },
+  writing: { key: 'dt-sound-writing', file: 'sounds/writing.mp3', volume: 2.4, seek: 0.45, duration: 1.15 },
   /** Player 2 catches a suspect with the net. */
-  catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 0.67, seek: 0.1 },
+  catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 1.43, seek: 0.1 },
   /** The chosen suspect is not the thief (quiet recording). */
-  wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
+  wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.63, seek: 0 },
   /** The glass goes onto a clue: a sparkle (see playSparkle: a long file, only the first part is used). */
-  sparkle: { key: 'dt-sound-sparkle', file: 'sounds/sparkle-clue.mp3', volume: 0.4, seek: 0 },
+  sparkle: { key: 'dt-sound-sparkle', file: 'sounds/sparkle-clue.mp3', volume: 2.18, seek: 0 },
   /** The sound each suspect makes when player 2 catches him (see CAUGHT_SOUND). */
-  wolfGrowl: { key: 'dt-sound-wolf-growl', file: 'sounds/wolf-growl.mp3', volume: 0.6, seek: 0.1 },
-  maleSigh: { key: 'dt-sound-male-sigh', file: 'sounds/male-sigh.mp3', volume: 0.6, seek: 0.1 },
-  maleScoff: { key: 'dt-sound-male-scoff', file: 'sounds/male-scoff.mp3', volume: 0.6, seek: 0 },
-  pirateArr: { key: 'dt-sound-pirate-arr', file: 'sounds/pirate-arr.mp3', volume: 0.5, seek: 0 },
+  wolfGrowl: { key: 'dt-sound-wolf-growl', file: 'sounds/wolf-growl.mp3', volume: 0.66, seek: 0.1 },
+  maleSigh: { key: 'dt-sound-male-sigh', file: 'sounds/male-sigh.mp3', volume: 0.69, seek: 0.1 },
+  maleScoff: { key: 'dt-sound-male-scoff', file: 'sounds/male-scoff.mp3', volume: 0.76, seek: 0 },
+  pirateArr: { key: 'dt-sound-pirate-arr', file: 'sounds/pirate-arr.mp3', volume: 0.58, seek: 0 },
 } satisfies Record<string, GameSoundDef>;
 
 /** The sparkle when the glass goes onto a clue: how long it plays (ms) and how much of that is fade-out (ms). */
