@@ -103,7 +103,7 @@ export const INTRO_SIGN = { key: 'gs-intro-sign', file: 'tutorial/sign.svg', x: 
 export const PRACTICE = {
   coin: { 1: { x: 420, y: 685 }, 2: { x: 1440, y: 690 }, width: 310 },
   sand: { width: 350, radius: 175, effort: DIG_EFFORT, barOffsetY: -195 },
-  dust: { count: 3, size: 115, radius: 80, effort: BRUSH_EFFORT, barOffsetY: -195 },
+  dust: { count: 3, size: 115, radius: 80, effort: 1000, barOffsetY: -195 },
   objectSign: { x: 1705, y: 947, width: 437, angle: -3, hole: { x: 186 / 488, y: 121 / 252 }, coinWidth: 100 },
   heading: { 1: 'Graaf de schatten op', 2: 'Veeg de schatten af' },
   /** Where the step pills would like to be. */
