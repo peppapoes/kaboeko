@@ -727,7 +727,9 @@ export class GeschiedenisScene extends Scene {
 
     if (find.effort >= effort) {
       this.buried = undefined;
-      this.playDone();
+      // Joke finds (sock, poop) make a fart instead of the "done" sound.
+      if (find.def.kind === 'fake') this.sound.play(SOUND.fart.key, { volume: SOUND.fart.volume });
+      else this.playDone();
       this.hideProgress();
       this.unearth(find);
     }
