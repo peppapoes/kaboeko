@@ -525,7 +525,6 @@ export class DetectiveScene extends Scene {
     if (under === this.hoverClue) return;
     if (under) {
       this.showSearchCard('p1');
-      this.playSparkle();
     }
     for (const clue of [this.hoverClue, under]) {
       if (!clue || clue.found) continue;
