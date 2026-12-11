@@ -15,11 +15,11 @@ const SOUNDS = {
    * Feedback when someone clicks a button: a book in the menu (every player's click), a back button,
    * "Terug naar start", a suspect in Detective. Not for the clicks while playing.
    */
-  click: { file: 'click.mp3', seek: 0, volume: 0.27 },
+  click: { file: 'click.mp3', seek: 0, volume: 0.4 },
   /** The book with the recommendations opens at the end of a game. */
-  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 10.51 },
+  bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 8.32 },
   /** The countdown before a game: countdown.mp3 has three short beeps (0, 1, 2 s) and a long one (3 s). */
-  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.14 },
+  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.15 },
   countdownGo: { file: 'countdown.mp3', seek: 3, duration: 1.05, volume: 0.14 },
 } satisfies Record<string, { file: string; seek: number; volume: number; duration?: number }>;
 
