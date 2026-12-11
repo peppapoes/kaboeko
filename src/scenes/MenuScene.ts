@@ -55,14 +55,6 @@ const IDLE_TIME = 30_000;
 
 /** A book reacts to a hover at most once per this many ms. */
 const HOVER_COOLDOWN = 700;
-/**
- * The page-flip sound on hover: where it starts in the file (seconds; the first 0.3 s is nearly silent),
- * volume (0 to 1), how long it plays (ms) and how much of that is fade-out (ms).
- */
-const HOVER_SOUND_START = 0.3;
-const HOVER_SOUND_VOLUME = 0.5;
-const HOVER_SOUND_LENGTH = 400;
-const HOVER_SOUND_FADE = 250;
 
 interface Genre {
   key: string;
@@ -174,7 +166,6 @@ export class MenuScene extends Scene {
     preloadPressButtonIcons(this);
     PlayerPointers.preload(this);
     preloadSounds(this);
-    this.load.audio('menu-book-hover', 'assets/menu/sounds/pages-flipping.mp3');
     preloadMusic(this, 'menu');
     preloadMusic(this, 'tutorial');
   }
@@ -420,6 +411,10 @@ export class MenuScene extends Scene {
     // Grow around the middle of the book. The book hangs from the top of its string
     // (above the screen), so move it up a bit while it grows, to keep the book in place.
     const grow = over ? HOVER_GROW : 1;
+    // Reacts at most once per HOVER_COOLDOWN (also for the sound).
+    const now = this.time.now;
+    const react = over && now - ((image.getData('hoveredAt') as number | undefined) ?? -Infinity) >= HOVER_COOLDOWN;
+    if (react) image.setData('hoveredAt', now);
     const baseY = genreTop(genre);
     const bookCenter = genre.svgBookY * DESIGN;
     (image.getData('hoverTween') as Tweens.Tween | undefined)?.remove();
@@ -431,32 +426,16 @@ export class MenuScene extends Scene {
         y: baseY - (grow - 1) * bookCenter,
         duration: 220,
         ease: 'Sine.Out',
+        // The sound only plays once the book is big. Leaving earlier removes the tween: no sound.
+        onComplete: react ? () => playSound(this, 'bookOpen') : undefined,
       }),
     );
 
-    if (!over) return;
-    const now = this.time.now;
-    if (now - ((image.getData('hoveredAt') as number | undefined) ?? -Infinity) < HOVER_COOLDOWN) return;
-    image.setData('hoveredAt', now);
-    this.playHoverSound();
+    if (!react) return;
     swing(this, image, HOVER_SWING, BOOK_SWAY);
   }
 
   /** Back to the title when nobody has done anything for a while. */
-  /** The page-flip sound when a hand goes over a book: quiet, and only the first part (it fades out). */
-  private playHoverSound() {
-    if (!this.cache.audio.exists('menu-book-hover')) return;
-    const sound = this.sound.add('menu-book-hover', { volume: HOVER_SOUND_VOLUME });
-    sound.play({ seek: HOVER_SOUND_START });
-    this.tweens.add({
-      targets: sound,
-      volume: 0,
-      delay: HOVER_SOUND_LENGTH - HOVER_SOUND_FADE,
-      duration: HOVER_SOUND_FADE,
-      onComplete: () => sound.destroy(),
-    });
-  }
-
   private restartIdleTimer() {
     this.idleTimer?.remove();
     this.idleTimer = this.time.delayedCall(IDLE_TIME, () => {

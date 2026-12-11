@@ -525,7 +525,6 @@ export class DetectiveScene extends Scene {
     if (under === this.hoverClue) return;
     if (under) {
       this.showSearchCard('p1');
-      this.playSparkle();
     }
     for (const clue of [this.hoverClue, under]) {
       if (!clue || clue.found) continue;
@@ -1086,6 +1085,7 @@ export class DetectiveScene extends Scene {
         .image(image.x + image.displayWidth * 0.2, image.y - image.displayHeight * 0.45, 'dt-stolen-book')
         .setDepth(DEPTH.message);
       book.setScale(150 / book.height);
+      playGameSound(this, SOUND, 'bookFall');
       this.tweens.add({ targets: book, y: image.y - 60, angle: 200, duration: 700, ease: 'Bounce.Out' });
       this.time.delayedCall(900, () => {
         this.overlay = this.overlay ?? this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setAlpha(0);

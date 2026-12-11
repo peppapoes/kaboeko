@@ -198,7 +198,6 @@ export class DetectiveTutorial {
     const hover = distance <= CLUE_HOVER.distance;
     if (hover === practice.hover) return;
     practice.hover = hover;
-    if (hover) this.host.playSparkle();
     // Found it: on to step 2 (press the button).
     if (hover && !practice.found.p1) {
       practice.found.p1 = true;

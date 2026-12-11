@@ -656,10 +656,11 @@ export class GeschiedenisScene extends Scene {
     const reals = PMath.RND.shuffle(FINDS.filter((f) => f.kind === 'real'));
     const fakes = PMath.RND.shuffle(FINDS.filter((f) => f.kind === 'fake'));
 
-    // Gaps between real finds (1 = after the first one), from back to front
-    // so inserting doesn't shift the gaps that are still to come.
-    const gaps = PMath.RND.shuffle(Array.from({ length: reals.length - 1 }, (_, i) => i + 1))
-      .slice(0, fakes.length)
+    // Every joke find picks its own gap between the real finds (1 = after the
+    // first one). Several may pick the same gap. Insert from back to front so
+    // inserting doesn't shift the gaps that are still to come.
+    const gaps = fakes
+      .map(() => PMath.RND.between(1, reals.length - 1))
       .sort((a, b) => b - a);
     const queue = [...reals];
     gaps.forEach((gap, i) => queue.splice(gap, 0, fakes[i]));
@@ -727,7 +728,9 @@ export class GeschiedenisScene extends Scene {
 
     if (find.effort >= effort) {
       this.buried = undefined;
-      this.playDone();
+      // Joke finds (sock, poop) make a fart instead of the "done" sound.
+      if (find.def.kind === 'fake') this.sound.play(SOUND.fart.key, { volume: SOUND.fart.volume });
+      else this.playDone();
       this.hideProgress();
       this.unearth(find);
     }
