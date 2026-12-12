@@ -157,7 +157,7 @@ export const SPOTLIGHT = {
   /** width = of the card without drawing; scale = of the drawn card (1 = one pixel is one game pixel). */
   bubble: { dx: -400, dy: -235, width: 540, scale: 1.15, angle: -10 },
 };
-/** "FOUT!" (fout.svg) next to a wrong character, on the side towards the middle of the screen. */
+/** The "FOUT!" label next to a wrong character, on the side towards the middle of the screen. */
 export const FOUT = { width: 230 };
 /** Hit by one player (the other still has to): a small balloon of that player's colour above the character. */
 export const TEAM_MARK = { width: 70, dx: 40 };

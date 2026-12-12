@@ -236,8 +236,6 @@ export class FantasyScene extends Scene {
       width: (BOOK.closedHeight * RENDER_SCALE * BOOK.fileWidth) / BOOK.fileHeight,
       height: BOOK.closedHeight * RENDER_SCALE,
     });
-    this.load.image('fantasy-label-p1', 'assets/general/player1.png');
-    this.load.image('fantasy-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     // Shared with the geschiedenis game.
     this.load.image('fantasy-back', 'assets/general/back-button.png');
@@ -455,7 +453,7 @@ export class FantasyScene extends Scene {
     // The closed umbrella and the wand start (in the tutorial) as big as next to the cards; startGame gives them their game size.
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
     this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
-    this.umbrellaBadge = addPlayerLabel(this, 'fantasy-label-p1').setDepth(DEPTH.players);
+    this.umbrellaBadge = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.players);
     this.isUmbrellaOpen = false;
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
@@ -463,7 +461,7 @@ export class FantasyScene extends Scene {
     // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
     this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
-    this.wandBadge = addPlayerLabel(this, 'fantasy-label-p2').setDepth(DEPTH.players);
+    this.wandBadge = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.umbrellaOpen, this.umbrellaClosed, this.umbrellaBadge, this.wand, this.wandBadge);

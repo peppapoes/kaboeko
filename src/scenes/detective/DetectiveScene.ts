@@ -199,8 +199,6 @@ export class DetectiveScene extends Scene {
     this.load.image('dt-background', PATH + 'background/background.png');
     this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
-    this.load.image('dt-label-p1', 'assets/general/player1.png');
-    this.load.image('dt-label-p2', 'assets/general/player2.png');
     // The sign without its text: the text is added later (see signText.ts).
     this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     const P = PRACTICE;
@@ -235,7 +233,6 @@ export class DetectiveScene extends Scene {
     Object.values(SEARCH_CARDS).forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
     svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
-    svg('dt-fout', 'signs/fout.svg');
     svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
     // The stolen book (the same as in the menu).
     this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
@@ -429,8 +426,8 @@ export class DetectiveScene extends Scene {
     this.glassTool.setScale(GLASS_TOOL.width / this.glassTool.width);
     this.netTool = this.add.image(0, 0, 'dt-net').setOrigin(NET_TOOL.originX, NET_TOOL.originY).setDepth(DEPTH.cursorTool);
     this.netTool.setScale(NET_TOOL.width / this.netTool.width);
-    this.glassLabel = addPlayerLabel(this, 'dt-label-p1').setDepth(DEPTH.cursorTool);
-    this.netLabel = addPlayerLabel(this, 'dt-label-p2').setDepth(DEPTH.cursorTool);
+    this.glassLabel = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.cursorTool);
+    this.netLabel = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.cursorTool);
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.glassTool, this.netTool, this.glassLabel, this.netLabel);
 
@@ -1021,7 +1018,7 @@ export class DetectiveScene extends Scene {
     const height = image.displayHeight;
     const top = image.y - height;
 
-    const fout = this.add.image(image.x + WRONG.foutX * height, top + WRONG.foutY * height, 'dt-fout').setDepth(DEPTH.message);
+    const fout = this.add.image(image.x + WRONG.foutX * height, top + WRONG.foutY * height, 'label-fout-detective').setDepth(DEPTH.message);
     fout.setScale(WRONG.foutWidth / fout.width).setAngle(6);
     popIn(this, fout);
     this.wrongObjects.push(fout);

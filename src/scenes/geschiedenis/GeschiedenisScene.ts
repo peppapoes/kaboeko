@@ -223,8 +223,6 @@ export class GeschiedenisScene extends Scene {
     preloadBookPages(this, BOOK_PAGES);
     image('gs-trowel', 'controllers/trowel.png');
     image('gs-brush', 'controllers/brush.png');
-    this.load.image('gs-player1', 'assets/general/player1.png');
-    this.load.image('gs-player2', 'assets/general/player2.png');
     this.load.image('gs-back', 'assets/general/back-button.png');
     preloadGameSounds(this, SOUND, PATH);
     image('gs-dust1', 'effects/dust1.png');
@@ -233,7 +231,6 @@ export class GeschiedenisScene extends Scene {
     // The figures on two of the quote cards, and the "GEFOPT!" label.
     image('gs-figure-asterix', 'quotes/figure-asterix.png');
     image('gs-figure-stilton', 'quotes/figure-stilton.png');
-    this.load.svg('gs-gefopt', PATH + 'effects/gefopt.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-star', PATH + 'effects/star.svg', { scale: RENDER_SCALE });
     // Loaded as text: it is split into one image per letter (see svgParts.ts).
     this.load.text('gs-title', PATH + 'background/geschiedenis.svg');
@@ -306,8 +303,8 @@ export class GeschiedenisScene extends Scene {
       .setAlpha(0);
 
     // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
-    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'gs-player1', 285, 45);
-    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'gs-player2', 260, -228);
+    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'label-p1', 285, 45);
+    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'label-p2', 260, -228);
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.trowel, this.brush);
     this.setTool('none');
@@ -1039,7 +1036,7 @@ export class GeschiedenisScene extends Scene {
   private addGefopt(container: GameObjects.Container): GameObjects.Image {
     const side = container.x > GAME_WIDTH / 2 ? -1 : 1;
     const label = this.add
-      .image(container.x + side * BURIED_SIZE * 0.35, container.y - BURIED_SIZE * 0.3, 'gs-gefopt')
+      .image(container.x + side * BURIED_SIZE * 0.35, container.y - BURIED_SIZE * 0.3, 'label-gefopt')
       .setDepth(DEPTH.buried + 1)
       .setAngle(-side * 6);
     label.setScale(GEFOPT.width / label.width);

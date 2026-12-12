@@ -218,8 +218,6 @@ export class KomedieScene extends Scene {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
     svg('km-aim-1', 'controllers/aim-blue.svg');
     svg('km-aim-2', 'controllers/aim-red.svg');
-    this.load.image('km-label-p1', 'assets/general/player1.png');
-    this.load.image('km-label-p2', 'assets/general/player2.png');
     svg('km-splash', 'effects/splash.svg');
     this.load.audio('km-splash-sound', PATH + SPLASH_SOUND.file);
     this.load.audio('km-pop-sound', PATH + POP_SOUND.file);
@@ -227,7 +225,6 @@ export class KomedieScene extends Scene {
     svg('km-swing', 'props/swing.svg');
     svg('km-cannon', 'props/canon.svg');
     svg('km-smoke', 'effects/wolk.svg');
-    svg('km-fout', 'effects/fout.svg');
     for (const def of COMEDY_CHARACTERS.filter((c) => c.enabled)) {
       svg(charKey(def), def.image);
       svg(`${signKey(def)}-blank`, def.sign);
@@ -282,7 +279,7 @@ export class KomedieScene extends Scene {
     };
     this.aims = { 1: makeAim(1), 2: makeAim(2) };
     // Just under the aims, so a label never covers the other player's aim.
-    const makeAimLabel = (player: Player) => addPlayerLabel(this, `km-label-p${player}`).setDepth(DEPTH.aim - 1).setVisible(false);
+    const makeAimLabel = (player: Player) => addPlayerLabel(this, `label-p${player}`).setDepth(DEPTH.aim - 1).setVisible(false);
     this.aimLabels = { 1: makeAimLabel(1), 2: makeAimLabel(2) };
 
     this.addBackButton();
@@ -1072,7 +1069,7 @@ export class KomedieScene extends Scene {
     actor.shakeUntil = this.time.now + 500;
     const box = actor.body.getBounds();
     const side = box.centerX > GAME_WIDTH / 2 ? -1 : 1;
-    const label = this.add.image(0, 0, 'km-fout').setDepth(DEPTH.text).setAngle(-side * 6);
+    const label = this.add.image(0, 0, 'label-fout-komedie').setDepth(DEPTH.text).setAngle(-side * 6);
     label.setScale(FOUT.width / label.width);
     label.setPosition(
       PMath.Clamp(box.centerX + side * box.width * 0.45, FOUT.width / 2 + 20, GAME_WIDTH - FOUT.width / 2 - 20),

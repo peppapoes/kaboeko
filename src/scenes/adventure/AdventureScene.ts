@@ -292,8 +292,6 @@ export class AdventureScene extends Scene {
 
     // Shared with the geschiedenis game.
     this.load.image('av-back', 'assets/general/back-button.png');
-    this.load.image('av-label-p1', 'assets/general/player1.png');
-    this.load.image('av-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     preloadTutorial(this);
     PlayerPointers.preload(this);
@@ -404,12 +402,12 @@ export class AdventureScene extends Scene {
 
     this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.bucket = this.add
-      .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('av-label-p1', LABEL_OFFSET.bucket)])
+      .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('label-p1', LABEL_OFFSET.bucket)])
       .setDepth(DEPTH.tools);
 
     this.handImage = this.add.image(0, 0, 'av-hand').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.hand = this.add
-      .container(HAND_START.x, HAND_START.y, [this.handImage, label('av-label-p2', LABEL_OFFSET.hand)])
+      .container(HAND_START.x, HAND_START.y, [this.handImage, label('label-p2', LABEL_OFFSET.hand)])
       .setDepth(DEPTH.tools + 1);
 
     // No labels until the tools are the players' cursors (see startTutorial); the tools come in later.

@@ -21,6 +21,8 @@ export const TEXTS = {
   /** Used in several places. */
   common: {
     player: 'Speler',
+    wrong: 'FOUT!',
+    fooled: 'GEFOPT!',
     pressButton: 'Klik op één van de knoppen',
     getReady: 'Hou je klaar!',
     go: 'Start!',
