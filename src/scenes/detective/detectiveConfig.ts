@@ -13,7 +13,7 @@ import { TEXTS } from '../../shared/texts';
  * the screen, so they are not real screen pixels.
  */
 
-export const PATH = 'assets/minigame-mysterie/';
+export const PATH = 'assets/minigame-detective/';
 
 // ---------------------------------------------------------------------------
 // Layout (game coordinates) — tweak to move things around
@@ -93,7 +93,7 @@ export const BOOK_PAGES: BookPages = {
   stamp: TEXTS.detective.bookPages.stamp,
   // Taller than the others: the notes sticking out at the top.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1508, offsetY: 43 },
-  books: recommendations.mysterie,
+  books: recommendations.detective,
 };
 
 /** Draw order (higher = on top). */

@@ -159,7 +159,7 @@ export const TEXTS = {
     bookPages: {
       title: 'Missie geslaagd, speurneuzen!',
       subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
-      stamp: 'mysterie',
+      stamp: 'detective',
     },
     /** The explanation cards on a stick (see tutorialCard.ts). */
     cards: {
