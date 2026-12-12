@@ -47,6 +47,21 @@ export function genreSignText(lines: string[]): SignLine[] {
   return lines.map((text, i) => ({ text, x: 304.8, y: 334.7 + i * 47, size: 36, bold: true }));
 }
 
+/** Where the name stands on the label of each book in the menu (every label hangs a bit different). */
+const GENRE_LABELS = {
+  humor: { x: 198.4, y: 941.5, angle: 4.8 },
+  geschiedenis: { x: 249.7, y: 920.9, angle: -2.1 },
+  avontuur: { x: 236.8, y: 944, angle: -3.6 },
+  detective: { x: 202.2, y: 928, angle: 4.4 },
+  fantasie: { x: 254.6, y: 922, angle: -4 },
+};
+export type BookName = keyof typeof GENRE_LABELS;
+
+/** The name of a genre on its book in the menu. */
+export function genreNameText(book: BookName, name: string): SignLine[] {
+  return [{ text: name, ...GENRE_LABELS[book], size: 25.1, color: '#03314E', font: 'Oswald', weight: 600 }];
+}
+
 /** Detective: "who is the thief?" (this sign hangs a bit crooked, so the text does too). */
 export function accuseSignText({ title, body }: { title: string; body: string[] }): SignLine[] {
   return [

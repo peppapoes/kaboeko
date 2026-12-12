@@ -40,6 +40,8 @@ export const TEXTS = {
     genreSign: ['Kies een genre en druk', 'op de knop om te spelen!'],
   },
   geschiedenis: {
+    /** On the label of the book in the menu. */
+    genreName: 'Geschiedenis',
     introSign: {
       title: 'Word archeoloog!',
       body: ['Onder het zand liggen schatten', 'uit het verleden. Kunnen jullie ze', 'allemaal vinden?'],
@@ -101,6 +103,8 @@ export const TEXTS = {
     },
   },
   detective: {
+    /** On the label of the book in the menu. */
+    genreName: 'Detective',
     introSign: {
       title: 'Help! Een boek is gestolen!',
       body: ['Verzamel de aanwijzingen, vang', 'de verdachten en los de zaak op!'],
@@ -170,6 +174,8 @@ export const TEXTS = {
     },
   },
   komedie: {
+    /** On the label of the book in the menu. */
+    genreName: 'Humor',
     introSign: {
       title: 'Wie zei dat?!',
       body: ['Lees de zin en gooi een', 'waterballon naar het personage', 'waarbij de zin hoort.'],
@@ -218,6 +224,8 @@ export const TEXTS = {
     },
   },
   fantasie: {
+    /** On the label of the book in the menu. */
+    genreName: 'Fantasie',
     introSign: {
       title: 'De heks heeft het boek gestolen!',
       body: ['Bescherm jezelf tegen haar aanvallen', 'en versla haar met jullie spreuken!'],
@@ -260,6 +268,8 @@ export const TEXTS = {
     wait: 'Wacht!\nDe paraplu is open',
   },
   avontuur: {
+    /** On the label of the book in the menu. */
+    genreName: 'Avontuur',
     introSign: {
       title: 'Schip ahoi!',
       body: [
