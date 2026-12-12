@@ -80,7 +80,7 @@ export function solvedSignText({ title, body }: { title: string; body: string[] 
 
 /** Detective: the name of the sign with the suspects, written from bottom to top on the white label. */
 export function suspectsSignText(text: string): SignLine[] {
-  return [{ text, x: 69.3, y: 132.1, size: 40, angle: -90, color: '#03314E', font: 'Oswald', weight: 600 }];
+  return [{ text, x: 69.3, y: 132.1, size: 40, angle: -90, color: '#03314E', font: 'Oswald', weight: 400 }];
 }
 
 /** Detective: the handwriting in the notebook. */
