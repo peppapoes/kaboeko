@@ -68,6 +68,40 @@ export function suspectsSignText(text: string): SignLine[] {
   return [{ text, x: 69.3, y: 132.1, size: 40, angle: -90, color: '#03314E', font: 'Oswald', weight: 600 }];
 }
 
+/** Detective: the handwriting in the notebook. */
+const HANDWRITING = { font: 'Marck Script', weight: 400, color: '#03131E' };
+
+/** The title of the notebook (small version, in the corner of the library). */
+export function notebookTitleText(title: string): SignLine[] {
+  return [{ text: title, x: 279.7, y: 201.5, size: 63.9, angle: -2.4, ...HANDWRITING }];
+}
+
+/** The three clues next to each other (notebook at the accusation). */
+export function notebookRowText(clues: { cloth: string[]; footprints: string[]; moustache: string[] }): SignLine[] {
+  const line = (text: string, x: number, y: number, angle: number) => ({ text, x, y, size: 47.2, angle, ...HANDWRITING });
+  return [
+    line(clues.footprints[0], 498.9, 131, -3.2),
+    line(clues.footprints[1], 531.9, 188.2, -3.2),
+    line(clues.cloth[0], 1161.7, 146.1, -3.5),
+    line(clues.cloth[1], 1191, 191.7, -3.5),
+    line(clues.moustache[0], 1878.9, 137.3, 2.4),
+    line(clues.moustache[1], 1877.9, 184.2, 2.4),
+  ];
+}
+
+/** Where the two lines of a found clue stand (every strip of paper is a bit different). */
+const TIP_PLACES = {
+  cloth: { angle: -3, at: [{ x: 255, y: 43.9 }, { x: 276.7, y: 77.6 }] },
+  footprints: { angle: -3.2, at: [{ x: 260.8, y: 36.5 }, { x: 285.3, y: 79.1 }] },
+  moustache: { angle: 2.3, at: [{ x: 306.8, y: 29.6 }, { x: 306.1, y: 64.6 }] },
+};
+
+/** A found clue, written in the notebook. */
+export function notebookTipText(clue: keyof typeof TIP_PLACES, lines: string[]): SignLine[] {
+  const { angle, at } = TIP_PLACES[clue];
+  return lines.map((text, i) => ({ text, ...at[i], size: 35, angle, ...HANDWRITING }));
+}
+
 /** Komedie: the sign with a quote. The quotation marks are part of the drawing, around the quote. */
 export function quoteSignText(question: string, quote: string, middle: number): SignLine[] {
   return [

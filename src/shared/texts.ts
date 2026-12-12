@@ -114,6 +114,15 @@ export const TEXTS = {
       body: ['Meneer Grondijs was de dief! Dankzij jullie', 'speurwerk is het boek weer terecht.'],
     },
     suspectsSign: 'Verdachten',
+    /** The handwriting in the notebook. A clue has two lines. */
+    notebook: {
+      title: 'Bewijs',
+      clues: {
+        cloth: ['Bruin', 'stoflapje'],
+        footprints: ['Modderige', 'voetafdrukken'],
+        moustache: ['Snorkam en', 'snorwas'],
+      },
+    },
     quoteCards: {
       moriarty: {
         quote: ['U hebt minder verstand dan ik dacht.'],

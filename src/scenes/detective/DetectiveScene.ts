@@ -41,7 +41,7 @@ import {
 } from './detectiveConfig';
 import { CAUGHT_SOUND, SOUND, SPARKLE_FADE, SPARKLE_LENGTH } from './detectiveSounds';
 import { preloadTutorial } from '../../shared/tutorialSteps';
-import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, type SignLine } from '../../shared/signText';
+import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, notebookRowText, notebookTipText, notebookTitleText, type SignLine } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
 import { makeTutorialCard } from '../../shared/tutorialCard';
@@ -226,12 +226,12 @@ export class DetectiveScene extends Scene {
     BOOKCASES.forEach((c) => svg(c.key, c.file));
     CLUES.forEach((c) => {
       svg(c.key, c.file);
-      svg(c.tipKey, c.tipFile);
+      svg(`${c.tipKey}-blank`, c.tipFile);
     });
     SUSPECTS.forEach((c) => svg(c.key, c.file));
-    svg(NOTEBOOK.key, NOTEBOOK.file);
+    svg(`${NOTEBOOK.key}-blank`, NOTEBOOK.file);
     svg(`${SUSPECT_SIGN.key}-blank`, SUSPECT_SIGN.file);
-    svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
+    svg(`${NOTEBOOK_ROW.key}-blank`, NOTEBOOK_ROW.file);
     svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
     svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
     // The stolen book (the same as in the menu).
@@ -240,7 +240,7 @@ export class DetectiveScene extends Scene {
     preloadBookPages(this, BOOK_PAGES);
   }
 
-  /** The wooden signs and quote cards are drawn without text (see signText.ts). */
+  /** The wooden signs, the notebook and the quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
     const T = TEXTS.detective;
@@ -250,6 +250,9 @@ export class DetectiveScene extends Scene {
       make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
       make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),
       make(ENDING.sign.key, solvedSignText(T.solvedSign)),
+      make(NOTEBOOK.key, notebookTitleText(T.notebook.title)),
+      make(NOTEBOOK_ROW.key, notebookRowText(T.notebook.clues)),
+      ...CLUES.map((c) => make(c.tipKey, notebookTipText(c.id, T.notebook.clues[c.id]))),
       ...SUSPECTS.map((c) => (c.quote ? makeQuoteCard(this, quoteKey(c.key), T.quoteCards[c.quote]) : undefined)),
     ]);
   }
@@ -626,27 +629,20 @@ export class DetectiveScene extends Scene {
   private addNotebook() {
     const image = this.add.image(0, 0, NOTEBOOK.key);
     image.setScale(NOTEBOOK.width / image.width);
-    // Cover the "0/3" in the drawing and write the real count there.
+    // The count of found clues, in the same handwriting as the rest of the notebook.
     const c = NOTEBOOK.counter;
-    const cover = this.add.rectangle(
-      (c.x - 0.5) * NOTEBOOK.width,
-      (c.y - 0.5) * NOTEBOOK.height,
-      c.width * NOTEBOOK.width,
-      c.height * NOTEBOOK.height,
-      NOTEBOOK.paper,
-    );
     this.notebookCount = this.add
-      .text(cover.x, cover.y, '0/3', {
-        fontFamily: 'Georgia, serif',
-        fontStyle: 'italic',
-        fontSize: '28px',
-        color: '#111111',
+      .text((c.x - 0.5) * NOTEBOOK.width, (c.y - 0.5) * NOTEBOOK.height, '0/3', {
+        fontFamily: '"Marck Script"',
+        fontSize: `${c.size}px`,
+        color: '#03131E',
         resolution: RENDER_SCALE * 2,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setAngle(c.angle);
     const { x, y, scale, angle } = NOTEBOOK.corner;
     this.notebook = this.add
-      .container(x, y + 400, [image, cover, this.notebookCount])
+      .container(x, y + 400, [image, this.notebookCount])
       .setScale(scale)
       .setAngle(angle)
       .setDepth(DEPTH.notebook);

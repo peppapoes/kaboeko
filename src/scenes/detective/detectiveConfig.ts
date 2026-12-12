@@ -246,9 +246,8 @@ export const NOTEBOOK = {
   /** Centers of the three slots and the width of a clue line. */
   slots: [0.38, 0.61, 0.83].map((y) => ({ x: 0.56, y })),
   tipWidth: 0.62,
-  /** The "0/3" in the image, covered and replaced by the real count. */
-  counter: { x: 0.835, y: 0.19, width: 0.13, height: 0.05 },
-  paper: 0xe8d5cc,
+  /** The count of found clues: its middle, as fractions of the notebook image. */
+  counter: { x: 0.828, y: 0.191, size: 35, angle: -3.6 },
 };
 
 /** Explanation cards that show once during the search (on a stick, from the bottom). */
