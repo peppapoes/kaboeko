@@ -55,6 +55,9 @@ import { SOUND } from './fantasySounds';
 import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
 import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.
@@ -125,6 +128,17 @@ export class FantasyScene extends Scene {
       textKey: 'fantasy-title',
       at: TITLE,
       letterDepth: DEPTH.card,
+      // The sign of the intro gets its text.
+      prepare: () =>
+        Promise.all([
+          makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.fantasie.introSign, { x: 421, y: 376 })),
+          // The card above a spell: its words are put on it later (see makeQuoteCard below).
+          makeQuoteCard(this, QUOTE.key, { quote: [], source: '' }, {
+            angle: QUOTE.angle,
+            paper: { width: 735, height: 213 },
+            picture: { width: QUOTE.svgWidth, height: QUOTE.svgHeight },
+          }),
+        ]),
       props: [
         {
           key: 'fantasy-umbrella-open',
@@ -212,9 +226,9 @@ export class FantasyScene extends Scene {
     svg('fantasy-wand', 'controllers/wand.svg');
     svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
     svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
-    svg(INTRO_SIGN.key, INTRO_SIGN.file);
+    // The sign without its text: the text is added later (see signText.ts).
+    svg(`${INTRO_SIGN.key}-blank`, INTRO_SIGN.file);
     preloadTutorial(this);
-    svg(QUOTE.key, QUOTE.file);
     svg(PATRONUS_KEY, 'spells/hert.svg');
     svg(PEN_SWORD.penKey, 'spells/pen.svg');
     svg(PEN_SWORD.swordKey, 'spells/sword.svg');
@@ -222,8 +236,6 @@ export class FantasyScene extends Scene {
       width: (BOOK.closedHeight * RENDER_SCALE * BOOK.fileWidth) / BOOK.fileHeight,
       height: BOOK.closedHeight * RENDER_SCALE,
     });
-    this.load.image('fantasy-label-p1', 'assets/general/player1.png');
-    this.load.image('fantasy-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     // Shared with the geschiedenis game.
     this.load.image('fantasy-back', 'assets/general/back-button.png');
@@ -441,7 +453,7 @@ export class FantasyScene extends Scene {
     // The closed umbrella and the wand start (in the tutorial) as big as next to the cards; startGame gives them their game size.
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
     this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
-    this.umbrellaBadge = addPlayerLabel(this, 'fantasy-label-p1').setDepth(DEPTH.players);
+    this.umbrellaBadge = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.players);
     this.isUmbrellaOpen = false;
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
@@ -449,7 +461,7 @@ export class FantasyScene extends Scene {
     // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
     this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
-    this.wandBadge = addPlayerLabel(this, 'fantasy-label-p2').setDepth(DEPTH.players);
+    this.wandBadge = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.umbrellaOpen, this.umbrellaClosed, this.umbrellaBadge, this.wand, this.wandBadge);
@@ -552,7 +564,7 @@ export class FantasyScene extends Scene {
 
     // "Wait": shown while the umbrella is open. Just white text in our font.
     const lock = this.add
-      .text(0, 0, 'Wacht!\nDe paraplu is open', {
+      .text(0, 0, TEXTS.fantasie.wait, {
         fontFamily: TUTORIAL_FONT,
         fontStyle: '700',
         fontSize: '38px',

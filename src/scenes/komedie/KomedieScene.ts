@@ -43,6 +43,9 @@ import { PlayerPointers } from '../../shared/playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../../shared/puppet';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture, quoteSignText } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "humor" (called komedie in the code): "Wie zei dat?"
@@ -128,8 +131,18 @@ export class KomedieScene extends Scene {
       at: TITLE,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      // The blue balloon and the podium are made from other drawings first.
-      prepare: () => Promise.all([this.makeBlueBalloon(), this.makePodium()]),
+      // The blue balloon and the podium are made from other drawings first, and the sign gets its text.
+      prepare: () =>
+        Promise.all([
+          this.makeBlueBalloon(),
+          this.makePodium(),
+          makeSignTexture(this, 'km-sign', 'km-sign-blank', introSignText(TEXTS.komedie.introSign, { x: 350, y: 362 })),
+          this.makeQuoteSigns(),
+          ...COMEDY_CHARACTERS.map((def) => {
+            const card = TEXTS.komedie.quoteCards[def.id as keyof typeof TEXTS.komedie.quoteCards];
+            return card ? makeQuoteCard(this, quoteKey(def), card) : undefined;
+          }),
+        ]),
       // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
       props: [
         {
@@ -191,7 +204,8 @@ export class KomedieScene extends Scene {
     this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
     this.load.text('km-balloon-svg', PATH + 'controllers/ballon.svg');
-    this.load.svg('km-sign', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg('km-sign-blank', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-1', PATH + 'tutorial/target-speler1.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-2', PATH + 'tutorial/target-speler2.svg', { scale: RENDER_SCALE });
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).
@@ -204,8 +218,6 @@ export class KomedieScene extends Scene {
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
     svg('km-aim-1', 'controllers/aim-blue.svg');
     svg('km-aim-2', 'controllers/aim-red.svg');
-    this.load.image('km-label-p1', 'assets/general/player1.png');
-    this.load.image('km-label-p2', 'assets/general/player2.png');
     svg('km-splash', 'effects/splash.svg');
     this.load.audio('km-splash-sound', PATH + SPLASH_SOUND.file);
     this.load.audio('km-pop-sound', PATH + POP_SOUND.file);
@@ -213,11 +225,9 @@ export class KomedieScene extends Scene {
     svg('km-swing', 'props/swing.svg');
     svg('km-cannon', 'props/canon.svg');
     svg('km-smoke', 'effects/wolk.svg');
-    svg('km-fout', 'effects/fout.svg');
     for (const def of COMEDY_CHARACTERS.filter((c) => c.enabled)) {
       svg(charKey(def), def.image);
-      svg(signKey(def), def.sign);
-      svg(quoteKey(def), def.quoteCard);
+      svg(`${signKey(def)}-blank`, def.sign);
       if (def.audio) this.load.audio(audioKey(def), PATH + def.audio);
     }
 
@@ -269,7 +279,7 @@ export class KomedieScene extends Scene {
     };
     this.aims = { 1: makeAim(1), 2: makeAim(2) };
     // Just under the aims, so a label never covers the other player's aim.
-    const makeAimLabel = (player: Player) => addPlayerLabel(this, `km-label-p${player}`).setDepth(DEPTH.aim - 1).setVisible(false);
+    const makeAimLabel = (player: Player) => addPlayerLabel(this, `label-p${player}`).setDepth(DEPTH.aim - 1).setVisible(false);
     this.aimLabels = { 1: makeAimLabel(1), 2: makeAimLabel(2) };
 
     this.addBackButton();
@@ -809,7 +819,7 @@ export class KomedieScene extends Scene {
   private makeQuoteBubble(def: ComedyCharacter, x: number, y: number): Body {
     if (this.textures.exists(quoteKey(def))) {
       const bubble = this.add.image(x, y, quoteKey(def)).setDepth(DEPTH.bubble).setAngle(-2);
-      return bubble.setScale(SPOTLIGHT.bubble.width / bubble.width);
+      return bubble.setScale(SPOTLIGHT.bubble.scale / RENDER_SCALE);
     }
     const w = SPOTLIGHT.bubble.width;
     const h = 220;
@@ -1059,7 +1069,7 @@ export class KomedieScene extends Scene {
     actor.shakeUntil = this.time.now + 500;
     const box = actor.body.getBounds();
     const side = box.centerX > GAME_WIDTH / 2 ? -1 : 1;
-    const label = this.add.image(0, 0, 'km-fout').setDepth(DEPTH.text).setAngle(-side * 6);
+    const label = this.add.image(0, 0, 'label-fout-komedie').setDepth(DEPTH.text).setAngle(-side * 6);
     label.setScale(FOUT.width / label.width);
     label.setPosition(
       PMath.Clamp(box.centerX + side * box.width * 0.45, FOUT.width / 2 + 20, GAME_WIDTH - FOUT.width / 2 - 20),
@@ -1288,6 +1298,16 @@ export class KomedieScene extends Scene {
 
 
   /** Player 1's balloon: ballon.svg, recoloured blue. Textures stay between scene visits, so this runs once. */
+  /** The signs above the characters are drawn without text (see signText.ts). */
+  private makeQuoteSigns() {
+    const { question, quotes } = TEXTS.komedie.quoteSign;
+    return Promise.all(
+      COMEDY_CHARACTERS.filter((def) => this.textures.exists(`${signKey(def)}-blank`) && quotes[def.id]).map((def) =>
+        makeSignTexture(this, signKey(def), `${signKey(def)}-blank`, quoteSignText(question, quotes[def.id], 402)),
+      ),
+    );
+  }
+
   private makeBlueBalloon(): Promise<void> {
     const source = this.cache.text.get('km-balloon-svg') as string | undefined;
     if (!source) return Promise.resolve();

@@ -11,6 +11,7 @@ import {
   type StepContent,
 } from '../../shared/tutorialSteps';
 import { placeShape, PRACTICE_SHAPE, resample, SpellTrace, type Point } from './fantasySpells';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * The intro and the mini tutorial of the fantasie minigame (after the title screen):
@@ -33,13 +34,13 @@ const PRACTICE_STEP1_TIME = 2500;
 const PRACTICE = {
   circle: { x: 437, y: 900, scale: 1.7 },
   line: { x: 1480, y: 700, size: 420 },
-  heading: { 1: 'Kaats haar\nspreuken terug', 2: 'Versla haar met\nspreuken' } as Record<Player, string>,
+  heading: TEXTS.fantasie.tutorial.heading as Record<Player, string>,
   /** Where the middle of each step pill would like to be. */
   stepX: { 1: 440, 2: 1470 } as Record<Player, number>,
   steps: {
-    goTo: { number: '1/2', text: 'Ga naar de cirkel', icon: 'circle' },
-    open: { number: '2/2', text: 'Druk op de knop om de paraplu te openen', icon: 'button' },
-    draw: { number: '1/1', text: 'Teken de spreuk na', icon: 'draw' },
+    goTo: { number: '1/2', text: TEXTS.fantasie.tutorial.steps.goTo, icon: 'circle' },
+    open: { number: '2/2', text: TEXTS.fantasie.tutorial.steps.open, icon: 'button' },
+    draw: { number: '1/1', text: TEXTS.fantasie.tutorial.steps.draw, icon: 'draw' },
   } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,

@@ -53,6 +53,8 @@ import { PlayerPointers } from '../../shared/playerPointers';
 import { popIn } from '../../shared/puppet';
 import { Sea, SEA, waveY } from './adventureSea';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * Minigame "avontuur": sail to the treasure island together.
@@ -148,6 +150,9 @@ export class AdventureScene extends Scene {
       textKey: 'av-title',
       at: TITLE,
       letterDepth: DEPTH.intro,
+      // The sign of the intro gets its text.
+      prepare: () =>
+        makeSignTexture(this, 'av-sign', 'av-sign-blank', introSignText(TEXTS.avontuur.introSign, { x: 350, y: 355 })),
       props: [
         {
           side: 'left',
@@ -277,7 +282,8 @@ export class AdventureScene extends Scene {
     svg('av-splash1', 'controllers/water-splash01.svg');
     svg('av-splash2', 'controllers/water-splash02.svg');
     PUDDLE_KEYS.forEach((key, i) => svg(key, `controllers/water0${i + 1}.svg`));
-    svg('av-sign', 'tutorial/bord-uitleg.svg');
+    // The sign without its text: the text is added later (see signText.ts).
+    svg('av-sign-blank', 'tutorial/bord-uitleg.svg');
     svg('av-practice-puddle', 'tutorial/water.svg');
     svg('av-practice-wheel', 'tutorial/wheel.svg');
     OBSTACLES.forEach((o) => svg(o.key, o.file));
@@ -286,8 +292,6 @@ export class AdventureScene extends Scene {
 
     // Shared with the geschiedenis game.
     this.load.image('av-back', 'assets/general/back-button.png');
-    this.load.image('av-label-p1', 'assets/general/player1.png');
-    this.load.image('av-label-p2', 'assets/general/player2.png');
     preloadBookPages(this, BOOK_PAGES);
     preloadTutorial(this);
     PlayerPointers.preload(this);
@@ -398,12 +402,12 @@ export class AdventureScene extends Scene {
 
     this.bucketImage = this.add.image(0, 0, 'av-bucket').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.bucket = this.add
-      .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('av-label-p1', LABEL_OFFSET.bucket)])
+      .container(BUCKET_START.x, BUCKET_START.y, [this.bucketImage, label('label-p1', LABEL_OFFSET.bucket)])
       .setDepth(DEPTH.tools);
 
     this.handImage = this.add.image(0, 0, 'av-hand').setScale((DESIGN * TOOL_SCALE) / RENDER_SCALE);
     this.hand = this.add
-      .container(HAND_START.x, HAND_START.y, [this.handImage, label('av-label-p2', LABEL_OFFSET.hand)])
+      .container(HAND_START.x, HAND_START.y, [this.handImage, label('label-p2', LABEL_OFFSET.hand)])
       .setDepth(DEPTH.tools + 1);
 
     // No labels until the tools are the players' cursors (see startTutorial); the tools come in later.

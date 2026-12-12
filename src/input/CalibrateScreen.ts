@@ -9,6 +9,9 @@
  * InputManager decides when it shows and how far the rings are (see startRecenter).
  */
 
+import { calibrateSignText } from '../shared/signText';
+import { TEXTS } from '../shared/texts';
+
 const ASSETS = 'assets/general/calibrate/';
 const MENU = 'assets/menu/';
 const SOUNDS = 'assets/general/sounds/';
@@ -42,7 +45,7 @@ const ART = {
   holder: { x: -183.5, y: 15, width: 365, height: 195 },
 };
 
-const TEXT = { waiting: 'Wachten...', done: 'Klaar!' };
+const TEXT = TEXTS.calibrate;
 
 const STYLE = `
   .kc {
@@ -58,7 +61,7 @@ const STYLE = `
 
   /* The sign hangs from above the screen and sways a little. */
   .kc-sign { position: absolute; left: 790px; top: -140px; width: 597px; height: 505px; transform-origin: 50% 0; animation: kc-sway 4s ease-in-out infinite alternate; }
-  .kc-sign img { position: absolute; left: 0; top: 0; width: 597px; height: 505px; }
+  .kc-sign img, .kc-sign svg { position: absolute; left: 0; top: 0; width: 597px; height: 505px; }
   @keyframes kc-sway { from { transform: rotate(-3.2deg); } to { transform: rotate(-1.8deg); } }
 
 
@@ -119,6 +122,14 @@ const img = (className: string, src: string, box?: { x: number; y: number; width
   return `<img class="${className}" src="${src}" alt="" draggable="false"${style}>`;
 };
 
+/** The text on the wooden sign (the drawing itself is empty). */
+const signText = () => {
+  const lines = calibrateSignText(TEXTS.calibrate.sign).map(
+    (line) => `<text x="${line.x}" y="${line.y}" font-size="${line.size}">${line.text}</text>`,
+  );
+  return `<svg viewBox="0 0 597 505" text-anchor="middle" fill="#fff" font-family="Andika" font-weight="700">${lines.join('')}</svg>`;
+};
+
 interface Circle {
   root: HTMLElement;
   fill: SVGCircleElement;
@@ -144,7 +155,7 @@ export class CalibrateScreen {
       ${img('kc-bg', `${MENU}keuzescherm/achtergrond-keuzescherm.svg`)}
       ${img('kc-paper-top', `${MENU}paper-top.svg`)}
       ${img('kc-paper-bottom', `${MENU}paper-bottom.svg`)}
-      <div class="kc-sign">${img('', `${ASSETS}sign.svg`)}</div>
+      <div class="kc-sign">${img('', `${ASSETS}sign.svg`)}${signText()}</div>
     `;
     for (const player of PLAYERS) this.stage.append(this.makeCircle(player));
     this.root.append(this.stage);
@@ -169,7 +180,7 @@ export class CalibrateScreen {
         ${img('', `${ASSETS}holder.svg`, ART.holder)}
       </div>
       <div class="kc-check" style="background:${player.color}">${CHECK_SVG}</div>
-      <div class="kc-pill" style="background:${player.color}">Speler ${player.n}</div>
+      <div class="kc-pill" style="background:${player.color}">${TEXTS.common.player} ${player.n}</div>
       <div class="kc-status">${TEXT.waiting}</div>
     `;
     this.circles.push({

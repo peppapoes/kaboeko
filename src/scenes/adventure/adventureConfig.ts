@@ -2,6 +2,7 @@ import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../../config';
 import recommendations from '../../data/recommendations.json';
 import type { BookPages } from '../../shared/bookRecommendations';
 import type { StepContent } from '../../shared/tutorialSteps';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * All the numbers and texts of the adventure minigame in one place: where things are, how big they
@@ -136,8 +137,8 @@ export const TOOL_SPOTS = {
 export const SIGN = { x: GAME_WIDTH / 2, y: -155 };
 /** Per player: the heading at the top and where the step pill would like to be (see tutorialSteps.ts). */
 export const TUTORIAL_SIDES = [
-  { player: 1, heading: 'Jij schept water', stepX: 478 },
-  { player: 2, heading: 'Jij stuurt', stepX: 1458 },
+  { player: 1, heading: TEXTS.avontuur.tutorial.heading[1], stepX: 478 },
+  { player: 2, heading: TEXTS.avontuur.tutorial.heading[2], stepX: 1458 },
 ] as const;
 /**
  * The mini tutorial. Player 1: hold the bucket above the puddle until it is full, then
@@ -148,10 +149,10 @@ export const PRACTICE = {
   /** size = compared to wheel.svg. */
   wheel: { x: 1461, y: 726, size: 0.9, grabRadius: 210, turn: 70 },
   steps: {
-    fill: { number: '1/2', text: 'Hou de emmer boven het water' },
-    throw: { number: '2/2', text: 'Druk op de knop om te gieten', icon: 'button' },
-    grab: { number: '1/2', text: 'Druk op de knop om het stuur te pakken', icon: 'button' },
-    steer: { number: '2/2', text: 'Draai het stuur heen en weer', icon: 'turn' },
+    fill: { number: '1/2', text: TEXTS.avontuur.tutorial.steps.fill },
+    throw: { number: '2/2', text: TEXTS.avontuur.tutorial.steps.throw, icon: 'button' },
+    grab: { number: '1/2', text: TEXTS.avontuur.tutorial.steps.grab, icon: 'button' },
+    steer: { number: '2/2', text: TEXTS.avontuur.tutorial.steps.steer, icon: 'turn' },
   } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes. */
   doneDelay: 900,
@@ -224,9 +225,9 @@ export const SHORE_WAVE_P = 0.74;
 export const BOOK = { y: 650, closedWidth: 600 };
 /** What is in the open book: four adventure books to read next. */
 export const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, avonturiers!',
-  subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
-  stamp: 'avontuur',
+  title: TEXTS.avontuur.bookPages.title,
+  subtitle: TEXTS.avontuur.bookPages.subtitle,
+  stamp: TEXTS.avontuur.bookPages.stamp,
   // Taller than the others: the bookmark hangs further down.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1547 },
   books: recommendations.avontuur,

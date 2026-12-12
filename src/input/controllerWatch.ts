@@ -1,6 +1,7 @@
 import type { Game } from 'phaser';
 import { ErrorScreen, type Problem } from './ErrorScreen';
 import { inputManager } from './InputManager';
+import { TEXTS } from '../shared/texts';
 
 /*
  * Watches the controllers and shows the error screen (ErrorScreen.ts) when something is wrong:
@@ -51,93 +52,31 @@ function saveExpected(players: Set<ControllerPlayer>) {
   }
 }
 
-const UNPLUG_REPLUG = 'Trek de <b>USB-kabel</b> van de controllerbox uit de computer, wacht 5 seconden en steek hem er weer in.';
-const RELOAD = 'Werkt het nog niet? Druk op <b>F5</b> om het spel opnieuw te laden.';
+const T = TEXTS.errorScreen;
 
 function connectAction(): Problem['action'] {
-  return { label: 'Controllers verbinden', run: () => void inputManager.requestController() };
+  return { label: T.connect, run: () => void inputManager.requestController() };
 }
 
 function problemFor(broken: ControllerPlayer[]): Problem {
   const both = broken.length === 2;
-  const who = both ? 'beide controllers' : `de controller van speler ${broken[0]}`;
   return {
     key: `sensor-${broken.join('')}`,
     code: both ? 'KB-13' : `KB-1${broken[0]}`,
     icon: 'controller',
-    title: both ? 'De controllers werken niet' : `De controller van speler ${broken[0]} werkt niet`,
-    lead: 'Het spel voelt geen beweging. Meestal zit er een draad los.',
-    steps: [
-      `Volg de draad van ${who} naar de controllerbox. Zit de stekker <b>aan beide kanten</b> goed vast? Duw hem stevig aan.`,
-      'Kijk of de draad nergens geknikt, geplet of kapot is.',
-      'Leg de controller daarna <b>stil in de houder</b>. Na een paar seconden werkt hij weer.',
-      `Nog niet? ${UNPLUG_REPLUG}`,
-    ],
+    ...(both ? T.sensorBoth : T.sensor(broken[0])),
   };
 }
 
 function buttonProblem(player: ControllerPlayer): Problem {
-  return {
-    key: `button-${player}`,
-    code: `KB-2${player}`,
-    icon: 'button',
-    title: `De knop van speler ${player} blijft ingedrukt`,
-    lead: 'Het spel denkt dat iemand de knop de hele tijd indrukt.',
-    steps: [
-      'Kijk of er niets op de knop ligt en of hij niet klemt. Druk hem een paar keer in en laat hem los.',
-      'Kijk of de draadjes van de knop elkaar nergens raken.',
-      `Nog niet? ${UNPLUG_REPLUG}`,
-    ],
-  };
+  return { key: `button-${player}`, code: `KB-2${player}`, icon: 'button', ...T.button(player) };
 }
 
 const PROBLEMS = {
-  browser: (): Problem => ({
-    key: 'browser',
-    code: 'KB-04',
-    icon: 'browser',
-    title: 'Open het spel in Google Chrome',
-    lead: 'Deze browser kan niet met de controllers praten.',
-    steps: ['Sluit dit venster.', 'Open <b>Google Chrome</b> (of Microsoft Edge) en open het spel daarin.'],
-  }),
-  busy: (): Problem => ({
-    key: 'busy',
-    code: 'KB-03',
-    icon: 'usb',
-    title: 'De controllers zijn bezet',
-    lead: 'Een ander venster of programma gebruikt de controllers al.',
-    steps: [
-      'Sluit de andere tabbladen of vensters met het spel, en de Arduino-app.',
-      UNPLUG_REPLUG,
-      RELOAD,
-    ],
-    action: connectAction(),
-  }),
-  usb: (): Problem => ({
-    key: 'usb',
-    code: 'KB-01',
-    icon: 'usb',
-    title: 'Het spel vindt de controllers niet',
-    lead: 'De controllerbox is niet verbonden met de computer.',
-    steps: [
-      'Kijk of de <b>USB-kabel</b> van de controllerbox goed in de computer zit.',
-      UNPLUG_REPLUG,
-      'Nog niet? Klik hieronder op <b>Controllers verbinden</b>, kies de controller in de lijst en klik op <b>Verbinden</b>.',
-    ],
-    action: connectAction(),
-  }),
-  noData: (): Problem => ({
-    key: 'nodata',
-    code: 'KB-02',
-    icon: 'usb',
-    title: 'De controllers sturen niets',
-    lead: 'De controllerbox is verbonden, maar het spel krijgt geen signaal.',
-    steps: [
-      'Leg beide controllers <b>stil in hun houder</b>.',
-      `${UNPLUG_REPLUG} De box start dan opnieuw.`,
-      RELOAD,
-    ],
-  }),
+  browser: (): Problem => ({ key: 'browser', code: 'KB-04', icon: 'browser', ...T.browser }),
+  busy: (): Problem => ({ key: 'busy', code: 'KB-03', icon: 'usb', ...T.busy, action: connectAction() }),
+  usb: (): Problem => ({ key: 'usb', code: 'KB-01', icon: 'usb', ...T.usb, action: connectAction() }),
+  noData: (): Problem => ({ key: 'nodata', code: 'KB-02', icon: 'usb', ...T.noData }),
 };
 
 export function startControllerWatch(game: Game) {

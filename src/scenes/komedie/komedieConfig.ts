@@ -2,6 +2,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
 import recommendations from '../../data/recommendations.json';
 import type { BookPages } from '../../shared/bookRecommendations';
 import type { StepContent } from '../../shared/tutorialSteps';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * All the numbers and texts of the komedie minigame in one place: where things are, how big they
@@ -94,11 +95,11 @@ export const PRACTICE = {
   width: 410,
   hitRadius: 185,
   /** Per player: the heading at the top, and where the step pill would like to be. */
-  heading: 'Gooi waterballonnen',
+  heading: TEXTS.komedie.tutorial.heading,
   stepX: { 1: 449, 2: 1461 } as const,
   steps: {
-    aim: { number: '1/2', text: 'Mik op de roos', icon: 'aim' },
-    throw: { number: '2/2', text: 'Druk op de knop om een waterballon te gooien', icon: 'button' },
+    aim: { number: '1/2', text: TEXTS.komedie.tutorial.steps.aim, icon: 'aim' },
+    throw: { number: '2/2', text: TEXTS.komedie.tutorial.steps.throw, icon: 'button' },
   } satisfies Record<string, StepContent>,
   /** In the tutorial the balloons come from below the screen (the step pills are at the bottom). */
   launchY: GAME_HEIGHT + 150,
@@ -153,9 +154,10 @@ export const SPOTLIGHT = {
   /** The character comes to the middle, as big as fits in maxWidth x maxHeight. */
   x: 960, y: 640, maxWidth: 800, maxHeight: 720,
   /** Its quote: up and to the left of the middle, tilted. */
-  bubble: { dx: -400, dy: -235, width: 540, angle: -10 },
+  /** width = of the card without drawing; scale = of the drawn card (1 = one pixel is one game pixel). */
+  bubble: { dx: -400, dy: -235, width: 540, scale: 1.15, angle: -10 },
 };
-/** "FOUT!" (fout.svg) next to a wrong character, on the side towards the middle of the screen. */
+/** The "FOUT!" label next to a wrong character, on the side towards the middle of the screen. */
 export const FOUT = { width: 230 };
 /** Hit by one player (the other still has to): a small balloon of that player's colour above the character. */
 export const TEAM_MARK = { width: 70, dx: 40 };
@@ -173,9 +175,9 @@ export const CANNON_SHOT = { control: { x: 1100, y: 250 }, end: { x: GAME_WIDTH 
 export const BOOK = { x: GAME_WIDTH / 2, y: 650, flyWidth: 150, closedWidth: 600 };
 /** What is in the open book: four funny books to read next. */
 export const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, grapjassen!',
-  subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
-  stamp: 'humor',
+  title: TEXTS.komedie.bookPages.title,
+  subtitle: TEXTS.komedie.bookPages.subtitle,
+  stamp: TEXTS.komedie.bookPages.stamp,
   // Wider than the others: the tabs on the right.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2137, fileHeight: 1417 },
   books: recommendations.komedie,

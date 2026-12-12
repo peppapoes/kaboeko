@@ -1,11 +1,12 @@
 import type { GameObjects, Scene } from 'phaser';
 import { RENDER_SCALE } from '../config';
+import { TEXTS } from './texts';
 
 /*
  * Shared bits of interface used on several screens.
  */
 
-const PRESS_TEXT = 'Klik op één van de knoppen';
+const PRESS_TEXT = TEXTS.common.pressButton;
 const PRESS_FONT = 'Andika';
 
 /** The two button icons under the text: blue (player 1) and red (player 2), with a white rim. */

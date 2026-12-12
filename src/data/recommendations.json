@@ -1,8 +1,8 @@
 {
-  "mysterie": [
+  "detective": [
     {
       "key": "dt-rec-sherlock",
-      "file": "assets/minigame-mysterie/recommendations/sherlock-holmes-een-studie-in-rood.jpg",
+      "file": "assets/minigame-detective/recommendations/sherlock-holmes-een-studie-in-rood.jpg",
       "title": "Sherlock Holmes – Een studie in rood",
       "author": "Arthur Conan Doyle",
       "text": "Sherlock Holmes en dokter Watson ontmoeten elkaar voor het eerst, en meteen wacht er een raadselachtige zaak. Wie zit erachter?",
@@ -10,7 +10,7 @@
     },
     {
       "key": "dt-rec-pierre",
-      "file": "assets/minigame-mysterie/recommendations/pierre-de-doolhofdetective.webp",
+      "file": "assets/minigame-detective/recommendations/pierre-de-doolhofdetective.webp",
       "title": "Pierre de doolhofdetective – Op zoek naar de gestolen doolhofsteen",
       "author": "Hiro Kamigaki",
       "text": "De gemene Mr. X heeft de magische doolhofsteen gestolen. Volg Pierre door de gekste doolhoven en help hem de dief te vangen!",
@@ -18,7 +18,7 @@
     },
     {
       "key": "dt-rec-geesten",
-      "file": "assets/minigame-mysterie/recommendations/geesten-in-het-landhuis.png",
+      "file": "assets/minigame-detective/recommendations/geesten-in-het-landhuis.png",
       "title": "Geesten in het landhuis",
       "author": "Lucy Strange & Pam Smy",
       "text": "Een meisje dat geesten ziet, gaat samen met een spookjongen op speurtocht in een griezelig landhuis.",
@@ -26,7 +26,7 @@
     },
     {
       "key": "dt-rec-schoolplein",
-      "file": "assets/minigame-mysterie/recommendations/de-schoolpleindetectieves-en-de-sleutel-van-niets.jpg",
+      "file": "assets/minigame-detective/recommendations/de-schoolpleindetectieves-en-de-sleutel-van-niets.jpg",
       "title": "De schoolpleindetectives en de sleutel van niets",
       "author": "Julie de Graaf",
       "text": "Er is een sleutel gestolen uit het kantoor van de conciërge. Mats, Lisa en Ibi gaan op onderzoek, en die sleutel leidt naar een verborgen schat…",

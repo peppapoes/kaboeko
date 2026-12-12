@@ -7,6 +7,8 @@ import { addHandImage, PlayerPointers } from '../shared/playerPointers';
 import { loadSvgParts } from '../shared/svgParts';
 import { addPressButtonText, preloadPressButtonIcons } from '../shared/ui';
 import { playMusic, preloadMusic } from '../shared/music';
+import { genreNameText, genreSignText, makeSignTexture, type BookName } from '../shared/signText';
+import { TEXTS } from '../shared/texts';
 
 /*
  * Main menu.
@@ -58,6 +60,9 @@ const HOVER_COOLDOWN = 700;
 
 interface Genre {
   key: string;
+  /** Which book, and the name on its label. */
+  book: BookName;
+  label: string;
   file: string;
   /** Scene to start, or undefined when the game for this genre doesn't exist yet. */
   scene?: string;
@@ -71,9 +76,11 @@ interface Genre {
   svgBookY: number;
 }
 
-const genre = (name: string, scene: string, svgStringX: number, svgHoleY: number, svgBookX: number, svgBookY: number): Genre => ({
-  key: `menu-genre-${name}`,
-  file: `${GENRE_PATH}${name}-boek.svg`,
+const genre = (book: BookName, label: string, scene: string, svgStringX: number, svgHoleY: number, svgBookX: number, svgBookY: number): Genre => ({
+  key: `menu-genre-${book}`,
+  book,
+  label,
+  file: `${GENRE_PATH}${book}-boek.svg`,
   scene,
   x: 0,
   holeY: 0,
@@ -98,11 +105,11 @@ const GENRE_SLOTS = [
 
 /** The books. The numbers are measured in each SVG (SVG pixels): string, eyelet, book center. */
 const GENRES: Genre[] = [
-  genre('humor', 'KomedieScene', 193.5, 1050, 215, 1185),
-  genre('geschiedenis', 'GeschiedenisScene', 244.5, 1033, 219, 1170),
-  genre('avontuur', 'AdventureScene', 233.5, 1040, 213, 1180),
-  genre('detective', 'DetectiveScene', 200.5, 1007, 217, 1185),
-  genre('fantasie', 'FantasyScene', 251.5, 1015, 226, 1175),
+  genre('humor', TEXTS.komedie.genreName, 'KomedieScene', 193.5, 1050, 215, 1185),
+  genre('geschiedenis', TEXTS.geschiedenis.genreName, 'GeschiedenisScene', 244.5, 1033, 219, 1170),
+  genre('avontuur', TEXTS.avontuur.genreName, 'AdventureScene', 233.5, 1040, 213, 1180),
+  genre('detective', TEXTS.detective.genreName, 'DetectiveScene', 200.5, 1007, 217, 1185),
+  genre('fantasie', TEXTS.fantasie.genreName, 'FantasyScene', 251.5, 1015, 226, 1175),
 ];
 
 /** Screen y of the top of a book's SVG (the top of its string, above the screen). */
@@ -159,8 +166,9 @@ export class MenuScene extends Scene {
     svg('menu-paper-bottom', 'paper-bottom.svg', { width: 3840, height: Math.round((3840 * 138) / 2160) });
     svg('menu-book', 'book.svg', { scale: RENDER_SCALE });
     svg('menu-ribbon', 'lint.svg', { scale: RENDER_SCALE });
-    svg('menu-genre-sign', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
-    GENRES.forEach((genre) => svg(genre.key, genre.file, { scale: RENDER_SCALE }));
+    svg('menu-genre-sign-blank', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
+    // The books without their name: the name is added later (see signText.ts).
+    GENRES.forEach((genre) => svg(`${genre.key}-blank`, genre.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
     preloadPressButtonIcons(this);
@@ -362,7 +370,7 @@ export class MenuScene extends Scene {
 
     placed.forEach((genre, i) => {
       // Origin at the top of the string (above the screen), so the book swings from there.
-      const image = this.add.image(0, 0, genre.key).setDepth(DEPTH.content);
+      const image = this.add.image(0, 0, `${genre.key}-blank`).setDepth(DEPTH.content);
       const svgWidth = image.width / RENDER_SCALE;
       image
         .setOrigin(genre.svgStringX / svgWidth, 0)
@@ -381,10 +389,14 @@ export class MenuScene extends Scene {
         .on('pointerout', () => this.hoverBook(image, genre, false))
         .on('pointerup', (pointer: Input.Pointer) => this.clickBook(genre, image, pointer.id === 99 ? 1 : 2));
       this.genreBooks.push(image);
+      // The label gets its name (the book is still invisible then).
+      void makeSignTexture(this, genre.key, `${genre.key}-blank`, genreNameText(genre.book, genre.label)).then(() => {
+        if (image.active) image.setTexture(genre.key);
+      });
     });
 
     const sign = this.add
-      .image(GENRE_SIGN.x * DESIGN, GENRE_SIGN.topY * DESIGN, 'menu-genre-sign')
+      .image(GENRE_SIGN.x * DESIGN, GENRE_SIGN.topY * DESIGN, 'menu-genre-sign-blank')
       .setOrigin(0.5, 0)
       .setScale(DESIGN / RENDER_SCALE)
       .setRotation(0.03)
@@ -393,6 +405,10 @@ export class MenuScene extends Scene {
     sign.y -= 500;
     this.tweens.add({ targets: sign, y: GENRE_SIGN.topY * DESIGN, delay: 400, duration: 900, ease: 'Cubic.Out' });
     this.genreSign = sign;
+    // The sign gets its text (it is still above the screen then).
+    void makeSignTexture(this, 'menu-genre-sign', 'menu-genre-sign-blank', genreSignText(TEXTS.menu.genreSign)).then(() => {
+      if (sign.active) sign.setTexture('menu-genre-sign');
+    });
 
     this.time.delayedCall(700, () => {
       this.state = 'genres';

@@ -41,6 +41,10 @@ import {
 } from './detectiveConfig';
 import { CAUGHT_SOUND, SOUND, SPARKLE_FADE, SPARKLE_LENGTH } from './detectiveSounds';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, notebookRowText, notebookTipText, notebookTitleText, type SignLine } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
+import { makeTutorialCard } from '../../shared/tutorialCard';
 
 /*
  * Minigame "detective".
@@ -111,6 +115,8 @@ export class DetectiveScene extends Scene {
       at: TITLE_BIG,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
+      // The signs get their text.
+      prepare: () => this.makeSigns(),
       props: [
         {
           key: 'dt-net',
@@ -194,9 +200,8 @@ export class DetectiveScene extends Scene {
     this.load.image('dt-background', PATH + 'background/background.png');
     this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
-    this.load.image('dt-label-p1', 'assets/general/player1.png');
-    this.load.image('dt-label-p2', 'assets/general/player2.png');
-    this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     const P = PRACTICE;
     for (const [key, file] of [
       [P.door.key, P.door.file],
@@ -221,21 +226,35 @@ export class DetectiveScene extends Scene {
     BOOKCASES.forEach((c) => svg(c.key, c.file));
     CLUES.forEach((c) => {
       svg(c.key, c.file);
-      svg(c.tipKey, c.tipFile);
+      svg(`${c.tipKey}-blank`, c.tipFile);
     });
     SUSPECTS.forEach((c) => svg(c.key, c.file));
-    svg(NOTEBOOK.key, NOTEBOOK.file);
-    svg(SUSPECT_SIGN.key, SUSPECT_SIGN.file);
-    Object.values(SEARCH_CARDS).forEach((c) => svg(c.key, c.file));
-    svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
-    svg(ACCUSE_SIGN.key, ACCUSE_SIGN.file);
-    svg('dt-fout', 'signs/fout.svg');
-    svg(ENDING.sign.key, ENDING.sign.file);
-    SUSPECTS.forEach((c) => c.quote && svg(quoteKey(c.key), c.quote));
+    svg(`${NOTEBOOK.key}-blank`, NOTEBOOK.file);
+    svg(`${SUSPECT_SIGN.key}-blank`, SUSPECT_SIGN.file);
+    svg(`${NOTEBOOK_ROW.key}-blank`, NOTEBOOK_ROW.file);
+    svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
+    svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
     // The stolen book (the same as in the menu).
     this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
     // The open book at the end, with the recommendations.
     preloadBookPages(this, BOOK_PAGES);
+  }
+
+  /** The wooden signs, the notebook and the quote cards are drawn without text (see signText.ts). */
+  private makeSigns() {
+    const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
+    const T = TEXTS.detective;
+    return Promise.all([
+      ...Object.values(SEARCH_CARDS).map((c) => makeTutorialCard(this, c.key, c.card, T.cards[c.card])),
+      make(INTRO_SIGN.key, introSignText(T.introSign, { x: 390, y: 376 })),
+      make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
+      make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),
+      make(ENDING.sign.key, solvedSignText(T.solvedSign)),
+      make(NOTEBOOK.key, notebookTitleText(T.notebook.title)),
+      make(NOTEBOOK_ROW.key, notebookRowText(T.notebook.clues)),
+      ...CLUES.map((c) => make(c.tipKey, notebookTipText(c.id, T.notebook.clues[c.id]))),
+      ...SUSPECTS.map((c) => (c.quote ? makeQuoteCard(this, quoteKey(c.key), T.quoteCards[c.quote]) : undefined)),
+    ]);
   }
 
   create() {
@@ -411,8 +430,8 @@ export class DetectiveScene extends Scene {
     this.glassTool.setScale(GLASS_TOOL.width / this.glassTool.width);
     this.netTool = this.add.image(0, 0, 'dt-net').setOrigin(NET_TOOL.originX, NET_TOOL.originY).setDepth(DEPTH.cursorTool);
     this.netTool.setScale(NET_TOOL.width / this.netTool.width);
-    this.glassLabel = addPlayerLabel(this, 'dt-label-p1').setDepth(DEPTH.cursorTool);
-    this.netLabel = addPlayerLabel(this, 'dt-label-p2').setDepth(DEPTH.cursorTool);
+    this.glassLabel = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.cursorTool);
+    this.netLabel = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.cursorTool);
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.glassTool, this.netTool, this.glassLabel, this.netLabel);
 
@@ -610,27 +629,20 @@ export class DetectiveScene extends Scene {
   private addNotebook() {
     const image = this.add.image(0, 0, NOTEBOOK.key);
     image.setScale(NOTEBOOK.width / image.width);
-    // Cover the "0/3" in the drawing and write the real count there.
+    // The count of found clues, in the same handwriting as the rest of the notebook.
     const c = NOTEBOOK.counter;
-    const cover = this.add.rectangle(
-      (c.x - 0.5) * NOTEBOOK.width,
-      (c.y - 0.5) * NOTEBOOK.height,
-      c.width * NOTEBOOK.width,
-      c.height * NOTEBOOK.height,
-      NOTEBOOK.paper,
-    );
     this.notebookCount = this.add
-      .text(cover.x, cover.y, '0/3', {
-        fontFamily: 'Georgia, serif',
-        fontStyle: 'italic',
-        fontSize: '28px',
-        color: '#111111',
+      .text((c.x - 0.5) * NOTEBOOK.width, (c.y - 0.5) * NOTEBOOK.height, '0/3', {
+        fontFamily: '"Marck Script"',
+        fontSize: `${c.size}px`,
+        color: '#03131E',
         resolution: RENDER_SCALE * 2,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setAngle(c.angle);
     const { x, y, scale, angle } = NOTEBOOK.corner;
     this.notebook = this.add
-      .container(x, y + 400, [image, cover, this.notebookCount])
+      .container(x, y + 400, [image, this.notebookCount])
       .setScale(scale)
       .setAngle(angle)
       .setDepth(DEPTH.notebook);
@@ -1003,14 +1015,14 @@ export class DetectiveScene extends Scene {
     const height = image.displayHeight;
     const top = image.y - height;
 
-    const fout = this.add.image(image.x + WRONG.foutX * height, top + WRONG.foutY * height, 'dt-fout').setDepth(DEPTH.message);
+    const fout = this.add.image(image.x + WRONG.foutX * height, top + WRONG.foutY * height, 'label-fout-detective').setDepth(DEPTH.message);
     fout.setScale(WRONG.foutWidth / fout.width).setAngle(6);
     popIn(this, fout);
     this.wrongObjects.push(fout);
 
     if (suspect.def.quote) {
       const quote = this.add.image(0, top + WRONG.quoteY * height, quoteKey(suspect.def.key)).setDepth(DEPTH.message);
-      quote.setScale(WRONG.quoteWidth / quote.width);
+      quote.setScale(WRONG.quoteScale / RENDER_SCALE);
       // Keep it on the screen.
       quote.setX(PMath.Clamp(image.x, quote.displayWidth / 2 + 20, GAME_WIDTH - quote.displayWidth / 2 - 20));
       popIn(this, quote, { delay: 150 });
@@ -1070,7 +1082,7 @@ export class DetectiveScene extends Scene {
     });
     if (thief.def.quote) {
       const quote = this.add.image(e.quote.x, e.quote.y, quoteKey(thief.def.key)).setDepth(DEPTH.message);
-      quote.setScale(e.quote.width / quote.width);
+      quote.setScale(e.quote.scale / RENDER_SCALE);
       popIn(this, quote, { delay: 1100 });
     }
 

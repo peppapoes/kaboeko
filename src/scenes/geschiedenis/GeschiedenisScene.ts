@@ -35,6 +35,8 @@ import {
   HINT_CARD_X,
   type FindDef,
   FINDS,
+  QUOTE_LOOKS,
+  QUOTE_SCALE,
   BOOK,
   BOOK_PAGES,
   SPARKLES,
@@ -55,6 +57,10 @@ import { addEndButton, preloadBookPages, showBookPages } from '../../shared/book
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
+import { makeTutorialCard } from '../../shared/tutorialCard';
 
 /*
  * Minigame "geschiedenis".
@@ -142,6 +148,8 @@ export class GeschiedenisScene extends Scene {
       textKey: 'gs-title',
       at: TITLE,
       letterDepth: DEPTH.card,
+      // The sign of the intro and the quote cards get their text.
+      prepare: () => this.makeSigns(),
       props: [
         {
           create: () => (this.introBrush = this.add.image(0, 0, 'gs-brush')),
@@ -216,18 +224,14 @@ export class GeschiedenisScene extends Scene {
     preloadBookPages(this, BOOK_PAGES);
     image('gs-trowel', 'controllers/trowel.png');
     image('gs-brush', 'controllers/brush.png');
-    this.load.image('gs-player1', 'assets/general/player1.png');
-    this.load.image('gs-player2', 'assets/general/player2.png');
     this.load.image('gs-back', 'assets/general/back-button.png');
     preloadGameSounds(this, SOUND, PATH);
     image('gs-dust1', 'effects/dust1.png');
     image('gs-dust2', 'effects/dust2.png');
     image('gs-dust3', 'effects/dust3.png');
-    // Quotes (shown when a find is clean) and the "GEFOPT!" label.
-    for (const find of FINDS) {
-      if (find.quote) this.load.svg(quoteKey(find), PATH + find.quote.file, { scale: RENDER_SCALE });
-    }
-    this.load.svg('gs-gefopt', PATH + 'effects/gefopt.svg', { scale: RENDER_SCALE });
+    // The figures on two of the quote cards, and the "GEFOPT!" label.
+    image('gs-figure-asterix', 'quotes/figure-asterix.png');
+    image('gs-figure-stilton', 'quotes/figure-stilton.png');
     this.load.svg('gs-star', PATH + 'effects/star.svg', { scale: RENDER_SCALE });
     // Loaded as text: it is split into one image per letter (see svgParts.ts).
     this.load.text('gs-title', PATH + 'background/geschiedenis.svg');
@@ -238,11 +242,24 @@ export class GeschiedenisScene extends Scene {
     // SVGs are turned into an image when loading (max 4096 px for GPU support).
     this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
     this.load.svg('gs-sandbox', PATH + 'background/sandbox.svg', { width: 3840, height: 2110 });
-    this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
     preloadTutorial(this);
-    Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
+  }
+
+  /** The sign and the quote cards are drawn without text (see signText.ts). */
+  private makeSigns() {
+    const key = INTRO_SIGN.key;
+    return Promise.all([
+      ...Object.values(CARDS).map((c) => makeTutorialCard(this, c.key, c.card, TEXTS.geschiedenis.cards[c.card])),
+      makeSignTexture(this, key, `${key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
+      ...FINDS.map((find) => {
+        const card = find.quote?.card;
+        return card ? makeQuoteCard(this, quoteKey(find), TEXTS.geschiedenis.quoteCards[card], QUOTE_LOOKS[card]) : undefined;
+      }),
+    ]);
   }
 
   create() {
@@ -287,8 +304,8 @@ export class GeschiedenisScene extends Scene {
       .setAlpha(0);
 
     // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
-    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'gs-player1', 285, 45);
-    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'gs-player2', 260, -228);
+    this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'label-p1', 285, 45);
+    this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'label-p2', 260, -228);
     // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.trowel, this.brush);
     this.setTool('none');
@@ -961,7 +978,7 @@ export class GeschiedenisScene extends Scene {
     const quote = this.add
       .image(find.container.x + q.x, find.container.y + q.y, quoteKey(find.def))
       .setDepth(DEPTH.quote);
-    quote.setScale(q.width / quote.width).setAngle(-2);
+    quote.setScale(QUOTE_SCALE / RENDER_SCALE).setAngle(-2);
     popIn(this, quote);
     this.quote = quote;
   }
@@ -1020,7 +1037,7 @@ export class GeschiedenisScene extends Scene {
   private addGefopt(container: GameObjects.Container): GameObjects.Image {
     const side = container.x > GAME_WIDTH / 2 ? -1 : 1;
     const label = this.add
-      .image(container.x + side * BURIED_SIZE * 0.35, container.y - BURIED_SIZE * 0.3, 'gs-gefopt')
+      .image(container.x + side * BURIED_SIZE * 0.35, container.y - BURIED_SIZE * 0.3, 'label-gefopt')
       .setDepth(DEPTH.buried + 1)
       .setAngle(-side * 6);
     label.setScale(GEFOPT.width / label.width);

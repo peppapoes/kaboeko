@@ -5,7 +5,6 @@
  * Paths are inside public/assets/minigame-komedie/ (characters/, signs/, quotes/).
  *  - image:     the character itself (sticker style).
  *  - sign:      wooden sign at the top: "Wie zegt deze quote?" + the quote, WITHOUT the name.
- *  - quoteCard: the big speech bubble shown after a hit: the quote WITH the name.
  *  - audio:     optional sound file (e.g. 'lambik.mp3'), played after a hit.
  *  - audioPart: optional, only play this part of the sound: from start to end (seconds in the file).
  *  - audioVolume: optional, how loud (1 = the file itself, more = louder; for a quiet recording).
@@ -34,7 +33,6 @@ export interface ComedyCharacter {
   quote: string;
   image: string;
   sign: string;
-  quoteCard: string;
   audio?: string;
   audioPart?: { start: number; end: number };
   audioVolume?: number;
@@ -52,7 +50,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'MILJAAR!!!',
     image: 'characters/lambik.svg',
     sign: 'signs/sign-lambik.svg',
-    quoteCard: 'quotes/quote-lambik.svg',
     audio: 'sounds/miljaar-lambik.mp3',
     audioVolume: 3.64,
     audioPart: { start: 0.15, end: 1.1 },
@@ -67,7 +64,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'Zoo wee mama!!',
     image: 'characters/theo.svg',
     sign: 'signs/sign-theo.svg',
-    quoteCard: 'quotes/quote-theo.svg',
     audio: 'sounds/zoo-wee-mama.mp3',
     audioPart: { start: 0.85, end: 2.6 },
     audioVolume: 1.25,
@@ -82,7 +78,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'Tra-la-laaaaa!',
     image: 'characters/kapitein-onderbroek.svg',
     sign: 'signs/sign-kapitein.svg',
-    quoteCard: 'quotes/quote-kapitein.svg',
     audio: 'sounds/captain-underpants-tra-la-laaa-voice-line-made-with-Voicemod.mp3',
     // After 2.2 s only noise is left.
     audioPart: { start: 0, end: 2.25 },
@@ -98,7 +93,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'Ma stooobbe...',
     image: 'characters/timon.svg',
     sign: 'signs/sign-timon.svg',
-    quoteCard: 'quotes/quote-timon.svg',
     audio: 'sounds/MaStobbe-timonVerbeeck.mp3',
     audioVolume: 1.21,
     movement: 'swing',
@@ -113,7 +107,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'Tjolahopp, tjolahej, tjolahoppsansa!',
     image: 'characters/pippi.svg',
     sign: 'signs/sign-pippi.svg',
-    quoteCard: 'quotes/quote-pippi.svg',
     // (bounce = the podium, which Lambik already uses: pick another movement if both play.)
     movement: 'walkFall',
     height: 300,
@@ -126,7 +119,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     quote: 'Miauw!',
     image: 'characters/dikkiedik.svg',
     sign: 'signs/sign-dikkiedik.svg',
-    quoteCard: 'quotes/quote-dikkiedik.svg',
     movement: 'walk',
     height: 200,
     enabled: false,

@@ -2,6 +2,8 @@ import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { dropIn, popIn, riseIn } from './puppet';
 import { playSound } from './sounds';
+import { TEXTS } from './texts';
+import { makeLabels } from './labels';
 
 /*
  * The mini tutorial screen that the minigames share:
@@ -31,7 +33,7 @@ export interface StepContent {
 }
 
 /** Shown when a player finished their steps. */
-export const STEP_DONE: StepContent = { number: '✓', text: 'Goed zo!' };
+export const STEP_DONE: StepContent = { number: '✓', text: TEXTS.common.stepDone };
 
 /** The text colour of the headings and steps, and the colour of each player. */
 export const TUTORIAL_TEXT_COLOR = '#0b2a4a';
@@ -72,6 +74,8 @@ const iconKey = (icon: StepIcon, player: Player) => `tut-icon-${icon}-${player}`
 
 /** Load what the tutorial screen needs. */
 export function preloadTutorial(scene: Scene) {
+  // The "speler" pills and the other small labels, for the tutorial and the game.
+  makeLabels(scene);
   const svg = (key: string, file: string) => scene.load.svg(key, PATH + file, { scale: RENDER_SCALE });
   svg('tut-step-pill', 'white-pill.svg');
   svg('tut-step-stick', 'wooden-stick.svg');
@@ -86,8 +90,6 @@ export function preloadTutorial(scene: Scene) {
   svg(iconKey('move', 2), 'move-speler2.svg');
   svg(iconKey('circle', 1), 'circle-speler1.svg');
   svg(iconKey('draw', 2), 'draw-speler2.svg');
-  scene.load.image('tut-label-1', 'assets/general/player1.png');
-  scene.load.image('tut-label-2', 'assets/general/player2.png');
 }
 
 /** Start loading the font, so the texts are ready in time. */
@@ -108,7 +110,7 @@ export function addSplitBackdrop(scene: Scene, depth: number): GameObjects.Graph
 
 /** The "speler" label with a heading under it, at the top of the player's half. Drops in. */
 export function addTutorialHeader(scene: Scene, player: Player, heading: string, depth: number, delay = 0) {
-  const label = scene.add.image(0, HEADER.labelY, `tut-label-${player}`);
+  const label = scene.add.image(0, HEADER.labelY, `label-p${player}`);
   label.setScale(HEADER.labelWidth / label.width);
   const text = scene.add
     .text(0, HEADER.headingY, heading, {
