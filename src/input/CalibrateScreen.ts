@@ -45,7 +45,7 @@ const ART = {
   holder: { x: -183.5, y: 15, width: 365, height: 195 },
 };
 
-const TEXT = { waiting: 'Wachten...', done: 'Klaar!' };
+const TEXT = TEXTS.calibrate;
 
 const STYLE = `
   .kc {
@@ -180,7 +180,7 @@ export class CalibrateScreen {
         ${img('', `${ASSETS}holder.svg`, ART.holder)}
       </div>
       <div class="kc-check" style="background:${player.color}">${CHECK_SVG}</div>
-      <div class="kc-pill" style="background:${player.color}">Speler ${player.n}</div>
+      <div class="kc-pill" style="background:${player.color}">${TEXTS.common.player} ${player.n}</div>
       <div class="kc-status">${TEXT.waiting}</div>
     `;
     this.circles.push({

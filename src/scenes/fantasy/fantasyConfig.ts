@@ -1,6 +1,7 @@
 import { GAME_WIDTH } from '../../config';
 import recommendations from '../../data/recommendations.json';
 import type { BookPages } from '../../shared/bookRecommendations';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * All the numbers and texts of the fantasie minigame in one place: where things are, how big they
@@ -57,9 +58,9 @@ export const BOOK = {
 };
 /** What is in the open book: four fantasy books to read next (see bookRecommendations.ts). */
 export const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, tovenaars!',
-  subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
-  stamp: 'fantasie',
+  title: TEXTS.fantasie.bookPages.title,
+  subtitle: TEXTS.fantasie.bookPages.subtitle,
+  stamp: TEXTS.fantasie.bookPages.stamp,
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1465 },
   books: recommendations.fantasie,
 };
@@ -165,12 +166,11 @@ export const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
 export const SPELL_COLOR = PLAYER_COLOR.p2;
 /**
  * Above the spell's movement, a quote card (like in geschiedenis) shows the
- * spell's words and where they come from. The card is the geschiedenis quote
- * without its text (quote.svg); the text is added here. Positions in SVG pixels.
+ * spell's words and where they come from. It is the same card as everywhere
+ * (shared/quoteCard.ts); the text is added by the scene. Positions in SVG pixels.
  */
 export const QUOTE = {
   key: 'fantasy-quote',
-  file: 'quotes/quote.svg',
   svgWidth: 782,
   svgHeight: 358,
   /** Width on screen. */
@@ -180,7 +180,7 @@ export const QUOTE = {
   overlap: 55,
   /** The paper in the drawing is turned this much (degrees): the text turns with it. */
   angle: -7.3,
-  text: { x: 392, y: 175 },
+  text: { x: 392, y: 179 },
 };
 /** Expecto Patronum: the deer (size = width on screen, alpha = how see-through, runTime = ms to reach the witch). */
 export const PATRONUS = { size: 260, alpha: 0.85, runTime: 1100 };

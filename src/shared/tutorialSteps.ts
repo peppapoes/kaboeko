@@ -2,6 +2,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { dropIn, popIn, riseIn } from './puppet';
 import { playSound } from './sounds';
+import { TEXTS } from './texts';
 
 /*
  * The mini tutorial screen that the minigames share:
@@ -31,7 +32,7 @@ export interface StepContent {
 }
 
 /** Shown when a player finished their steps. */
-export const STEP_DONE: StepContent = { number: '✓', text: 'Goed zo!' };
+export const STEP_DONE: StepContent = { number: '✓', text: TEXTS.common.stepDone };
 
 /** The text colour of the headings and steps, and the colour of each player. */
 export const TUTORIAL_TEXT_COLOR = '#0b2a4a';

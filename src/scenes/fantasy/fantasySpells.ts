@@ -6,6 +6,8 @@
  * row of dots; the wand has to pass the dots in order, from start to end.
  */
 
+import { TEXTS } from '../../shared/texts';
+
 export interface Point {
   x: number;
   y: number;
@@ -54,10 +56,16 @@ function wave(waves: number, height: number, steps: number): Point[] {
   return points;
 }
 
+/** The words of a spell and where it comes from: change them in texts.ts. */
+function words({ quote, source }: { quote: string[]; source: string }) {
+  return { name: quote.join('\n'), source };
+}
+
+const CARDS = TEXTS.fantasie.quoteCards;
+
 export const SPELLS: SpellDef[] = [
   {
-    name: 'Expelliarmus',
-    source: 'Harry Potter',
+    ...words(CARDS.expelliarmus),
     effect: 'star',
     // A lightning bolt from top to bottom.
     shape: [
@@ -68,16 +76,14 @@ export const SPELLS: SpellDef[] = [
     ],
   },
   {
-    name: 'Expecto Patronum',
-    source: 'Harry Potter',
+    ...words(CARDS.expectoPatronum),
     effect: 'deer',
     // A wave, from left to right.
     shape: wave(1.5, 0.45, 30),
   },
   {
     // Percy Jackson's pen that turns into a sword: Anaklusmos ("Riptide"), in the Dutch books "Doemtij".
-    name: 'Anaklusmos\nDoemtij',
-    source: 'Percy Jackson',
+    ...words(CARDS.anaklusmos),
     effect: 'sword',
     // Up and down again (throwing the pen): up on the left, down on the right, so the dots don't overlap.
     shape: [
@@ -87,8 +93,7 @@ export const SPELLS: SpellDef[] = [
     ],
   },
   {
-    name: 'Toverdrank!',
-    source: 'Asterix en Obelix',
+    ...words(CARDS.toverdrank),
     effect: 'potion',
     // Throwing a potion: a big arch from bottom left over the top to bottom right.
     shape: arc(180, 360, 20, 0.85, 0.85).map((p) => ({ x: p.x, y: p.y + 0.4 })),

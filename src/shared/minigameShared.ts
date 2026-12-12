@@ -3,6 +3,7 @@ import { GAME_WIDTH, RENDER_SCALE } from '../config';
 import { stopMusic } from './music';
 import { popIn } from './puppet';
 import { playSound } from './sounds';
+import { TEXTS } from './texts';
 
 /*
  * Things that all the minigames do in the same way, so the code is only written once:
@@ -14,7 +15,7 @@ import { playSound } from './sounds';
 export const TITLE_TIME = 4500;
 
 /** The texts and the timing (ms) of the countdown. */
-const COUNTDOWN = { text: 'Hou je klaar!', numbers: ['3', '2', '1'], go: 'Start!', readyTime: 1300, numberTime: 850 };
+const COUNTDOWN = { text: TEXTS.common.getReady, numbers: ['3', '2', '1'], go: TEXTS.common.go, readyTime: 1300, numberTime: 850 };
 
 /** The shadow under the countdown texts (the same in every game). */
 const COUNTDOWN_SHADOW = 'rgba(3, 49, 78, 0.45)';

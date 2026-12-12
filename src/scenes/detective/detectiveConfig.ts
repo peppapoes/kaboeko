@@ -2,6 +2,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
 import recommendations from '../../data/recommendations.json';
 import type { BookPages } from '../../shared/bookRecommendations';
 import type { Player, StepContent } from '../../shared/tutorialSteps';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * All the numbers and texts of the detective minigame in one place: where things are, how big they
@@ -66,14 +67,14 @@ export const PRACTICE = {
     /** How tall the stickman is on the sign. */
     figureHeight: 125,
   },
-  heading: { 1: 'Zoek de aanwijzingen', 2: 'Vang de verdachten' } as Record<Player, string>,
+  heading: TEXTS.detective.tutorial.heading as Record<Player, string>,
   /** Where the middle of each step pill would like to be. */
   stepX: { 1: 445, 2: 1445 } as Record<Player, number>,
   steps: {
-    search: { number: '1/2', text: 'Zoek de aanwijzing', icon: 'move' },
-    note: { number: '2/2', text: 'Druk op de knop om de aanwijzing te noteren', icon: 'button' },
-    goTo: { number: '1/2', text: 'Ga naar de verdachte', icon: 'move' },
-    catch: { number: '2/2', text: 'Druk op de knop om de verdachte te vangen', icon: 'button' },
+    search: { number: '1/2', text: TEXTS.detective.tutorial.steps.search, icon: 'move' },
+    note: { number: '2/2', text: TEXTS.detective.tutorial.steps.note, icon: 'button' },
+    goTo: { number: '1/2', text: TEXTS.detective.tutorial.steps.goTo, icon: 'move' },
+    catch: { number: '2/2', text: TEXTS.detective.tutorial.steps.catch, icon: 'button' },
   } satisfies Record<string, StepContent>,
   /**
    * When player 1 doesn't find the clue: after `delay` ms it lights up (`blinks` times,
@@ -87,9 +88,9 @@ export const FONT = 'Oswald';
 
 /** What is in the open book at the end: four mystery books to read next (see bookRecommendations.ts). */
 export const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, speurneuzen!',
-  subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
-  stamp: 'mysterie',
+  title: TEXTS.detective.bookPages.title,
+  subtitle: TEXTS.detective.bookPages.subtitle,
+  stamp: TEXTS.detective.bookPages.stamp,
   // Taller than the others: the notes sticking out at the top.
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1508, offsetY: 43 },
   books: recommendations.mysterie,
@@ -149,20 +150,20 @@ export const SUSPECTS: {
   file: string;
   height: number;
   thief?: boolean;
-  quote?: string;
+  quote?: keyof typeof TEXTS.detective.quoteCards;
   clues: Record<ClueId, boolean>;
 }[] = [
-  { key: 'dt-moriarty', file: 'characters/professor-moriarty.svg', height: 568, clues: { footprints: true, cloth: false, moustache: false } },
-  { key: 'dt-wolf', file: 'characters/wolf.svg', height: 490, quote: 'quotes/quote-wolf.svg', clues: { footprints: false, cloth: false, moustache: false } },
-  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'quotes/quote-grondijs.svg', clues: { footprints: true, cloth: true, moustache: true } },
-  { key: 'dt-hook', file: 'characters/kapitein-haak.svg', height: 545, quote: 'quotes/quote-haak.svg', clues: { footprints: true, cloth: false, moustache: true } },
+  { key: 'dt-moriarty', file: 'characters/professor-moriarty.svg', height: 568, quote: 'moriarty', clues: { footprints: true, cloth: false, moustache: false } },
+  { key: 'dt-wolf', file: 'characters/wolf.svg', height: 490, quote: 'wolf', clues: { footprints: false, cloth: false, moustache: false } },
+  { key: 'dt-bowler', file: 'characters/man-bolhoed.svg', height: 545, thief: true, quote: 'grondijs', clues: { footprints: true, cloth: true, moustache: true } },
+  { key: 'dt-hook', file: 'characters/kapitein-haak.svg', height: 545, quote: 'haak', clues: { footprints: true, cloth: false, moustache: true } },
 ];
 
 /**
  * Wrong suspect: "FOUT!" next to his head and his quote over his legs.
  * Positions are fractions of the suspect's height, from his top / center.
  */
-export const WRONG = { foutWidth: 200, foutX: 0.18, foutY: 0.02, quoteWidth: 470, quoteY: 0.72, time: 3000 };
+export const WRONG = { foutWidth: 200, foutX: 0.18, foutY: 0.02, quoteScale: 0.7, quoteY: 0.72, time: 3000 };
 
 /**
  * Accusation with two players: both have to click the same suspect. A player's choice shows as
@@ -174,7 +175,7 @@ export const CHOICE_HAND = { height: 90, dx: 34, aboveHead: 55 };
 /** The end: the thief big on the left with his quote, the "Proficiat!" sign on the right. */
 export const ENDING = {
   thief: { x: 380, y: 1160, height: 930 },
-  quote: { x: 840, y: 280, width: 610 },
+  quote: { x: 840, y: 280, scale: 0.86 },
   sign: { key: 'dt-sign-proficiat', file: 'signs/sign-proficiat.svg', x: 1410, bottomY: GAME_HEIGHT + 60, width: 780 },
   /** Time before the thief drops the book (ms): long enough to read his quote and the sign. */
   bookDelay: 5500,

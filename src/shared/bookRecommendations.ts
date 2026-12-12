@@ -2,6 +2,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
 import { inputManager } from '../input/InputManager';
 import { playSound, preloadSounds } from './sounds';
+import { TEXTS } from './texts';
 
 /*
  * The open book at the end of every minigame: four book recommendations, with
@@ -176,7 +177,7 @@ function addHeader(scene: Scene, pages: BookPages) {
     ring.beginPath().arc(stamp.x, stamp.y, stamp.radius, i * dash, i * dash + dash * 0.5).strokePath();
   }
   const ringText = scene.add
-    .text(stamp.x, stamp.y, 'Jouw\nstempel', {
+    .text(stamp.x, stamp.y, TEXTS.common.stamp, {
       fontFamily: TEXT_FONT,
       fontStyle: '700',
       fontSize: `${stamp.fontSize}px`,
@@ -186,7 +187,7 @@ function addHeader(scene: Scene, pages: BookPages) {
     })
     .setOrigin(0.5)
     .setAngle(-10);
-  const findText = scene.add.text(stampText.x, stampText.y, `Zoek deze boeken op\nBoektopia en krijg jouw\n${pages.stamp}-stempel!`, {
+  const findText = scene.add.text(stampText.x, stampText.y, TEXTS.common.findBooks(pages.stamp), {
     fontFamily: TEXT_FONT,
     fontStyle: '700',
     fontSize: `${stampText.fontSize}px`,
@@ -270,7 +271,7 @@ const BOOK_IDLE_MOVE = 30;
  * a red pill with a white rim, like the "speler" labels. x/y = its middle.
  */
 const END_BUTTON = {
-  text: 'Terug naar start',
+  text: TEXTS.common.backToStart,
   x: GAME_WIDTH / 2 + 520,
   y: 1190,
   height: 84,

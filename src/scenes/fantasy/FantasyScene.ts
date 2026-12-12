@@ -57,6 +57,7 @@ import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } f
 import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.
@@ -129,7 +130,15 @@ export class FantasyScene extends Scene {
       letterDepth: DEPTH.card,
       // The sign of the intro gets its text.
       prepare: () =>
-        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.fantasie.introSign, { x: 421, y: 376 })),
+        Promise.all([
+          makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.fantasie.introSign, { x: 421, y: 376 })),
+          // The card above a spell: its words are put on it later (see makeQuoteCard below).
+          makeQuoteCard(this, QUOTE.key, { quote: [], source: '' }, {
+            angle: QUOTE.angle,
+            paper: { width: 735, height: 213 },
+            picture: { width: QUOTE.svgWidth, height: QUOTE.svgHeight },
+          }),
+        ]),
       props: [
         {
           key: 'fantasy-umbrella-open',
@@ -220,7 +229,6 @@ export class FantasyScene extends Scene {
     // The sign without its text: the text is added later (see signText.ts).
     svg(`${INTRO_SIGN.key}-blank`, INTRO_SIGN.file);
     preloadTutorial(this);
-    svg(QUOTE.key, QUOTE.file);
     svg(PATRONUS_KEY, 'spells/hert.svg');
     svg(PEN_SWORD.penKey, 'spells/pen.svg');
     svg(PEN_SWORD.swordKey, 'spells/sword.svg');
@@ -558,7 +566,7 @@ export class FantasyScene extends Scene {
 
     // "Wait": shown while the umbrella is open. Just white text in our font.
     const lock = this.add
-      .text(0, 0, 'Wacht!\nDe paraplu is open', {
+      .text(0, 0, TEXTS.fantasie.wait, {
         fontFamily: TUTORIAL_FONT,
         fontStyle: '700',
         fontSize: '38px',

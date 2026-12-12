@@ -45,6 +45,7 @@ import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedi
 import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture, quoteSignText } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "humor" (called komedie in the code): "Wie zei dat?"
@@ -137,6 +138,10 @@ export class KomedieScene extends Scene {
           this.makePodium(),
           makeSignTexture(this, 'km-sign', 'km-sign-blank', introSignText(TEXTS.komedie.introSign, { x: 350, y: 362 })),
           this.makeQuoteSigns(),
+          ...COMEDY_CHARACTERS.map((def) => {
+            const card = TEXTS.komedie.quoteCards[def.id as keyof typeof TEXTS.komedie.quoteCards];
+            return card ? makeQuoteCard(this, quoteKey(def), card) : undefined;
+          }),
         ]),
       // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
       props: [
@@ -226,7 +231,6 @@ export class KomedieScene extends Scene {
     for (const def of COMEDY_CHARACTERS.filter((c) => c.enabled)) {
       svg(charKey(def), def.image);
       svg(`${signKey(def)}-blank`, def.sign);
-      svg(quoteKey(def), def.quoteCard);
       if (def.audio) this.load.audio(audioKey(def), PATH + def.audio);
     }
 
@@ -818,7 +822,7 @@ export class KomedieScene extends Scene {
   private makeQuoteBubble(def: ComedyCharacter, x: number, y: number): Body {
     if (this.textures.exists(quoteKey(def))) {
       const bubble = this.add.image(x, y, quoteKey(def)).setDepth(DEPTH.bubble).setAngle(-2);
-      return bubble.setScale(SPOTLIGHT.bubble.width / bubble.width);
+      return bubble.setScale(SPOTLIGHT.bubble.scale / RENDER_SCALE);
     }
     const w = SPOTLIGHT.bubble.width;
     const h = 220;

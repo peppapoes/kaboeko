@@ -43,6 +43,7 @@ import { CAUGHT_SOUND, SOUND, SPARKLE_FADE, SPARKLE_LENGTH } from './detectiveSo
 import { preloadTutorial } from '../../shared/tutorialSteps';
 import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, type SignLine } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "detective".
@@ -236,14 +237,13 @@ export class DetectiveScene extends Scene {
     svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
     svg('dt-fout', 'signs/fout.svg');
     svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
-    SUSPECTS.forEach((c) => c.quote && svg(quoteKey(c.key), c.quote));
     // The stolen book (the same as in the menu).
     this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
     // The open book at the end, with the recommendations.
     preloadBookPages(this, BOOK_PAGES);
   }
 
-  /** The wooden signs are drawn without text (see signText.ts). */
+  /** The wooden signs and quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
     const T = TEXTS.detective;
@@ -252,6 +252,7 @@ export class DetectiveScene extends Scene {
       make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
       make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),
       make(ENDING.sign.key, solvedSignText(T.solvedSign)),
+      ...SUSPECTS.map((c) => (c.quote ? makeQuoteCard(this, quoteKey(c.key), T.quoteCards[c.quote]) : undefined)),
     ]);
   }
 
@@ -1027,7 +1028,7 @@ export class DetectiveScene extends Scene {
 
     if (suspect.def.quote) {
       const quote = this.add.image(0, top + WRONG.quoteY * height, quoteKey(suspect.def.key)).setDepth(DEPTH.message);
-      quote.setScale(WRONG.quoteWidth / quote.width);
+      quote.setScale(WRONG.quoteScale / RENDER_SCALE);
       // Keep it on the screen.
       quote.setX(PMath.Clamp(image.x, quote.displayWidth / 2 + 20, GAME_WIDTH - quote.displayWidth / 2 - 20));
       popIn(this, quote, { delay: 150 });
@@ -1087,7 +1088,7 @@ export class DetectiveScene extends Scene {
     });
     if (thief.def.quote) {
       const quote = this.add.image(e.quote.x, e.quote.y, quoteKey(thief.def.key)).setDepth(DEPTH.message);
-      quote.setScale(e.quote.width / quote.width);
+      quote.setScale(e.quote.scale / RENDER_SCALE);
       popIn(this, quote, { delay: 1100 });
     }
 

@@ -35,6 +35,8 @@ import {
   HINT_CARD_X,
   type FindDef,
   FINDS,
+  QUOTE_LOOKS,
+  QUOTE_SCALE,
   BOOK,
   BOOK_PAGES,
   SPARKLES,
@@ -57,6 +59,7 @@ import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointer
 import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
  * Minigame "geschiedenis".
@@ -144,9 +147,8 @@ export class GeschiedenisScene extends Scene {
       textKey: 'gs-title',
       at: TITLE,
       letterDepth: DEPTH.card,
-      // The sign of the intro gets its text.
-      prepare: () =>
-        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
+      // The sign of the intro and the quote cards get their text.
+      prepare: () => this.makeSigns(),
       props: [
         {
           create: () => (this.introBrush = this.add.image(0, 0, 'gs-brush')),
@@ -228,10 +230,9 @@ export class GeschiedenisScene extends Scene {
     image('gs-dust1', 'effects/dust1.png');
     image('gs-dust2', 'effects/dust2.png');
     image('gs-dust3', 'effects/dust3.png');
-    // Quotes (shown when a find is clean) and the "GEFOPT!" label.
-    for (const find of FINDS) {
-      if (find.quote) this.load.svg(quoteKey(find), PATH + find.quote.file, { scale: RENDER_SCALE });
-    }
+    // The figures on two of the quote cards, and the "GEFOPT!" label.
+    image('gs-figure-asterix', 'quotes/figure-asterix.png');
+    image('gs-figure-stilton', 'quotes/figure-stilton.png');
     this.load.svg('gs-gefopt', PATH + 'effects/gefopt.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-star', PATH + 'effects/star.svg', { scale: RENDER_SCALE });
     // Loaded as text: it is split into one image per letter (see svgParts.ts).
@@ -249,6 +250,18 @@ export class GeschiedenisScene extends Scene {
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
     preloadTutorial(this);
     Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
+  }
+
+  /** The sign and the quote cards are drawn without text (see signText.ts). */
+  private makeSigns() {
+    const key = INTRO_SIGN.key;
+    return Promise.all([
+      makeSignTexture(this, key, `${key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
+      ...FINDS.map((find) => {
+        const card = find.quote?.card;
+        return card ? makeQuoteCard(this, quoteKey(find), TEXTS.geschiedenis.quoteCards[card], QUOTE_LOOKS[card]) : undefined;
+      }),
+    ]);
   }
 
   create() {
@@ -967,7 +980,7 @@ export class GeschiedenisScene extends Scene {
     const quote = this.add
       .image(find.container.x + q.x, find.container.y + q.y, quoteKey(find.def))
       .setDepth(DEPTH.quote);
-    quote.setScale(q.width / quote.width).setAngle(-2);
+    quote.setScale(QUOTE_SCALE / RENDER_SCALE).setAngle(-2);
     popIn(this, quote);
     this.quote = quote;
   }

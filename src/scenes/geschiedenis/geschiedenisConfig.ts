@@ -2,6 +2,8 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
 import recommendations from '../../data/recommendations.json';
 import type { BookPages } from '../../shared/bookRecommendations';
 import type { StepContent } from '../../shared/tutorialSteps';
+import type { CardLook } from '../../shared/quoteCard';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * All the numbers and texts of the geschiedenis minigame in one place: where things are, how big they
@@ -105,14 +107,14 @@ export const PRACTICE = {
   sand: { width: 350, radius: 175, effort: DIG_EFFORT, barOffsetY: -195 },
   dust: { count: 3, size: 115, radius: 80, effort: 1000, barOffsetY: -195 },
   objectSign: { x: 1705, y: 947, width: 437, angle: -3, hole: { x: 186 / 488, y: 121 / 252 }, coinWidth: 100 },
-  heading: { 1: 'Graaf de schatten op', 2: 'Veeg de schatten af' },
+  heading: TEXTS.geschiedenis.tutorial.heading,
   /** Where the step pills would like to be. */
   stepX: { 1: 443, 2: 1436 },
   steps: {
-    dig: { number: '1/2', text: 'Graaf het zand weg', icon: 'twoWay' },
-    pickUp: { number: '2/2', text: 'Druk op de knop en neem het object vast', icon: 'button' },
-    brush: { number: '1/2', text: 'Veeg het object schoon', icon: 'twoWay' },
-    place: { number: '2/2', text: 'Druk op de knop en leg het op zijn plaats', icon: 'button' },
+    dig: { number: '1/2', text: TEXTS.geschiedenis.tutorial.steps.dig, icon: 'twoWay' },
+    pickUp: { number: '2/2', text: TEXTS.geschiedenis.tutorial.steps.pickUp, icon: 'button' },
+    brush: { number: '1/2', text: TEXTS.geschiedenis.tutorial.steps.brush, icon: 'twoWay' },
+    place: { number: '2/2', text: TEXTS.geschiedenis.tutorial.steps.place, icon: 'button' },
   } satisfies Record<string, StepContent>,
   /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
@@ -127,8 +129,8 @@ export const PRACTICE = {
  * say that too (only the first time: then they know how it goes). `time` = how long it stays (ms).
  */
 export const TURN_MESSAGE = {
-  p1: { text: 'Speler 1, jij start!', y: 510 },
-  p2: { text: 'Speler 2, jouw beurt!', y: 160 },
+  p1: { text: TEXTS.geschiedenis.turns.p1, y: 510 },
+  p2: { text: TEXTS.geschiedenis.turns.p2, y: 160 },
   fontSize: 130,
   time: 2000,
 };
@@ -157,16 +159,27 @@ export interface FindDef {
   sign?: number;
   /**
    * Quote shown when the find is clean. x/y = center of the quote, relative to
-   * the center of the find (game pixels); width = size on screen.
+   * the center of the find (game pixels); card = its text in texts.ts.
    */
-  quote?: { file: string; x: number; y: number; width: number };
+  quote?: { card: keyof typeof TEXTS.geschiedenis.quoteCards; x: number; y: number };
 }
 
+/** How big the quote cards are on screen (1 = one pixel of the card is one game pixel). */
+export const QUOTE_SCALE = 0.84;
+
+/** How each card is turned, and who stands in the corner. */
+export const QUOTE_LOOKS: Record<keyof typeof TEXTS.geschiedenis.quoteCards, CardLook> = {
+  dino: { angle: -7.3 },
+  sarcofaag: { angle: 6.2, figure: { key: 'gs-figure-stilton', x: 27, y: -120, width: 141, height: 141 } },
+  asterix: { angle: 4.4, figure: { key: 'gs-figure-asterix', x: 26, y: -121, width: 108, height: 170 } },
+  koningarthur: { angle: 5.6 },
+};
+
 export const FINDS: FindDef[] = [
-  { key: 'gs-trex', file: 'finds/trex-skull.png', kind: 'real', sign: 0, quote: { file: 'quotes/quote-dino.svg', x: -346, y: -211, width: 664 } },
-  { key: 'gs-sarcofaag', file: 'finds/sarcofaag.png', kind: 'real', sign: 1, quote: { file: 'quotes/quote-sarcofaag.svg', x: -199, y: 412, width: 654 } },
-  { key: 'gs-helmet', file: 'finds/asterix-hat.png', kind: 'real', sign: 2, quote: { file: 'quotes/quote-asterix.svg', x: -150, y: 425, width: 690 } },
-  { key: 'gs-sword', file: 'finds/sword.png', kind: 'real', sign: 3, quote: { file: 'quotes/quote-koningarthur.svg', x: -346, y: 346, width: 657 } },
+  { key: 'gs-trex', file: 'finds/trex-skull.png', kind: 'real', sign: 0, quote: { card: 'dino', x: -346, y: -211 } },
+  { key: 'gs-sarcofaag', file: 'finds/sarcofaag.png', kind: 'real', sign: 1, quote: { card: 'sarcofaag', x: -199, y: 412 } },
+  { key: 'gs-helmet', file: 'finds/asterix-hat.png', kind: 'real', sign: 2, quote: { card: 'asterix', x: -150, y: 425 } },
+  { key: 'gs-sword', file: 'finds/sword.png', kind: 'real', sign: 3, quote: { card: 'koningarthur', x: -346, y: 346 } },
   { key: 'gs-sock', file: 'finds/sock.png', kind: 'fake' },
   { key: 'gs-poop', file: 'finds/poop.png', kind: 'fake' },
 ];
@@ -174,9 +187,9 @@ export const FINDS: FindDef[] = [
 export const BOOK: FindDef = { key: 'gs-book', file: 'background/geschiedenis-boek.svg', kind: 'book' };
 /** What is in the open book at the end: four history books to read next (see bookRecommendations.ts). */
 export const BOOK_PAGES: BookPages = {
-  title: 'Missie geslaagd, tijdreizers!',
-  subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
-  stamp: 'geschiedenis',
+  title: TEXTS.geschiedenis.bookPages.title,
+  subtitle: TEXTS.geschiedenis.bookPages.subtitle,
+  stamp: TEXTS.geschiedenis.bookPages.stamp,
   // Taller than the others: the bookmark hangs further down (2086 x 1545).
   book: { file: `${PATH}background/book-open.svg`, fileWidth: 2086, fileHeight: 1545 },
   books: recommendations.geschiedenis,

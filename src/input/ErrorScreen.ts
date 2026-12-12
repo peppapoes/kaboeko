@@ -6,10 +6,11 @@
  */
 
 /** What the players read, whatever the problem is. */
-const PLAYER_TITLE = 'Sorry, beste lezertjes!';
-const PLAYER_LEAD = 'Er is iets misgelopen. Een medewerker van Boektopia komt er zo dadelijk aan.';
+const PLAYER_TITLE = TEXTS.errorScreen.playerTitle;
+const PLAYER_LEAD = TEXTS.errorScreen.playerLead;
 
 import { UI_ATTRIBUTE } from './ControllerUI';
+import { TEXTS } from '../shared/texts';
 
 export interface Problem {
   /** Same key = same problem (the screen is not rebuilt). */
@@ -173,7 +174,7 @@ export class ErrorScreen {
         </div>
       </div>
       <section class="kb-error-staff">
-        <p class="kb-error-staff-label">Voor de medewerker</p>
+        <p class="kb-error-staff-label">${TEXTS.errorScreen.forStaff}</p>
         <div class="kb-error-staff-head">
           <div class="kb-error-staff-icon">${ICONS[problem.icon]}</div>
           <div>
@@ -183,9 +184,9 @@ export class ErrorScreen {
         </div>
         <ol>${problem.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
         <div class="kb-error-foot">
-          <span class="kb-error-live">Het spel blijft zoeken. Dit scherm verdwijnt vanzelf zodra alles weer werkt.</span>
-          <span>Lukt het niet? Geef deze code aan het Kaboeko-team: <span class="kb-error-code">${problem.code}</span></span>
-          <span class="kb-error-dev">Testen zonder controllers? Druk op Esc.</span>
+          <span class="kb-error-live">${TEXTS.errorScreen.searching}</span>
+          <span>${TEXTS.errorScreen.giveCode} <span class="kb-error-code">${problem.code}</span></span>
+          <span class="kb-error-dev">${TEXTS.errorScreen.testWithout}</span>
         </div>
       </section>`;
     this.card.querySelector('h1')!.textContent = PLAYER_TITLE;
@@ -208,8 +209,8 @@ export class ErrorScreen {
     this.shownKey = undefined;
     this.root.classList.add('solved');
     this.card.querySelector('.kb-error-icon')!.innerHTML = ICONS.check;
-    this.card.querySelector('h1')!.textContent = 'Alles werkt weer!';
-    this.card.querySelector('.kb-error-lead')!.textContent = 'Jullie kunnen verder spelen.';
+    this.card.querySelector('h1')!.textContent = TEXTS.errorScreen.solvedTitle;
+    this.card.querySelector('.kb-error-lead')!.textContent = TEXTS.errorScreen.solvedLead;
     this.hideTimer = window.setTimeout(() => {
       this.root.classList.remove('show');
       then();
