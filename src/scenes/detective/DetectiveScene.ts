@@ -41,6 +41,8 @@ import {
 } from './detectiveConfig';
 import { CAUGHT_SOUND, SOUND, SPARKLE_FADE, SPARKLE_LENGTH } from './detectiveSounds';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * Minigame "detective".
@@ -111,6 +113,9 @@ export class DetectiveScene extends Scene {
       at: TITLE_BIG,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
+      // The sign of the intro gets its text.
+      prepare: () =>
+        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.detective.introSign, { x: 390, y: 376 })),
       props: [
         {
           key: 'dt-net',
@@ -196,7 +201,8 @@ export class DetectiveScene extends Scene {
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
     this.load.image('dt-label-p1', 'assets/general/player1.png');
     this.load.image('dt-label-p2', 'assets/general/player2.png');
-    this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     const P = PRACTICE;
     for (const [key, file] of [
       [P.door.key, P.door.file],

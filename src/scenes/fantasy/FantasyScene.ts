@@ -55,6 +55,8 @@ import { SOUND } from './fantasySounds';
 import { FantasyTutorial, INTRO_SIGN, type TutorialHost, type TutorialOptions } from './fantasyTutorial';
 import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } from './fantasySpells';
 import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * Minigame "fantasie". Works the same way as the geschiedenis game.
@@ -125,6 +127,9 @@ export class FantasyScene extends Scene {
       textKey: 'fantasy-title',
       at: TITLE,
       letterDepth: DEPTH.card,
+      // The sign of the intro gets its text.
+      prepare: () =>
+        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.fantasie.introSign, { x: 421, y: 376 })),
       props: [
         {
           key: 'fantasy-umbrella-open',
@@ -212,7 +217,8 @@ export class FantasyScene extends Scene {
     svg('fantasy-wand', 'controllers/wand.svg');
     svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
     svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
-    svg(INTRO_SIGN.key, INTRO_SIGN.file);
+    // The sign without its text: the text is added later (see signText.ts).
+    svg(`${INTRO_SIGN.key}-blank`, INTRO_SIGN.file);
     preloadTutorial(this);
     svg(QUOTE.key, QUOTE.file);
     svg(PATRONUS_KEY, 'spells/hert.svg');

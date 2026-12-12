@@ -55,6 +55,8 @@ import { addEndButton, preloadBookPages, showBookPages } from '../../shared/book
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * Minigame "geschiedenis".
@@ -142,6 +144,9 @@ export class GeschiedenisScene extends Scene {
       textKey: 'gs-title',
       at: TITLE,
       letterDepth: DEPTH.card,
+      // The sign of the intro gets its text.
+      prepare: () =>
+        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
       props: [
         {
           create: () => (this.introBrush = this.add.image(0, 0, 'gs-brush')),
@@ -238,7 +243,8 @@ export class GeschiedenisScene extends Scene {
     // SVGs are turned into an image when loading (max 4096 px for GPU support).
     this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
     this.load.svg('gs-sandbox', PATH + 'background/sandbox.svg', { width: 3840, height: 2110 });
-    this.load.svg(INTRO_SIGN.key, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
     preloadTutorial(this);

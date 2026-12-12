@@ -43,6 +43,8 @@ import { PlayerPointers } from '../../shared/playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../../shared/puppet';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
 import { preloadTutorial } from '../../shared/tutorialSteps';
+import { introSignText, makeSignTexture } from '../../shared/signText';
+import { TEXTS } from '../../shared/texts';
 
 /*
  * Minigame "humor" (called komedie in the code): "Wie zei dat?"
@@ -128,8 +130,13 @@ export class KomedieScene extends Scene {
       at: TITLE,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      // The blue balloon and the podium are made from other drawings first.
-      prepare: () => Promise.all([this.makeBlueBalloon(), this.makePodium()]),
+      // The blue balloon and the podium are made from other drawings first, and the sign gets its text.
+      prepare: () =>
+        Promise.all([
+          this.makeBlueBalloon(),
+          this.makePodium(),
+          makeSignTexture(this, 'km-sign', 'km-sign-blank', introSignText(TEXTS.komedie.introSign, { x: 350, y: 362 })),
+        ]),
       // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
       props: [
         {
@@ -191,7 +198,8 @@ export class KomedieScene extends Scene {
     this.load.svg('km-balloon', PATH + 'controllers/ballon.svg', { scale: RENDER_SCALE });
     // Also as text: recoloured into the blue balloon of player 1 (see makeBlueBalloon).
     this.load.text('km-balloon-svg', PATH + 'controllers/ballon.svg');
-    this.load.svg('km-sign', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
+    // The sign without its text: the text is added later (see signText.ts).
+    this.load.svg('km-sign-blank', PATH + 'tutorial/sign.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-1', PATH + 'tutorial/target-speler1.svg', { scale: RENDER_SCALE });
     this.load.svg('km-target-2', PATH + 'tutorial/target-speler2.svg', { scale: RENDER_SCALE });
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).
