@@ -2,6 +2,12 @@
  * The texts that are shown in the game.
  */
 export const TEXTS = {
+  calibrate: {
+    sign: ['Leg je controller', 'in de houder'],
+  },
+  menu: {
+    genreSign: ['Kies een genre en druk', 'op de knop om te spelen!'],
+  },
   geschiedenis: {
     introSign: {
       title: 'Word archeoloog!',
@@ -13,11 +19,30 @@ export const TEXTS = {
       title: 'Help! Een boek is gestolen!',
       body: ['Verzamel de aanwijzingen, vang', 'de verdachten en los de zaak op!'],
     },
+    accuseSign: {
+      title: 'Wie is de dief?',
+      body: ['Duid allebei aan wie het boek heeft gestolen.'],
+    },
+    solvedSign: {
+      title: 'Zaak opgelost!',
+      body: ['Meneer Grondijs was de dief! Dankzij jullie', 'speurwerk is het boek weer terecht.'],
+    },
+    suspectsSign: 'Verdachten',
   },
   komedie: {
     introSign: {
       title: 'Wie zei dat?!',
       body: ['Lees de zin en gooi een', 'waterballon naar het personage', 'waarbij de zin hoort.'],
+    },
+    /** The signs above the characters: the question, and per character (see komedieCharacters.ts) the quote. */
+    quoteSign: {
+      question: 'Van wie is deze quote?',
+      quotes: {
+        lambik: 'MILJAAR !!',
+        theo: 'ZOO WEE MAMA !!',
+        kapitein: 'Tra-la-la-laaaa',
+        timon: 'Ma stooobbe',
+      } as Record<string, string>,
     },
   },
   fantasie: {

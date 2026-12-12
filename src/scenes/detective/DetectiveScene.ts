@@ -41,7 +41,7 @@ import {
 } from './detectiveConfig';
 import { CAUGHT_SOUND, SOUND, SPARKLE_FADE, SPARKLE_LENGTH } from './detectiveSounds';
 import { preloadTutorial } from '../../shared/tutorialSteps';
-import { introSignText, makeSignTexture } from '../../shared/signText';
+import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, type SignLine } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 
 /*
@@ -113,9 +113,8 @@ export class DetectiveScene extends Scene {
       at: TITLE_BIG,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      // The sign of the intro gets its text.
-      prepare: () =>
-        makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.detective.introSign, { x: 390, y: 376 })),
+      // The signs get their text.
+      prepare: () => this.makeSigns(),
       props: [
         {
           key: 'dt-net',
@@ -231,17 +230,29 @@ export class DetectiveScene extends Scene {
     });
     SUSPECTS.forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK.key, NOTEBOOK.file);
-    svg(SUSPECT_SIGN.key, SUSPECT_SIGN.file);
+    svg(`${SUSPECT_SIGN.key}-blank`, SUSPECT_SIGN.file);
     Object.values(SEARCH_CARDS).forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
-    svg(ACCUSE_SIGN.key, ACCUSE_SIGN.file);
+    svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
     svg('dt-fout', 'signs/fout.svg');
-    svg(ENDING.sign.key, ENDING.sign.file);
+    svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
     SUSPECTS.forEach((c) => c.quote && svg(quoteKey(c.key), c.quote));
     // The stolen book (the same as in the menu).
     this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
     // The open book at the end, with the recommendations.
     preloadBookPages(this, BOOK_PAGES);
+  }
+
+  /** The wooden signs are drawn without text (see signText.ts). */
+  private makeSigns() {
+    const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
+    const T = TEXTS.detective;
+    return Promise.all([
+      make(INTRO_SIGN.key, introSignText(T.introSign, { x: 390, y: 376 })),
+      make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
+      make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),
+      make(ENDING.sign.key, solvedSignText(T.solvedSign)),
+    ]);
   }
 
   create() {

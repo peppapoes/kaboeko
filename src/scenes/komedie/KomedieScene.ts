@@ -43,7 +43,7 @@ import { PlayerPointers } from '../../shared/playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, slideIn } from '../../shared/puppet';
 import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedieCharacters';
 import { preloadTutorial } from '../../shared/tutorialSteps';
-import { introSignText, makeSignTexture } from '../../shared/signText';
+import { introSignText, makeSignTexture, quoteSignText } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 
 /*
@@ -136,6 +136,7 @@ export class KomedieScene extends Scene {
           this.makeBlueBalloon(),
           this.makePodium(),
           makeSignTexture(this, 'km-sign', 'km-sign-blank', introSignText(TEXTS.komedie.introSign, { x: 350, y: 362 })),
+          this.makeQuoteSigns(),
         ]),
       // The balloons go when the intro starts: in the tutorial the players throw them from below the screen.
       props: [
@@ -224,7 +225,7 @@ export class KomedieScene extends Scene {
     svg('km-fout', 'effects/fout.svg');
     for (const def of COMEDY_CHARACTERS.filter((c) => c.enabled)) {
       svg(charKey(def), def.image);
-      svg(signKey(def), def.sign);
+      svg(`${signKey(def)}-blank`, def.sign);
       svg(quoteKey(def), def.quoteCard);
       if (def.audio) this.load.audio(audioKey(def), PATH + def.audio);
     }
@@ -1296,6 +1297,16 @@ export class KomedieScene extends Scene {
 
 
   /** Player 1's balloon: ballon.svg, recoloured blue. Textures stay between scene visits, so this runs once. */
+  /** The signs above the characters are drawn without text (see signText.ts). */
+  private makeQuoteSigns() {
+    const { question, quotes } = TEXTS.komedie.quoteSign;
+    return Promise.all(
+      COMEDY_CHARACTERS.filter((def) => this.textures.exists(`${signKey(def)}-blank`) && quotes[def.id]).map((def) =>
+        makeSignTexture(this, signKey(def), `${signKey(def)}-blank`, quoteSignText(question, quotes[def.id], 402)),
+      ),
+    );
+  }
+
   private makeBlueBalloon(): Promise<void> {
     const source = this.cache.text.get('km-balloon-svg') as string | undefined;
     if (!source) return Promise.resolve();

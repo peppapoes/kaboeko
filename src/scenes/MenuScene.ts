@@ -7,6 +7,8 @@ import { addHandImage, PlayerPointers } from '../shared/playerPointers';
 import { loadSvgParts } from '../shared/svgParts';
 import { addPressButtonText, preloadPressButtonIcons } from '../shared/ui';
 import { playMusic, preloadMusic } from '../shared/music';
+import { genreSignText, makeSignTexture } from '../shared/signText';
+import { TEXTS } from '../shared/texts';
 
 /*
  * Main menu.
@@ -159,7 +161,7 @@ export class MenuScene extends Scene {
     svg('menu-paper-bottom', 'paper-bottom.svg', { width: 3840, height: Math.round((3840 * 138) / 2160) });
     svg('menu-book', 'book.svg', { scale: RENDER_SCALE });
     svg('menu-ribbon', 'lint.svg', { scale: RENDER_SCALE });
-    svg('menu-genre-sign', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
+    svg('menu-genre-sign-blank', `${GENRE_PATH}bord.svg`, { scale: RENDER_SCALE });
     GENRES.forEach((genre) => svg(genre.key, genre.file, { scale: RENDER_SCALE }));
     // Loaded as text: split into one image per letter (see svgParts.ts). The letters keep their drop shadow.
     this.load.text('menu-title', 'assets/general/kaboeko.svg');
@@ -384,7 +386,7 @@ export class MenuScene extends Scene {
     });
 
     const sign = this.add
-      .image(GENRE_SIGN.x * DESIGN, GENRE_SIGN.topY * DESIGN, 'menu-genre-sign')
+      .image(GENRE_SIGN.x * DESIGN, GENRE_SIGN.topY * DESIGN, 'menu-genre-sign-blank')
       .setOrigin(0.5, 0)
       .setScale(DESIGN / RENDER_SCALE)
       .setRotation(0.03)
@@ -393,6 +395,10 @@ export class MenuScene extends Scene {
     sign.y -= 500;
     this.tweens.add({ targets: sign, y: GENRE_SIGN.topY * DESIGN, delay: 400, duration: 900, ease: 'Cubic.Out' });
     this.genreSign = sign;
+    // The sign gets its text (it is still above the screen then).
+    void makeSignTexture(this, 'menu-genre-sign', 'menu-genre-sign-blank', genreSignText(TEXTS.menu.genreSign)).then(() => {
+      if (sign.active) sign.setTexture('menu-genre-sign');
+    });
 
     this.time.delayedCall(700, () => {
       this.state = 'genres';
