@@ -44,6 +44,7 @@ import { preloadTutorial } from '../../shared/tutorialSteps';
 import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, type SignLine } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
+import { makeTutorialCard } from '../../shared/tutorialCard';
 
 /*
  * Minigame "detective".
@@ -230,7 +231,6 @@ export class DetectiveScene extends Scene {
     SUSPECTS.forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK.key, NOTEBOOK.file);
     svg(`${SUSPECT_SIGN.key}-blank`, SUSPECT_SIGN.file);
-    Object.values(SEARCH_CARDS).forEach((c) => svg(c.key, c.file));
     svg(NOTEBOOK_ROW.key, NOTEBOOK_ROW.file);
     svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
     svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
@@ -245,6 +245,7 @@ export class DetectiveScene extends Scene {
     const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
     const T = TEXTS.detective;
     return Promise.all([
+      ...Object.values(SEARCH_CARDS).map((c) => makeTutorialCard(this, c.key, c.card, T.cards[c.card])),
       make(INTRO_SIGN.key, introSignText(T.introSign, { x: 390, y: 376 })),
       make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
       make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),

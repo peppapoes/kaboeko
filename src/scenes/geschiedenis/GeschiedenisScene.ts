@@ -60,6 +60,7 @@ import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
+import { makeTutorialCard } from '../../shared/tutorialCard';
 
 /*
  * Minigame "geschiedenis".
@@ -246,13 +247,13 @@ export class GeschiedenisScene extends Scene {
     this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
     preloadTutorial(this);
-    Object.values(CARDS).forEach((card) => this.load.svg(card.key, PATH + card.file, { scale: RENDER_SCALE }));
   }
 
   /** The sign and the quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const key = INTRO_SIGN.key;
     return Promise.all([
+      ...Object.values(CARDS).map((c) => makeTutorialCard(this, c.key, c.card, TEXTS.geschiedenis.cards[c.card])),
       makeSignTexture(this, key, `${key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
       ...FINDS.map((find) => {
         const card = find.quote?.card;

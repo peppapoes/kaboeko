@@ -87,10 +87,10 @@ export const CARDS = {
   // Player 1 is on the left, player 2 on the right.
   // lean = how much the drawing itself already leans, in degrees (+ = to the right).
   // The intro cards stand a bit higher (bottomY), like in the design; they are drawn already leaning.
-  introP1: { key: 'gs-card-p1-dig', file: 'tutorial/speler1-stap1.svg', x: 395, scale: 0.885, lean: -5, bottomY: GAME_HEIGHT + 30 },
-  introP2: { key: 'gs-card-p2-brush', file: 'tutorial/speler2-stap1.svg', x: 1525, scale: 0.885, lean: 5, bottomY: GAME_HEIGHT + 30 },
-  pickUp: { key: 'gs-card-p1-pickup', file: 'tutorial/speler1-stap2.svg', x: 673, scale: 0.88, lean: -2.7, bottomY: undefined },
-  place: { key: 'gs-card-p2-place', file: 'tutorial/speler2-stap2.svg', x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
+  introP1: { key: 'gs-card-p1-dig', card: 'dig' as const, x: 395, scale: 0.885, lean: -5, bottomY: GAME_HEIGHT + 30 },
+  introP2: { key: 'gs-card-p2-brush', card: 'brush' as const, x: 1525, scale: 0.885, lean: 5, bottomY: GAME_HEIGHT + 30 },
+  pickUp: { key: 'gs-card-p1-pickup', card: 'pickUp' as const, x: 673, scale: 0.88, lean: -2.7, bottomY: undefined },
+  place: { key: 'gs-card-p2-place', card: 'place' as const, x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
 };
 /** The intro sign hangs from the top (its post goes up off the screen). */
 /** angle: a little tilted (degrees, turning around the top of the post). */

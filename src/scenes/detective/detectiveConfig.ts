@@ -253,8 +253,8 @@ export const NOTEBOOK = {
 
 /** Explanation cards that show once during the search (on a stick, from the bottom). */
 export const SEARCH_CARDS = {
-  p1: { key: 'dt-card-p1-clue', file: 'tutorial/speler1-stap2.svg', x: 300, scale: 0.85 },
-  p2: { key: 'dt-card-p2-catch', file: 'tutorial/speler2-stap2.svg', x: 830, scale: 0.85 },
+  p1: { key: 'dt-card-p1-clue', card: 'clue' as const, x: 300, scale: 0.85 },
+  p2: { key: 'dt-card-p2-catch', card: 'catch' as const, x: 830, scale: 0.85 },
 };
 /** A search card goes away after this long (ms), or when the player does it. */
 export const SEARCH_CARD_TIME = 5000;
