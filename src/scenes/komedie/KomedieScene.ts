@@ -45,6 +45,7 @@ import { COMEDY_CHARACTERS, type ComedyCharacter, type Movement } from './komedi
 import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture, quoteSignText } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
@@ -211,6 +212,7 @@ export class KomedieScene extends Scene {
     // As text: opstapding.svg is cut off at the bottom, so it gets extra room first (see makePodium).
     this.load.text('km-podium-svg', PATH + 'props/opstapding.svg');
     preloadTutorial(this);
+    preloadButtonHint(this);
     // Loaded as text: split into one image per letter (see svgParts.ts).
     this.load.text('km-title', PATH + 'background/humor.svg');
 
@@ -283,6 +285,12 @@ export class KomedieScene extends Scene {
     this.aimLabels = { 1: makeAimLabel(1), 2: makeAimLabel(2) };
 
     this.addBackButton();
+
+    // The button icon at the bottom, only the first time a player aims at a character (see
+    // buttonHint.ts). Only then: everyone throws all the time, and it must not tell who said the quote.
+    for (const player of [1, 2] as const) {
+      new ButtonHint(this, player, () => this.aimsAtCharacter(player), { once: true, delay: 500 });
+    }
 
     this.input.on('pointerup', this.pressButton, this);
     inputManager.on('select', this.onSelect, this);
@@ -756,6 +764,14 @@ export class KomedieScene extends Scene {
   }
 
   /** Does a balloon landing at (x, y) hit this character? */
+  /** Is this player aiming at a character now (while a quote is asked)? Player 1 only with a controller. */
+  private aimsAtCharacter(player: Player) {
+    if (this.state !== 'play' || this.phase !== 'ask') return false;
+    if (player === 1 && inputManager.getMode() !== 'tilt') return false;
+    const { x, y } = this.aimOf(player);
+    return this.actors.some((actor) => this.isHit(actor, x, y));
+  }
+
   private isHit(actor: Actor, x: number, y: number) {
     if (actor.state !== 'free' || !actor.container.visible) return false;
     const b = actor.body.getBounds();

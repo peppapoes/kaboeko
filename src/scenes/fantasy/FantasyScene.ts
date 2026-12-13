@@ -57,6 +57,7 @@ import { placeShape, resample, SPELLS, SpellTrace, type Point, type SpellDef } f
 import { preloadTutorial, TUTORIAL_FONT } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 import { makeQuoteCard } from '../../shared/quoteCard';
 
 /*
@@ -229,6 +230,7 @@ export class FantasyScene extends Scene {
     // The sign without its text: the text is added later (see signText.ts).
     svg(`${INTRO_SIGN.key}-blank`, INTRO_SIGN.file);
     preloadTutorial(this);
+    preloadButtonHint(this);
     svg(PATRONUS_KEY, 'spells/hert.svg');
     svg(PEN_SWORD.penKey, 'spells/pen.svg');
     svg(PEN_SWORD.swordKey, 'spells/sword.svg');
@@ -284,6 +286,10 @@ export class FantasyScene extends Scene {
     this.pointers.show();
 
     this.addBackButton();
+
+    // Player 1's button icon at the bottom while an attack comes and the umbrella is still closed
+    // (see buttonHint.ts). Player 2 draws spells (no clicking), so no icon for player 2.
+    new ButtonHint(this, 1, () => this.state === 'playing' && !!this.attack && !this.isUmbrellaOpen);
 
     this.input.on('pointerup', this.pressButton, this);
     inputManager.on('select', this.onPlayer1Button, this);

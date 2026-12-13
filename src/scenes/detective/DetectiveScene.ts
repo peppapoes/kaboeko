@@ -15,7 +15,6 @@ import {
   TITLE_SVG_CENTER,
   TITLE_BIG,
   TOOL_SPOTS,
-  BOTTOM_Y,
   INTRO_SIGN,
   PRACTICE,
   BOOK_PAGES,
@@ -30,8 +29,6 @@ import {
   WALK,
   SUSPECT_SIGN,
   NOTEBOOK,
-  SEARCH_CARDS,
-  SEARCH_CARD_TIME,
   LINEUP,
   ACCUSE_SIGN,
   NOTEBOOK_ROW,
@@ -44,7 +41,7 @@ import { preloadTutorial } from '../../shared/tutorialSteps';
 import { accuseSignText, introSignText, makeSignTexture, solvedSignText, suspectsSignText, notebookRowText, notebookTipText, notebookTitleText, type SignLine } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
-import { makeTutorialCard } from '../../shared/tutorialCard';
+import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 
 /*
  * Minigame "detective".
@@ -161,9 +158,6 @@ export class DetectiveScene extends Scene {
    * player 2 can go on catching suspects in the meantime.
    */
   private notebookBusy = false;
-  /** Search cards: shown once each; the one that is up now. */
-  private seenSearchCard = { p1: false, p2: false };
-  private searchCard: Partial<Record<'p1' | 'p2', GameObjects.Image>> = {};
   private notebookCount?: GameObjects.Text;
   private foundCount = 0;
   private caughtCount = 0;
@@ -213,6 +207,7 @@ export class DetectiveScene extends Scene {
       this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
     }
     preloadTutorial(this);
+    preloadButtonHint(this);
     // Loaded as text: split into one image per letter (see svgParts.ts).
     this.load.text('dt-title', PATH + 'background/detective.svg');
     // Shared with the geschiedenis game.
@@ -245,7 +240,6 @@ export class DetectiveScene extends Scene {
     const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
     const T = TEXTS.detective;
     return Promise.all([
-      ...Object.values(SEARCH_CARDS).map((c) => makeTutorialCard(this, c.key, c.card, T.cards[c.card])),
       make(INTRO_SIGN.key, introSignText(T.introSign, { x: 390, y: 376 })),
       make(SUSPECT_SIGN.key, suspectsSignText(T.suspectsSign)),
       make(ACCUSE_SIGN.key, accuseSignText(T.accuseSign)),
@@ -292,8 +286,6 @@ export class DetectiveScene extends Scene {
     this.choiceHands = {};
     this.hoverClue = undefined;
     this.notebookBusy = false;
-    this.seenSearchCard = { p1: false, p2: false };
-    this.searchCard = {};
 
     this.add.image(0, 0, 'dt-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
 
@@ -304,6 +296,12 @@ export class DetectiveScene extends Scene {
     inputManager.setSplit(this);
 
     this.addBackButton();
+
+    // The button icon at the bottom when a player can click something (see buttonHint.ts):
+    // player 1 on a clue, player 2 with the net on a suspect. (Not when choosing the thief.)
+    // Player 1's icon goes right of the notebook (in the bottom left corner).
+    new ButtonHint(this, 1, () => this.state === 'search' && !!this.hoverClue && !this.notebookBusy, { x: 760 });
+    new ButtonHint(this, 2, () => this.state === 'search' && this.canCatch(this.netPoint()));
 
     this.input.on('pointerup', this.pressButton, this);
     // Clicks with player and position (net throws), from the input manager.
@@ -542,9 +540,6 @@ export class DetectiveScene extends Scene {
       if (distance <= CLUE_HOVER.distance && !under) under = clue;
     }
     if (under === this.hoverClue) return;
-    if (under) {
-      this.showSearchCard('p1');
-    }
     for (const clue of [this.hoverClue, under]) {
       if (!clue || clue.found) continue;
       const base = clue.image.getData('scale') as number;
@@ -560,8 +555,6 @@ export class DetectiveScene extends Scene {
     this.hoverClue = undefined;
     this.foundCount++;
     this.notebookBusy = true;
-
-    this.hideSearchCard('p1');
 
     // The notebook comes up in its corner, to the next empty line.
     const notebook = this.notebook!;
@@ -604,28 +597,6 @@ export class DetectiveScene extends Scene {
     });
   }
 
-  /** An explanation card for the search, the first time only. */
-  private showSearchCard(player: 'p1' | 'p2') {
-    if (this.seenSearchCard[player]) return;
-    this.seenSearchCard[player] = true;
-    const def = SEARCH_CARDS[player];
-    const card = this.add
-      .image(def.x, BOTTOM_Y, def.key)
-      .setOrigin(0.5, 1)
-      .setScale(def.scale / RENDER_SCALE)
-      .setDepth(DEPTH.notebook - 1);
-    riseIn(this, card, { gentle: true });
-    this.searchCard[player] = card;
-    this.time.delayedCall(SEARCH_CARD_TIME, () => this.hideSearchCard(player));
-  }
-
-  private hideSearchCard(player: 'p1' | 'p2') {
-    const card = this.searchCard[player];
-    if (!card) return;
-    this.searchCard[player] = undefined;
-    sinkOut(this, card, { onComplete: () => card.destroy() });
-  }
-
   private addNotebook() {
     const image = this.add.image(0, 0, NOTEBOOK.key);
     image.setScale(NOTEBOOK.width / image.width);
@@ -663,7 +634,6 @@ export class DetectiveScene extends Scene {
     this.tweens.killTweensOf(image);
     image.setVisible(true).setAngle(0).setAlpha(1);
 
-    this.showSearchCard('p2');
     const kind = PMath.RND.pick(['front', 'behind', 'diagonal', 'peek'] as const);
     if (kind === 'peek') this.peek(suspect);
     else this.walkAcross(suspect, kind);
@@ -773,18 +743,23 @@ export class DetectiveScene extends Scene {
     this.tweens.add({ targets: this.netTool, angle: { from: 0, to: -35 }, duration: 120, yoyo: true, ease: 'Quad.Out' });
   }
 
+  /** Would the net catch the walking suspect at this point? */
+  private canCatch(point: { x: number; y: number }) {
+    const suspect = this.walking;
+    if (!suspect || !suspect.image.getBounds().contains(point.x, point.y)) return false;
+    // Behind a bookcase: only the part next to it counts, not the bookcase itself.
+    return !(suspect.behind && this.bookcaseImages().some((b) => b.getBounds().contains(point.x, point.y)));
+  }
+
   private tryCatch(point: { x: number; y: number }) {
     this.throwNet();
     const suspect = this.walking;
-    if (!suspect || !suspect.image.getBounds().contains(point.x, point.y)) return;
-    // Behind a bookcase: only the part next to it counts, not the bookcase itself.
-    if (suspect.behind && this.bookcaseImages().some((b) => b.getBounds().contains(point.x, point.y))) return;
+    if (!suspect || !this.canCatch(point)) return;
 
     // Caught! The sign folds out and he goes into his slot on it.
     playGameSound(this, SOUND, 'catch');
     const caughtSound = CAUGHT_SOUND[suspect.def.key];
     if (caughtSound) playGameSound(this, SOUND, caughtSound);
-    this.hideSearchCard('p2');
     suspect.caught = true;
     this.tweens.killTweensOf(suspect.image);
     this.walking = undefined;

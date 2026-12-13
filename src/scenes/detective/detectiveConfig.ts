@@ -250,14 +250,6 @@ export const NOTEBOOK = {
   counter: { x: 0.828, y: 0.191, size: 35, angle: -3.6 },
 };
 
-/** Explanation cards that show once during the search (on a stick, from the bottom). */
-export const SEARCH_CARDS = {
-  p1: { key: 'dt-card-p1-clue', card: 'clue' as const, x: 300, scale: 0.85 },
-  p2: { key: 'dt-card-p2-catch', card: 'catch' as const, x: 830, scale: 0.85 },
-};
-/** A search card goes away after this long (ms), or when the player does it. */
-export const SEARCH_CARD_TIME = 5000;
-
 /** Accusation: the suspects in a row (x = center, feet at y). */
 export const LINEUP = { xs: [239, 632, 1133, 1604], y: 990 };
 /** The sign hangs from the top: its post is partly above the screen. */

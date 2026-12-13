@@ -66,25 +66,6 @@ export const TEXTS = {
     },
     /** Whose turn it is. */
     turns: { p1: 'Speler 1, jij start!', p2: 'Speler 2, jouw beurt!' },
-    /** The explanation cards on a stick (see tutorialCard.ts). */
-    cards: {
-      dig: {
-        title: ['Jij graaft!'],
-        caption: 'Schep het zand weg',
-      },
-      pickUp: {
-        title: ['Schat gevonden!'],
-        caption: 'Druk op je knop',
-      },
-      brush: {
-        title: ['Jij poetst!'],
-        caption: 'Veeg de schatten schoon',
-      },
-      place: {
-        title: ['Berg de schat op!'],
-        caption: 'Druk op je knop',
-      },
-    },
   },
   detective: {
     /** On the label of the book in the menu. */
@@ -144,17 +125,6 @@ export const TEXTS = {
       title: 'Missie geslaagd, speurneuzen!',
       subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
       stamp: 'detective',
-    },
-    /** The explanation cards on a stick (see tutorialCard.ts). */
-    cards: {
-      clue: {
-        title: ['Neem de aanwijzing op'],
-        caption: 'druk op jouw knop',
-      },
-      catch: {
-        title: ['Pak de verdachten door te', 'drukken op de knop'],
-        caption: 'druk op jouw knop',
-      },
     },
   },
   komedie: {

@@ -82,16 +82,6 @@ export const SIGNS = [
   { key: 'gs-sign-sword', file: 'signs/sword-sign.png' },
 ];
 
-/** Explanation cards on a stick: x = center, scale = size on screen. */
-export const CARDS = {
-  // Player 1 is on the left, player 2 on the right.
-  // lean = how much the drawing itself already leans, in degrees (+ = to the right).
-  // The intro cards stand a bit higher (bottomY), like in the design; they are drawn already leaning.
-  introP1: { key: 'gs-card-p1-dig', card: 'dig' as const, x: 395, scale: 0.885, lean: -5, bottomY: GAME_HEIGHT + 30 },
-  introP2: { key: 'gs-card-p2-brush', card: 'brush' as const, x: 1525, scale: 0.885, lean: 5, bottomY: GAME_HEIGHT + 30 },
-  pickUp: { key: 'gs-card-p1-pickup', card: 'pickUp' as const, x: 673, scale: 0.88, lean: -2.7, bottomY: undefined },
-  place: { key: 'gs-card-p2-place', card: 'place' as const, x: 1624, scale: 0.88, lean: 5.4, bottomY: undefined },
-};
 /** The intro sign hangs from the top (its post goes up off the screen). */
 /** angle: a little tilted (degrees, turning around the top of the post). */
 export const INTRO_SIGN = { key: 'gs-intro-sign', file: 'tutorial/sign.svg', x: 955, y: -90, scale: 0.88, angle: 2.5 };
@@ -135,20 +125,6 @@ export const TURN_MESSAGE = {
   time: 2000,
 };
 export const FONT = 'Oswald';
-/** How far (degrees) the cards lean towards the outside of the screen. */
-export const CARD_LEAN = 5;
-/** Cards and the intro sign stand with the end of their stick well below the screen. */
-export const CARD_BOTTOM_Y = GAME_HEIGHT + 110;
-/**
- * When the player whose turn it is does nothing for this long (ms), their explanation card comes up
- * again (in case they forgot what to do). It goes away after HINT_CARD_TIME, or at their next press.
- */
-export const IDLE_HINT_TIME = 10_000;
-export const HINT_CARD_TIME = 4000;
-/** Smaller pointer movements (game pixels per move) don't count as doing something (a controller always trembles a bit). */
-export const IDLE_MOVE_THRESHOLD = 4;
-/** Where the hint card stands: player 1 on the left, player 2 on the right. */
-export const HINT_CARD_X = { p1: CARDS.introP1.x, p2: CARDS.introP2.x };
 
 export interface FindDef {
   key: string;
