@@ -1,187 +1,188 @@
 # Het land van Kaboeko
 
-Game gebouwd met [Phaser 4](https://phaser.io), [Vite](https://vite.dev) en TypeScript.
+Bachelorproef 2026-2027, Devine (Howest).
+Gemaakt door Naomi Desmet, Femke De Latter en Linde D'Hauwe.
 
-## Vereisten
+Kaboeko is een spel voor twee kinderen van 8 tot 12 jaar, voor op Boektopia. Ze
+spelen samen met twee zelfgebouwde controllers, kiezen een genre, spelen een
+kort minigame en krijgen op het einde boekentips uit dat genre.
 
-- [Node.js](https://nodejs.org) 20.19+ of 22.12+ (inclusief npm)
+- **Online:** https://kaboeko.vercel.app
+- **Handleiding voor Boektopia** (zonder technische kennis):
+  [BOEKTOPIA.md](BOEKTOPIA.md)
 
-## Installeren
+## Het spel
+
+| Genre         | Speler 1 (blauw)                     | Speler 2 (rood)                 |
+| ------------- | ------------------------------------ | ------------------------------- |
+| Geschiedenis  | Schatten opgraven                    | Schatten schoonborstelen        |
+| Detective     | Aanwijzingen zoeken met een vergrootglas | Verdachten vangen met een net |
+| Humor         | Waterballonnen gooien                | Waterballonnen gooien           |
+| Fantasie      | Aanvallen terugkaatsen met een paraplu | Spreuken natekenen met een toverstaf |
+| Avontuur      | Water uit de boot scheppen           | De boot besturen                |
+
+Een spel verloopt zo: startscherm → genre kiezen → controllers in de houder
+(kalibreren) → uitleg door te doen → minigame → boekentips. De spelers werken
+samen en kunnen niet verliezen.
+
+## Het spel starten
+
+### Online
+
+Open https://kaboeko.vercel.app in **Google Chrome** of **Microsoft Edge**.
+Vercel publiceert automatisch de branch `main`.
+
+### Lokaal
+
+Nodig: [Node.js](https://nodejs.org) 20.19+ of 22.12+ (inclusief npm).
 
 ```bash
-npm install
+npm install     # één keer, installeert de packages
+npm run dev     # start het spel op http://localhost:8080
 ```
 
-## Starten
+| Commando          | Wat het doet                                          |
+| ----------------- | ----------------------------------------------------- |
+| `npm run dev`     | Start de ontwikkelserver (herlaadt bij aanpassingen)  |
+| `npm run build`   | Controleert de types en maakt een build in `dist/`    |
+| `npm run preview` | Toont die build lokaal                                |
 
-| Commando          | Wat het doet                                                  |
-| ----------------- | ------------------------------------------------------------- |
-| `npm run dev`     | Start de dev-server op http://localhost:8080 (met hot reload) |
-| `npm run build`   | Controleert de types en maakt een productie-build in `dist/`  |
-| `npm run preview` | Serveert de productie-build uit `dist/` lokaal                |
+## Spelen zonder controllers
 
-## Mappenstructuur
+Het spel is volledig te testen met een toetsenbord en muis:
 
-```
-index.html          HTML-pagina waarin de game draait
-public/assets/      Afbeeldingen, geluid en andere bestanden (worden 1-op-1 gekopieerd)
-src/main.ts         Game-configuratie (schaalt mee met het scherm)
-src/config.ts       Gamegrootte (1920x1280, verhouding 3:2) en instellingen voor scherpe weergave
-src/scenes/         Phaser-scenes: MenuScene, en per minigame een eigen map
-                    (fantasy/, adventure/, komedie/, detective/, geschiedenis/)
-src/shared/         Code die meerdere minigames gebruiken (countdown, terugknop,
-                    tutorial, geluid, muziek, poppetjes-animaties, ...)
-src/input/          Muis en controller (ESP32), voor alle scenes
-docs/               Demovideo's en andere documentatie (komt niet mee online)
-hardware/           Arduino-sketch van de controller (komt niet mee online)
-```
+- **Speler 1:** `ZQSD`, `WASD` of de pijltjes om te bewegen, `Spatie` of `Enter`
+  als knop.
+- **Speler 2:** de muis.
+- **Kalibratiescherm:** houd `Spatie` (speler 1) en de muisknop (speler 2) even
+  ingedrukt. Dat telt als "in de houder leggen".
 
-## Scherpe weergave (Retina)
+## Spelen met controllers
 
-De game wordt intern op 2× resolutie getekend (3840x2560), zodat alles scherp
-blijft op Retina-schermen. In je scenes werk je gewoon met 1920x1280:
+1. Steek de controllerbox met USB in de computer.
+2. Klik rechtsboven op **Connect controller** en kies **USB JTAG/serial debug
+   unit**. Chrome onthoudt dit.
+3. Leg beide controllers 3 seconden stil in de houder. Die stand wordt "wijzen
+   naar het midden van het scherm".
 
-- Roep `setupCamera(this)` aan als eerste regel in de `create()` van elke scene.
-- Gebruik `GAME_WIDTH` / `GAME_HEIGHT` uit `config.ts` in plaats van `this.scale.width`.
-- Geef tekst `resolution: RENDER_SCALE` mee in de stijl.
-- Gebruik `pointer.worldX` / `pointer.worldY` voor muis- en touchposities.
+Handig bij het testen:
 
-## Controller (ESP32 + MPU-6050)
+| Toets / knoppen                          | Wat het doet                        |
+| ---------------------------------------- | ----------------------------------- |
+| `Shift + D`                              | Debugpaneel                         |
+| `C`                                      | Huidige richting wordt het midden   |
+| `T`                                      | Wisselen tussen muis en controller  |
+| `R`                                      | Min/max in het debugpaneel resetten |
+| Beide controllerknoppen 3 seconden ingedrukt houden       | Terug naar het startscherm          |
 
-Speler 1 kan de cursor besturen met een controller (Web Serial, alleen in
-**Chrome of Edge**). Zonder controller werkt alles gewoon met de muis.
-Code: `src/input/` — instellingen in `src/input/controllerConfig.ts`.
-De Arduino-sketch staat in `hardware/kaboeko_mpu6050/`.
+Als er iets mis is met de controllers (kabel los, sensor niet gevonden, knop
+klemt, verkeerde browser), pauzeert het spel en verschijnt een foutscherm met
+een code en de oplossing. Elk foutscherm is te bekijken via
+`?foutscherm=` achter het adres, met `usb`, `nodata`, `busy`, `browser`,
+`sensor1`, `sensor2`, `sensor12`, `button1` of `button2`.
 
-- **Verbinden:** klik rechtsboven op *Connect controller* en kies de poort.
-  Daarna verbindt de game vanzelf opnieuw bij het laden of opnieuw insteken.
-  Sluit de Serial Monitor van de Arduino IDE, anders is de poort bezet.
-- **Twee controllers:** klik daarna op *Connect controller 2* en kies de
-  tweede poort. De controller die het eerst verbonden is, wordt speler 1, de
-  andere speler 2 (ook als beide sketches `PLAYER = 1` hebben; zet je in een
-  sketch `PLAYER = 2`, dan is die altijd speler 2). Het label rechtsboven toont
-  wie wat heeft. Speler 2 is in de game "de muis": de controller van speler 2
-  neemt de muis over (bewegen en klikken met de knop), dus elke scene werkt er
-  meteen mee. Zolang die controller verbonden is, beweegt de echte muis
-  speler 2 niet; een muisklik telt dan op de plek van de controller van speler 2.
-- **Toetsen:** `C` = huidige stand wordt het midden (kalibreren), `T` = wisselen
-  tussen muis en controller, `Shift+D` = debugpaneel, `R` = min/max in het
-  debugpaneel resetten, `Spatie` = knop van speler 1.
-- **Terug naar start (voor developers):** houd de knoppen van beide controllers
-  3 seconden tegelijk ingedrukt, dan gaat het spel van overal terug naar het
-  startscherm (`RESET_HOLD_MS` in `InputManager.ts`).
-- **Zonder controller (toetsenbord):** speler 1 kan met het toetsenbord spelen,
-  speler 2 blijft op de muis. `ZQSD` / `WASD` of de pijltjes bewegen speler 1,
-  `Spatie` / `Enter` is de knop. In het menu, komedie, detective en
-  geschiedenis doet de eerste van die toetsen het toetsenbord de controller van
-  speler 1 worden: alles werkt dan zoals met een controller (twee spelers).
-  Fantasie gebruikt dit ook. `T` gaat terug naar alleen de muis. Een echte
-  controller neemt het over zodra die data stuurt. Avontuur heeft zijn eigen
-  toetsenbordbesturing.
+## Gebruikte technologie
 
-### Wijzen of kantelen (`CONTROL_MODE`)
+| Onderdeel            | Wat we gebruiken                                          |
+| -------------------- | --------------------------------------------------------- |
+| Game-engine          | [Phaser 4](https://phaser.io) (de enige package die in het spel zelf zit) |
+| Programmeertaal      | TypeScript                                                |
+| Ontwikkelserver en build | [Vite](https://vite.dev)                              |
+| Verbinding controllers | Web Serial: de browser leest rechtstreeks via USB, zonder server |
+| Online zetten        | Vercel                                                    |
+| Microcontroller      | Arduino (C++), met de libraries `Wire` en `MPU6050_light` (van rfetick) |
 
-- `'point'` (standaard): zoals een Wii-afstandsbediening. Waar je naar wijst,
-  staat de cursor. Boven/onder komt van een kantelhoek (`PITCH_AXIS`),
-  links/rechts van het draaien (`z`, de gyroscoop).
-- `'rate'`: zoals een joystick. Hoe schuiner je kantelt, hoe sneller de cursor
-  beweegt. De instellingen daarvoor staan onder `RATE`.
+De versies van de packages staan in [package.json](package.json).
 
-**Kalibreren in de houder gaat vanzelf.** Ligt een controller 3 seconden stil
-(`STILL_TIME`, binnen `STILL_TOLERANCE` = 0,8°), dan wordt die stand "wijzen
-naar het midden". Dat gebeurt op elk moment en per controller apart: leg de
-controllers terug in de houders en ze staan weer recht. Tijdens het spel telt
-het alleen als de controller ongeveer even schuin ligt als de vorige keer in de
-houder (`HOLDER_MATCH`, 10°). Een kind dat de controller heel stil vasthoudt,
-of een controller die op tafel ligt, kalibreert dus niet. Het startscherm zegt
-"leg de controllers in de houders en klik op een knop".
+## Hardware
 
-Op het titelscherm van elke minigame staat onder de titel, in het rood, "Leg
-de controllers in de houder tot de cirkel vol is!" met een ring eronder. Elke
-controller moet daar opnieuw 3 seconden stilliggen. Is de ring vol, dan gaat
-de game verder naar de uitleg (`inputManager.whenCalibrated`; de plek van de
-melding is `RECENTER_MESSAGE` in elke scene). Omdat `z` langzaam verloopt,
-gebeurt dat bij elke minigame opnieuw. Ondertussen zijn alle cursors
-onzichtbaar; daarna starten ze in het midden. Met `C` zet je het midden ook
-meteen op de plek waar de controllers nu naar wijzen.
+Eén **ESP32-S3** met per speler een **MPU-6050** (bewegingssensor) en een knop.
 
-Wijzen de controllers in de houder niet recht naar het midden van het scherm,
-zet dan in `RECENTER` hoeveel graden ze ernaast wijzen: `HOLDER_PITCH`
-(omhoog) en `HOLDER_YAW` (naar rechts). Meten: kalibreer in de houder, wijs
-dan naar het midden van het scherm en lees in het debugpaneel `from center`
-af. Zet het tegengestelde getal in de instelling (staat er `up/down -20°`, dan
-`HOLDER_PITCH: 20`).
+| Aansluiting | Speler 1 | Speler 2 |
+| ----------- | -------- | -------- |
+| Sensor SDA  | GPIO 8   | GPIO 10  |
+| Sensor SCL  | GPIO 9   | GPIO 11  |
+| Knop (+ GND) | GPIO 4  | GPIO 5   |
 
-**Afstemmen met kinderen:** druk `D` en kijk naar `pitch` en `yaw`, met de
-min/max sinds de laatste `R`. Laat kinderen naar de randen wijzen en zet
-`MAX_ANGLE_X` (links/rechts) en `MAX_ANGLE_Y` (boven/onder) op die waarden.
+Beide sensoren delen 3V3 en GND. De I²C-snelheid staat op 10 kHz omdat de
+spiraalkabels lang zijn.
 
-**Rustiger of sneller maken:** alles staat in `POINT_FEEL` in
-`src/input/controllerConfig.ts` (de huidige waarden staan ook in het
-debugpaneel, `D`):
+De sketch staat in
+[hardware/kaboeko-official-controllers/](hardware/kaboeko-official-controllers/).
+Upload die met de Arduino IDE en sluit daarna de Serial Monitor, anders is de
+poort bezet. De andere mappen in `hardware/` zijn eerdere testversies; de
+Nunchuk-sketch houden we als reserve.
 
-| Instelling | Wat het doet |
-|---|---|
-| `DEAD_ZONE_X` / `DEAD_ZONE_Y` | Zoveel graden rond het midden blijft de cursor in het midden staan (links/rechts, op/neer). Op en neer is kleiner: een pols kantelt minder ver op en neer dan hij links en rechts draait. |
-| `MAX_ANGLE_X` / `MAX_ANGLE_Y` | Zoveel graden kantelen om de rand van het scherm te halen. |
-| `CURVE` | 1 = recht, 2 = kleine kantelingen bewegen weinig, grote veel. Hoger = rustiger in het midden. |
-| `MAX_SPEED` | Zo snel mag de cursor hoogstens gaan (pixels per seconde): een ruk met de hand schiet niet weg. |
-| `SMOOTHING` | Hoe zacht de cursor volgt (seconden): hoger = rustiger, maar trager. |
-| `HOLD` / `HOLD_TIME` | Stilstaan op iets: is de cursor `HOLD_TIME` seconden rustig, dan blijft hij staan, en doet bibberen kleiner dan `HOLD` graden niets meer. Een grotere beweging laat los. Hoger = moeilijker per ongeluk weg te bibberen. |
+De ESP32 stuurt 50 keer per seconde per speler een regel JSON over USB:
 
-### Richting klopt niet?
-
-In `controllerConfig.ts`, onder `POINT`:
-
-```ts
-POINT: {
-  PITCH_AXIS: 'y' as 'x' | 'y', // boven/onder reageert niet (of op het opzij draaien van je pols)? wissel 'x' en 'y'
-  INVERT_PITCH: true,           // boven/onder omgekeerd? omzetten (true voor de official controllers)
-  INVERT_YAW: true,             // links/rechts omgekeerd? omzetten (true voor de official controllers)
-  PLAYERS: {},                  // uitzonderingen per speler, bv. { 2: { INVERT_YAW: false } }
-},
+```json
+{"p":1,"mpu":1,"x":12.3,"y":-4.1,"z":87.0,"shake":0,"btn":0}
 ```
 
-Zit de sensor van één controller anders in de behuizing, zet dan onder
-`PLAYERS` alleen voor die speler `INVERT_PITCH` of `INVERT_YAW` om. De andere
-speler blijft de gewone instellingen gebruiken.
+`p` = speler, `mpu` = sensor gevonden, `x`/`y`/`z` = hoeken, `btn` = knop. De
+minigames gebruiken alleen de knop en de richting, niet het schudden.
 
-Voor de official controllers staat het zo: `PITCH_AXIS: 'y'`,
-`INVERT_PITCH: true` en `INVERT_YAW: true`, voor beide spelers. Hun sensor ligt anders in de
-controller dan bij de eerste MPU-6050-testcontroller, die `'x'`, `false` en
-`true` nodig had. Zo werkt het in `src/input/InputManager.ts`. Eerst wordt
-berekend hoeveel graden de controller van het midden af staat, en als
-`INVERT_PITCH` of `INVERT_YAW` aan staat, wordt het teken omgedraaid:
+## De code
 
-```ts
-private relativeAngles(state: PlayerState) {
-  const P = CFG.POINT;
-  const axis = P.PITCH_AXIS;
-  const pitch = state[axis] - (axis === 'x' ? state.neutralX : state.neutralY);
-  const yaw = wrapDegrees(state.z - state.neutralZ);   // z = draaien links/rechts
-  return {
-    pitch: P.INVERT_PITCH ? -pitch : pitch,
-    yaw: P.INVERT_YAW ? -yaw : yaw,                    // hier wordt het omgedraaid
-  };
-}
-```
+### Mappen en bestanden
 
-Daarna wordt de hoek een plek op het scherm (in `pointTarget`, met de dode zone
-en de curve uit `POINT_FEEL`). Een positieve `yaw` betekent: de cursor gaat naar
-rechts.
+**De spelcode (`src/`)**
 
-```ts
-x: GAME_WIDTH / 2 + pointCurve(yaw, F.DEAD_ZONE_X, F.MAX_ANGLE_X) * (GAME_WIDTH / 2),
-```
+| Map of bestand | Wat erin zit                                              |
+| -------------- | --------------------------------------------------------- |
+| `main.ts`      | Start het spel en somt de schermen op                     |
+| `config.ts`    | Spelgrootte (1920 x 1280) en scherpte                     |
+| `scenes/`      | Het menu en per minigame een eigen map                    |
+| `shared/`      | Wat de minigames delen: uitleg, geluid, muziek, teksten   |
+| `input/`       | Controllers, muis, toetsenbord, kalibratie en foutscherm  |
+| `data/`        | De boekentips                                             |
 
-**Waarom het kan omdraaien:** de formule verwacht een positieve `yaw` als je
-naar rechts draait. Of de MPU-6050 `z` dan omhoog of omlaag telt, hangt af van
-hoe hij in de controller ligt: in de official controllers telt hij omlaag als
-je naar rechts draait (dus `INVERT_YAW: true`).
+**De rest**
 
-Welk teken goed is, hangt af van hoe de sensor in de controller ligt. Wordt de
-sensor later anders ingebouwd, zet dan gewoon `INVERT_YAW` of `INVERT_PITCH`
-weer om, zonder de code aan te passen.
+| Map of bestand   | Wat erin zit                                 |
+| ---------------- | -------------------------------------------- |
+| `index.html`     | De pagina waarin het spel draait             |
+| `public/assets/` | Tekeningen, geluiden, muziek en lettertypes  |
+| `hardware/`      | De Arduino-sketches                          |
 
-In `'rate'`-modus gebruik je onder `RATE` de instellingen `INVERT_X`,
-`INVERT_Y` en `SWAP_AXES`. Snelheid: `MAX_SPEED`, gevoeligheid: `DEAD_ZONE` en `MAX_ANGLE`.
+### Zo is een minigame opgebouwd
+
+| Bestand          | Wat het doet               |
+| ---------------- | -------------------------- |
+| `...Scene.ts`    | Het spel zelf              |
+| `...Config.ts`   | De instellingen            |
+| `...Sounds.ts`   | De geluiden                |
+| `...Tutorial.ts` | De uitleg voor de spelers  |
+
+### Van controller tot scherm
+
+**ESP32** → **USB** → `SerialController.ts` → `InputManager.ts` → **minigame**
+
+`InputManager` zet de stand van de controller om naar een plek op het scherm. De
+minigames hoeven dus niet te weten of je met een controller, muis of
+toetsenbord speelt. Gevoeligheid en rust van de cursor stel je in via
+[controllerConfig.ts](src/input/controllerConfig.ts).
+
+## Votebox
+
+Naast het spel staat een votebox voor de vraag van de dag: bezoekers stemmen ja
+of nee met een strookje van hun stempelkaart. Een ESP32 telt de stemmen met een
+lichtsluis per gleuf, toont ze op leds en stuurt ze door naar een beveiligde
+webpagina. De code van de votebox staat in een apart project, niet in deze
+repository.
+
+## Bronnen
+
+- **Tekeningen:** allemaal zelf gemaakt.
+- **Muziek en geluidseffecten:** [Pixabay](https://pixabay.com).
+- **Stemfragmenten (quotes van boekpersonages):** online gevonden. De rechten
+  liggen bij de oorspronkelijke makers. Voor echt gebruik op Boektopia moet dit
+  nagekeken worden.
+- **Boekcovers bij de boekentips:** de covers zijn van de uitgevers en auteurs
+  van die boeken.
+
+## Gebruik van AI
+
+We gebruikten AI als hulp bij het programmeren, vooral **Claude Code**
+(Anthropic) en beperkt **GitHub Copilot**. Commits waaraan AI meewerkte, hebben
+in de git-geschiedenis meestal een regel `Co-Authored-By`.
