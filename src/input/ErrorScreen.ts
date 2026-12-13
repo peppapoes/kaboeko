@@ -1,13 +1,10 @@
 /*
  * The error screen: a card over the whole game when something is wrong with the controllers
- * (see controllerWatch.ts for when). On top, big, a message for the players: something went
- * wrong and someone from Boektopia is coming. Below, smaller, for that person: what is wrong
- * and, step by step, how to fix it. HTML outside Phaser, like ControllerUI.
+ * (see controllerWatch.ts for when). Big, for the players: what doesn't work and that someone
+ * from Boektopia is coming. No steps, so the kids don't think they have to fix it themselves.
+ * Small at the bottom, for the staff: the code (what to do per code is in README.md).
+ * HTML outside Phaser, like ControllerUI.
  */
-
-/** What the players read, whatever the problem is. */
-const PLAYER_TITLE = TEXTS.errorScreen.playerTitle;
-const PLAYER_LEAD = TEXTS.errorScreen.playerLead;
 
 import { UI_ATTRIBUTE } from './ControllerUI';
 import { TEXTS } from '../shared/texts';
@@ -15,32 +12,15 @@ import { TEXTS } from '../shared/texts';
 export interface Problem {
   /** Same key = same problem (the screen is not rebuilt). */
   key: string;
-  /** Short code to tell the Kaboeko team (e.g. KB-01). */
+  /** Short code for the staff and the Kaboeko team (e.g. KB-01). */
   code: string;
-  icon: keyof typeof ICONS;
-  title: string;
-  lead: string;
-  steps: string[];
-  /** A button under the steps (e.g. "Controllers verbinden"). */
+  /** What doesn't work, for the players (e.g. "De controller van speler 1 werkt niet."). */
+  what: string;
+  /** A small button at the bottom, for the staff (e.g. "Controllers verbinden"). */
   action?: { label: string; run: () => void };
 }
 
 const ICONS = {
-  // A USB plug with its cable.
-  usb: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="14" y="6" width="20" height="16" rx="3"/><path d="M20 6v-2M28 6v-2"/>
-    <path d="M18 22v6a6 6 0 0 0 12 0v-6"/><path d="M24 34v10"/></svg>`,
-  // A controller on a cable.
-  controller: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="16" y="4" width="16" height="26" rx="8"/><circle cx="24" cy="13" r="3"/>
-    <path d="M24 30v4c0 5-8 4-8 9"/><path d="M33 38l7 7M40 38l-7 7"/></svg>`,
-  // A button pressed down.
-  button: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="24" cy="32" rx="16" ry="7"/><path d="M14 30v-6a10 4 0 0 1 20 0v6"/><path d="M24 4v10M18 9l6 6 6-6"/></svg>`,
-  // A browser window.
-  browser: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="5" y="8" width="38" height="32" rx="4"/><path d="M5 17h38"/><circle cx="11" cy="12.5" r="0.5"/><circle cx="16" cy="12.5" r="0.5"/>
-    <path d="M19 26l10 8M29 26l-10 8"/></svg>`,
   // An open book, for the players.
   book: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M24 13c-4-3-10-4-17-3v26c7-1 13 0 17 3 4-3 10-4 17-3V10c-7-1-13 0-17 3z"/><path d="M24 13v26"/></svg>`,
@@ -80,18 +60,8 @@ const STYLE = `
     margin: 0; font: 700 clamp(28px, 5vmin, 56px)/1.1 Oswald, sans-serif; color: ${RED};
   }
   .kb-error-lead { margin: 0.35em 0 0; font-size: 1.05em; }
-  .kb-error ol { list-style: none; counter-reset: step; margin: clamp(18px, 3.5vmin, 38px) 0 0; padding: 0; display: grid; gap: 0.75em; }
-  .kb-error li {
-    counter-increment: step; position: relative; padding: 0.15em 0 0 2.6em; min-height: 1.9em;
-  }
-  .kb-error li::before {
-    content: counter(step); position: absolute; left: 0; top: 0;
-    width: 1.85em; height: 1.85em; border-radius: 50%; display: grid; place-items: center;
-    font: 700 1em/1 Oswald, sans-serif; color: #2B2118; background: #EAD323; box-shadow: 0 0 0 3px #fff;
-  }
-  .kb-error li b { font-weight: 700; }
   .kb-error-action {
-    margin: clamp(18px, 3vmin, 32px) 0 0 2.6em; padding: 0.55em 1.3em; border: 0; border-radius: 999px;
+    padding: 0.5em 1.1em; border: 0; border-radius: 999px;
     font: 600 1em/1 Oswald, sans-serif; letter-spacing: 0.02em; color: #fff; background: ${RED};
     box-shadow: 0 4px 0 #9E2424; cursor: pointer;
   }
@@ -111,26 +81,7 @@ const STYLE = `
   .kb-error-dev { width: 100%; font-size: 0.85em; opacity: 0.6; }
   .kb-error.solved .kb-error-icon { background: ${GREEN}; }
   .kb-error.solved h1 { color: ${GREEN}; }
-  .kb-error.solved .kb-error-staff { display: none; }
-  /* The part for the person from Boektopia: smaller, under a dashed line. */
-  .kb-error-staff {
-    margin-top: clamp(20px, 3.5vmin, 40px); padding-top: clamp(14px, 2.5vmin, 26px);
-    border-top: 2px dashed rgba(43, 33, 24, 0.25); font-size: 0.82em;
-  }
-  .kb-error-staff-label {
-    margin: 0 0 0.6em; font: 600 0.85em/1 Oswald, sans-serif; letter-spacing: 0.08em;
-    text-transform: uppercase; color: rgba(43, 33, 24, 0.6);
-  }
-  .kb-error-staff-head { display: flex; gap: 0.8em; align-items: center; }
-  .kb-error-staff-icon {
-    flex: none; width: 2.6em; aspect-ratio: 1; border-radius: 50%;
-    display: grid; place-items: center; color: #fff; background: ${RED};
-  }
-  .kb-error-staff-icon svg { width: 58%; height: 58%; }
-  .kb-error h2 { margin: 0; font: 700 1.35em/1.15 Oswald, sans-serif; color: ${RED}; }
-  .kb-error-staff-lead { margin: 0.2em 0 0; }
-  .kb-error-staff ol { margin-top: 1em; }
-  .kb-error-staff .kb-error-foot { margin-top: 1.2em; }
+  .kb-error.solved .kb-error-foot { display: none; }
 `;
 
 export class ErrorScreen {
@@ -173,32 +124,19 @@ export class ErrorScreen {
           <p class="kb-error-lead"></p>
         </div>
       </div>
-      <section class="kb-error-staff">
-        <p class="kb-error-staff-label">${TEXTS.errorScreen.forStaff}</p>
-        <div class="kb-error-staff-head">
-          <div class="kb-error-staff-icon">${ICONS[problem.icon]}</div>
-          <div>
-            <h2></h2>
-            <p class="kb-error-staff-lead"></p>
-          </div>
-        </div>
-        <ol>${problem.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
-        <div class="kb-error-foot">
-          <span class="kb-error-live">${TEXTS.errorScreen.searching}</span>
-          <span>${TEXTS.errorScreen.giveCode} <span class="kb-error-code">${problem.code}</span></span>
-          <span class="kb-error-dev">${TEXTS.errorScreen.testWithout}</span>
-        </div>
-      </section>`;
-    this.card.querySelector('h1')!.textContent = PLAYER_TITLE;
-    this.card.querySelector('.kb-error-lead')!.textContent = PLAYER_LEAD;
-    this.card.querySelector('h2')!.textContent = problem.title;
-    this.card.querySelector('.kb-error-staff-lead')!.textContent = problem.lead;
+      <div class="kb-error-foot">
+        <span class="kb-error-live">${TEXTS.errorScreen.searching}</span>
+        <span>${TEXTS.errorScreen.giveCode} <span class="kb-error-code">${problem.code}</span></span>
+        <span class="kb-error-dev">${TEXTS.errorScreen.testWithout}</span>
+      </div>`;
+    this.card.querySelector('h1')!.textContent = TEXTS.errorScreen.playerTitle;
+    this.card.querySelector('.kb-error-lead')!.textContent = `${problem.what} ${TEXTS.errorScreen.staffComing}`;
     if (problem.action) {
       const button = document.createElement('button');
       button.className = 'kb-error-action';
       button.textContent = problem.action.label;
       button.addEventListener('click', problem.action.run);
-      this.card.querySelector('ol')!.after(button);
+      this.card.querySelector('.kb-error-dev')!.before(button);
     }
     this.root.classList.add('show');
   }

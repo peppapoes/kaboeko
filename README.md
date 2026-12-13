@@ -60,8 +60,11 @@ Het spel is volledig te testen met een toetsenbord en muis:
 ## Spelen met controllers
 
 1. Steek de controllerbox met USB in de computer.
-2. Klik rechtsboven op **Connect controller** en kies **USB JTAG/serial debug
-   unit**. Chrome onthoudt dit.
+2. Klik met de echte muis op het **Kaboeko-logo linksonder** (een onzichtbare
+   knop) of druk op `Shift + D` en klik rechtsboven op **Connect controller**.
+   Kies **USB JTAG/serial debug unit**. Chrome onthoudt dit, per adres
+   (localhost en de online versie apart). De knoppen rechtsboven zijn verborgen
+   voor de spelers en verschijnen alleen met `Shift + D`.
 3. Leg beide controllers 3 seconden stil in de houder. Die stand wordt "wijzen
    naar het midden van het scherm".
 
@@ -76,10 +79,68 @@ Handig bij het testen:
 | Beide controllerknoppen 3 seconden ingedrukt houden       | Terug naar het startscherm          |
 
 Als er iets mis is met de controllers (kabel los, sensor niet gevonden, knop
-klemt, verkeerde browser), pauzeert het spel en verschijnt een foutscherm met
-een code en de oplossing. Elk foutscherm is te bekijken via
-`?foutscherm=` achter het adres, met `usb`, `nodata`, `busy`, `browser`,
-`sensor1`, `sensor2`, `sensor12`, `button1` of `button2`.
+klemt, verkeerde browser), pauzeert het spel en verschijnt een foutscherm. Voor
+de kinderen staat er alleen wat er niet werkt en dat er een medewerker komt;
+onderaan staat klein een code voor de medewerker. Wat je per code doet, staat
+hieronder. Elk foutscherm is te bekijken via `?foutscherm=` achter het adres,
+met `usb`, `nodata`, `busy`, `browser`, `sensor1`, `sensor2`, `sensor12`,
+`button1` of `button2`.
+
+### Foutcodes
+
+Zodra het probleem opgelost is, wordt het scherm groen en gaat het spel
+vanzelf verder.
+
+**KB-01: Het spel vindt de controllers niet.** De controllerbox is niet
+verbonden met de computer.
+
+1. Kijk of de **USB-kabel** van de controllerbox goed in de computer zit.
+2. Trek de USB-kabel van de controllerbox uit de computer, wacht 5 seconden en
+   steek hem er weer in.
+3. Nog niet? Klik onderaan het foutscherm op **Controllers verbinden**, kies de
+   controller in de lijst en klik op **Verbinden**.
+
+**KB-02: De controllers sturen niets.** De controllerbox is verbonden, maar het
+spel krijgt geen signaal.
+
+1. Leg beide controllers **stil in hun houder**.
+2. Trek de USB-kabel van de controllerbox uit de computer, wacht 5 seconden en
+   steek hem er weer in. De box start dan opnieuw.
+3. Werkt het nog niet? Druk op **F5** om het spel opnieuw te laden.
+
+**KB-03: De controllers zijn bezet.** Een ander venster of programma gebruikt
+de controllers al.
+
+1. Sluit de andere tabbladen of vensters met het spel, en de Arduino-app.
+2. Trek de USB-kabel van de controllerbox uit de computer, wacht 5 seconden en
+   steek hem er weer in.
+3. Werkt het nog niet? Druk op **F5** om het spel opnieuw te laden.
+
+**KB-04: Verkeerde browser.** Deze browser kan niet met de controllers praten.
+
+1. Sluit dit venster.
+2. Open **Google Chrome** (of Microsoft Edge) en open het spel daarin.
+
+**KB-11 / KB-12 / KB-13: De controller van speler 1 / speler 2 / beide
+controllers werkt niet.** Het spel voelt geen beweging. Meestal zit er een
+draad los.
+
+1. Volg de draad van de controller naar de controllerbox. Zit de stekker **aan
+   beide kanten** goed vast? Duw hem stevig aan.
+2. Kijk of de draad nergens geknikt, geplet of kapot is.
+3. Leg de controller daarna **stil in de houder**. Na een paar seconden werkt
+   hij weer.
+4. Nog niet? Trek de USB-kabel van de controllerbox uit de computer, wacht 5
+   seconden en steek hem er weer in.
+
+**KB-21 / KB-22: De knop van speler 1 / speler 2 blijft ingedrukt.** Het spel
+denkt dat iemand de knop de hele tijd indrukt.
+
+1. Kijk of er niets op de knop ligt en of hij niet klemt. Druk hem een paar
+   keer in en laat hem los.
+2. Kijk of de draadjes van de knop elkaar nergens raken.
+3. Nog niet? Trek de USB-kabel van de controllerbox uit de computer, wacht 5
+   seconden en steek hem er weer in.
 
 ## Gebruikte technologie
 
