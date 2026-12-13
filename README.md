@@ -32,6 +32,15 @@ samen en kunnen niet verliezen.
 Open https://kaboeko.vercel.app in **Google Chrome** of **Microsoft Edge**.
 Vercel publiceert automatisch de branch `main`.
 
+### Met het startbestand (voor Boektopia)
+
+Dubbelklik op `START KABOEKO Windows.bat` of `START KABOEKO Mac.command`. Je
+hoeft dan niets in de terminal te typen: het script start het spel en opent het
+over het hele scherm. Node.js moet wel geïnstalleerd zijn, en de eerste keer is
+er internet nodig. Alle stappen staan in [BOEKTOPIA.md](BOEKTOPIA.md). De
+medewerkers van Boektopia hebben daarnaast een aparte handleiding als pdf, met
+in hoofdstuk 10 de e-mailadressen van het team.
+
 ### Lokaal
 
 Nodig: [Node.js](https://nodejs.org) 20.19+ of 22.12+ (inclusief npm).
