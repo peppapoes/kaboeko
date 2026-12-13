@@ -1,7 +1,6 @@
 # Het land van Kaboeko: zo start je het spel
 
-Voor de medewerkers van Boektopia. Je hoeft niets van code te kennen: volg de
-stappen in volgorde en typ de commando's precies zoals ze er staan.
+Voor de medewerkers van Boektopia. Je hoeft niets van code te kennen: volg de stappen in volgorde.
 
 Woorden in **vet** zijn knoppen, toetsen, of dingen die je typt of op het scherm
 ziet staan.
@@ -11,7 +10,7 @@ ziet staan.
 1. [Wat je nodig hebt](#1-wat-je-nodig-hebt)
 2. [Alles aansluiten](#2-alles-aansluiten)
 3. [Het spel openen](#3-het-spel-openen)
-4. [Volledig scherm](#4-volledig-scherm)
+4. [Het spel sluiten](#4-het-spel-sluiten)
 5. [De controllers verbinden](#5-de-controllers-verbinden)
 6. [De controllers rechtzetten](#6-de-controllers-rechtzetten)
 7. [Het geluid](#7-het-geluid)
@@ -41,64 +40,44 @@ ziet staan.
 
 ## 3. Het spel openen
 
-Er zijn twee versies van hetzelfde spel. Wij raden aan om de offline versie te gebruiken, indien de wifi onbetrouwbaar kan zijn.
+### Eén keer: installeren
 
-|                | Online versie                  | Offline versie                                         |
-| -------------- | ------------------------------ | ------------------------------------------------------ |
-| Internet nodig | Ja, de hele dag                | Nee (alleen bij het installeren)                       |
-| Wanneer        | Als de wifi betrouwbaar werkt  | Als de wifi niet betrouwbaar is (aangeraden op de beurs) |
-| Voorbereiding  | Niets                          | Eén keer installeren                                   |
-
-### Online versie
-
-1. Open **Google Chrome**.
-2. Typ bovenaan in de adresbalk **kaboeko.vercel.app** en druk op **Enter**.
-3. Ga verder met [volledig scherm](#4-volledig-scherm).
-
-### Offline versie: eerst één keer installeren
-
-Om het voor de eerste keer te installeren, heb je wel internet nodig.
+Doe dit op een plek met internet, bijvoorbeeld op kantoor.
 
 1. Installeer **Node.js**: ga naar [nodejs.org](https://nodejs.org), klik op de
    grote knop om de **LTS**-versie te downloaden, open het gedownloade bestand
    en klik telkens op **Next** tot de installatie klaar is.
-2. Zet het bestand **kaboeko.zip**, dat je van het Kaboeko-team krijgt, op de
-   laptop.
-3. Open **Verkenner** (het mapje in de taakbalk) en ga naar kaboeko.zip.
-4. Klik met de rechtermuisknop op **kaboeko.zip**, kies **Alles uitpakken** en
-   klik daarna op **Uitpakken**. Er verschijnt een map **kaboeko**.
-5. Open de map **kaboeko**. Zie je daarin nog een map kaboeko, open die dan ook.
-   Je zit juist als je het bestand **package.json** ziet staan.
-6. Klik bovenaan in de adresbalk van Verkenner, typ **cmd** en druk op
-   **Enter**. Er opent een zwart venster.
-7. Typ **npm install** en druk op **Enter**. Wacht tot het klaar is: dat kan een
-   paar minuten duren. Dit hoef je maar één keer te doen.
+2. Klik met de rechtermuisknop op **kaboeko.zip**, kies **Alles uitpakken** en
+   klik op **Uitpakken**. Zet de map **kaboeko** op het bureaublad.
+3. Start het spel één keer zoals hieronder. De eerste keer duurt het een paar
+   minuten, omdat het spel zichzelf installeert. Daarna heb je geen internet
+   meer nodig.
 
-Ga verder met het hoofdstukje hieronder, vanaf stap 4.
+### Elke keer: het spel starten
 
-### Offline versie: het spel starten (elke keer)
+1. Open de map **kaboeko** en dubbelklik op **START KABOEKO Windows**.
+2. Er verschijnt even een zwart venster. Na een paar seconden opent het spel
+   vanzelf over het hele scherm.
+3. Onderaan in de taakbalk staat nu een venster **Kaboeko server - NIET
+   SLUITEN**. Laat dat staan: sluit je het, dan stopt het spel.
 
-1. Open **Verkenner** en ga naar de map **kaboeko** (die met package.json).
-2. Klik bovenaan in de adresbalk, waar het pad staat (bijvoorbeeld _Deze pc >
-   Bureaublad > kaboeko_). Het pad wordt blauw.
-3. Typ **cmd** en druk op **Enter**. Er opent een zwart venster.
-4. Typ in dat venster **npm run dev** en druk op **Enter**.
-5. Wacht tot er een regel verschijnt met **http://localhost:8080**.
-6. **Sluit het zwarte venster niet.** Je mag het wel minimaliseren (het streepje
-   rechtsboven). Sluit je het, dan stopt het spel.
-7. Open **Google Chrome**, typ in de adresbalk **localhost:8080** en druk op
-   **Enter**.
+> **Op een Mac:** dubbelklik op **START KABOEKO Mac.command**. De allereerste keer
+> klik je met de rechtermuisknop op het bestand en kies je **Open**.
 
-> **Op een Mac:** open de app **Terminal**, typ **cd** gevolgd door een spatie,
-> sleep de map kaboeko in het venster en druk op **Enter**. Voor de eerste
-> installatie typ je daarna **npm install**, om het spel te starten
-> **npm run dev**.
+### Plan B: de online versie
 
-## 4. Volledig scherm
+Werkt het script niet? Open **Google Chrome**, typ **kaboeko.vercel.app** in de
+adresbalk en druk op **F11** voor volledig scherm. Hiervoor heb je wel de hele
+dag internet nodig.
 
-Druk op **F11**. Het spel vult nu het hele scherm. Druk nog eens op **F11** om
-terug te gaan. Je kunt ook op de drie puntjes rechtsboven in Chrome klikken en
-dan op volledig scherm.
+## 4. Het spel sluiten
+
+Het spel opent vanzelf over het hele scherm. Er is geen adresbalk en geen kruisje
+om te sluiten. Zo kunnen kinderen het spel niet per ongeluk wegklikken.
+
+- **Het spel sluiten:** druk op **Alt + F4** (Mac: **Cmd + Q**).
+- **Vergeten?** Geen probleem. Sluit je de laptop af, dan sluit het spel
+  vanzelf mee.
 
 ## 5. De controllers verbinden
 
@@ -115,8 +94,9 @@ Dit doe je alleen de eerste keer. Daarna onthoudt Chrome het, ook na herstarten.
    van speler 2 niets (zie [als er iets misloopt](#9-als-er-iets-misloopt)).
 5. Druk opnieuw op **Shift + D**. Die knoppen verdwijnen weer.
 
-De online en de offline versie onthouden dit apart. Gebruik je allebei, verbind
-de controllers dan in allebei één keer.
+Door het startbestand heeft het spel zijn eigen Chrome. Heb je de controllers
+al eens verbonden in het gewone Chrome of in de online versie, dan moet je ze
+hier toch nog één keer verbinden.
 
 ## 6. De controllers rechtzetten
 
@@ -136,8 +116,7 @@ Voor elk minigame vraagt het spel dit ook zelf.
 2. Steek de kabel van de Bluetooth-zender in de koptelefoonaansluiting van de
    laptop. Zet de zender op zenden (**TX**) en koppel de koptelefoons.
 3. Zet de koptelefoons aan en controleer of je het muziekje van het startscherm
-   hoort. Hoor je niets, klik dan één keer op het scherm of druk op een toets:
-   Chrome speelt pas daarna geluid af.
+   hoort.
 
 **Klaar?** Speel met twee personen één volledig spel. Werkt alles tot en met het
 boek met de boekentips, dan is de stand klaar.
@@ -147,20 +126,20 @@ boek met de boekentips, dan is de stand klaar.
 ### 's Ochtends opstarten
 
 1. Zet het scherm en de laptop aan.
-2. Open het spel ([online of offline](#3-het-spel-openen)).
-3. Druk op **F11**.
-4. Leg beide controllers 3 seconden stil in hun houder.
-5. Zet de koptelefoons aan en controleer het geluid.
-6. Wijs met elke controller naar het scherm en druk op de knop. Werkt het, dan
+2. Dubbelklik op **START KABOEKO Windows** in de map kaboeko.
+3. Leg beide controllers 3 seconden stil in hun houder.
+4. Zet de koptelefoons aan en controleer het geluid.
+5. Wijs met elke controller naar het scherm en druk op de knop. Werkt het, dan
    ben je klaar.
 
 ### 's Avonds afsluiten
 
-1. Druk op **F11** en sluit Chrome.
-2. Offline versie: sluit ook het zwarte venster.
-3. Sluit de laptop af en zet het scherm uit.
-4. Leg de controllers in hun houder.
-5. Hang de koptelefoons aan de lader.
+1. Druk op de **Windows-toets**, klik op **Aan/uit** en kies **Afsluiten**. Het
+   spel sluit vanzelf mee. (Je kunt ook eerst op **Alt + F4** drukken om het
+   spel te sluiten en daarna de laptop afsluiten.)
+2. Zet het scherm uit.
+3. Leg de controllers in hun houder.
+4. Hang de koptelefoons aan de lader.
 
 ## 9. Als er iets misloopt
 
@@ -198,21 +177,22 @@ stand: het spel werkt dan alleen nog met de muis.
 | Een handje wijst scheef of loopt weg        | Leg die controller 3 seconden stil in de houder.                                                                                             |
 | Een knop doet niets                         | Kijk de draad na en neem contact op.                                                                                                         |
 | Het grote scherm blijft zwart               | Kijk of de HDMI-kabel aan beide kanten goed zit en of de laptop niet in slaap is gevallen. Blijft het zwart, bel 4U Renting: +32 475 80 29 92. |
-| Het spel vult niet het hele scherm          | Druk op **F11**.                                                                                                                             |
-| Geen geluid                                 | Kijk het volume en de koptelefoons na. Klik één keer in het spel.                                                                            |
-| Online versie: de pagina laadt niet         | Kijk de wifi na, of gebruik de offline versie.                                                                                               |
-| Offline versie: "Deze site is niet bereikbaar" | Het zwarte venster is gesloten. [Start het spel opnieuw](#offline-versie-het-spel-starten-elke-keer).                                     |
-| De lijst bij Connect controller is leeg     | Kijk de USB-kabel na en sluit andere vensters met het spel.                                                                                  |
+| Het spel vult niet het hele scherm          | Druk op **Alt + F4** en dubbelklik opnieuw op **START KABOEKO Windows**.                                                                     |
+| Geen geluid                                 | Kijk het volume en de koptelefoons na.                                                                                                       |
+| "Deze site is niet bereikbaar"              | Het venster **Kaboeko server** is gesloten. Druk op **Alt + F4** en dubbelklik opnieuw op **START KABOEKO Windows**.                         |
+| Melding "Node.js is niet geinstalleerd"     | Installeer Node.js (zie [installeren](#één-keer-installeren)).                                                                               |
+| Online versie (plan B): de pagina laadt niet | Kijk de wifi na, of gebruik opnieuw **START KABOEKO Windows**.                                                                              |
+| De lijst bij het verbinden van de controllers is leeg | Kijk de USB-kabel na en sluit andere vensters met het spel.                                                                        |
 | Er staat plots groene tekst of een extra paneel | Druk op **F5**.                                                                                                                          |
 | De kinderen zitten vast in een spel         | Houd de knoppen van beide controllers 3 seconden tegelijk ingedrukt: het spel gaat terug naar het startscherm.                               |
 
 ### Werkt niets meer? Alles opnieuw opstarten
 
-1. Sluit Chrome (en bij de offline versie ook het zwarte venster).
+1. Druk op **Alt + F4** om het spel te sluiten.
 2. Trek de USB-kabel van het dockingstation uit, wacht 5 seconden en steek hem
    terug in.
 3. Leg beide controllers in hun houder.
-4. [Open het spel](#3-het-spel-openen) opnieuw en druk op **F11**.
+4. Dubbelklik opnieuw op **START KABOEKO Windows**.
 5. Werkt het nog niet? Herstart de laptop en begin opnieuw.
 
 ### De laptop klaarzetten voor de beurs
@@ -220,7 +200,9 @@ stand: het spel werkt dan alleen nog met de muis.
 - Zet slaapstand en schermbeveiliging uit, zodat het scherm de hele dag aan
   blijft.
 - Stel automatische updates uit tijdens de beursdagen.
-- Zet het spel in Chrome als bladwijzer.
+- Zet een snelkoppeling naar **START KABOEKO Windows** op het bureaublad:
+  klik er met de rechtermuisknop op, kies **Meer opties weergeven** en dan
+  **Kopiëren naar** > **Bureaublad (snelkoppeling maken)**.
 
 ## 10. Hulp nodig?
 
