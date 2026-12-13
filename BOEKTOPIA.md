@@ -152,14 +152,18 @@ boek met de boekentips, dan is de stand klaar.
 
 ### Er staat een foutmelding op het scherm
 
-Zoek de code onderaan het foutscherm op in deze tabel. Zodra alles weer werkt, wordt de
-kaart groen en spelen de kinderen verder. Je hoeft niets te klikken.
+Op het scherm staat **Sorry, beste lezertjes!**, wat er niet werkt, en dat er een
+medewerker van Boektopia aankomt. De code staat klein onderaan.
+
+Zoek die code op in deze tabel. Zodra alles weer werkt, verschijnt er **Alles
+werkt weer!** en spelen de kinderen verder. Je hoeft het scherm niet zelf te
+sluiten.
 
 | Code      | Wat er mis is                        | Wat je doet                                                                                                                                     |
 | --------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **KB-01** | Het spel vindt de controllers niet   | Steek de USB-kabel goed in. Helpt dat niet: uittrekken, 5 seconden wachten, terug insteken. Nog niet? Klik op **Controllers verbinden**.          |
+| **KB-01** | Het spel vindt de controllers niet   | Steek de USB-kabel goed in. Helpt dat niet: uittrekken, 5 seconden wachten, terug insteken. Nog niet? Klik op **Controllers verbinden**, kies **USB JTAG/serial debug unit** en klik op **Verbinden**.          |
 | **KB-02** | De controllers sturen niets          | Leg beide controllers in de houder. Trek de USB-kabel uit, wacht 5 seconden en steek hem terug in. Nog niet? Druk op **F5**.                     |
-| **KB-03** | De controllers zijn bezet            | Sluit alle andere tabbladen en vensters met het spel. Trek de USB-kabel uit en steek hem terug in. Druk op **F5**.                              |
+| **KB-03** | De controllers zijn bezet            | Sluit alle andere tabbladen en vensters met het spel. Trek de USB-kabel uit en steek hem terug in. Druk op **F5**. Nog niet? Klik op **Controllers verbinden**, kies **USB JTAG/serial debug unit** en klik op **Verbinden**.                              |
 | **KB-04** | Verkeerde browser                    | Open het spel in **Google Chrome** of **Microsoft Edge**.                                                                                       |
 | **KB-11** | Controller speler 1 (blauw) werkt niet | Duw de stekker van de draad aan beide kanten stevig aan. Kijk of de draad nergens geknikt of kapot is. Leg de controller stil in de houder. |
 | **KB-12** | Controller speler 2 (rood) werkt niet  | Zoals bij KB-11, voor de rode controller.                                                                                                      |
@@ -174,6 +178,7 @@ stand: het spel werkt dan alleen nog met de muis.
 
 | Probleem                                    | Wat je doet                                                                                                                                  |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| De controllers doen niets en er komt geen foutscherm | Klik op het **Kaboeko-logo linksonder**, kies **USB JTAG/serial debug unit** en klik op **Verbinden**. |
 | Een handje wijst scheef of loopt weg        | Leg die controller 3 seconden stil in de houder.                                                                                             |
 | Een knop doet niets                         | Kijk de draad na en neem contact op.                                                                                                         |
 | Het grote scherm blijft zwart               | Kijk of de HDMI-kabel aan beide kanten goed zit en of de laptop niet in slaap is gevallen. Blijft het zwart, bel 4U Renting: +32 475 80 29 92. |
