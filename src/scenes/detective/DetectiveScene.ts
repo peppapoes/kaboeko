@@ -740,6 +740,7 @@ export class DetectiveScene extends Scene {
 
   private throwNet() {
     if (!this.netTool) return;
+    playGameSound(this, SOUND, 'catch');
     this.tweens.add({ targets: this.netTool, angle: { from: 0, to: -35 }, duration: 120, yoyo: true, ease: 'Quad.Out' });
   }
 
@@ -757,7 +758,6 @@ export class DetectiveScene extends Scene {
     if (!suspect || !this.canCatch(point)) return;
 
     // Caught! The sign folds out and he goes into his slot on it.
-    playGameSound(this, SOUND, 'catch');
     const caughtSound = CAUGHT_SOUND[suspect.def.key];
     if (caughtSound) playGameSound(this, SOUND, caughtSound);
     suspect.caught = true;
@@ -836,7 +836,7 @@ export class DetectiveScene extends Scene {
     if (!sign || !slot) return;
     const x = slot.x * S.width;
     const y = slot.y * S.height;
-    const cover = this.add.rectangle(x, y, S.slotWidth * S.width, S.slotHeight * S.height, S.board);
+    const cover = this.add.rectangle(S.cover.x * S.width, y, S.cover.width * S.width, S.slotHeight * S.height, S.board);
     const figure = this.add.image(x, y, key);
     figure.setScale(Math.min((S.slotWidth * S.width * 0.95) / figure.width, (S.slotHeight * S.height * 0.95) / figure.height));
     sign.add([cover, figure]);

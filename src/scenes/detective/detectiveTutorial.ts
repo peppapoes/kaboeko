@@ -2,10 +2,8 @@ import { Math as PMath, type GameObjects, type Geom, type Scene, type Tweens } f
 import { GAME_WIDTH, RENDER_SCALE } from '../../config';
 import { distanceToRect } from '../../shared/minigameShared';
 import { popIn, sinkOut } from '../../shared/puppet';
-import { playGameSound } from '../../shared/sounds';
 import { addCheck, addSplitBackdrop, addTutorialHeader, STEP_DONE, StepPill, type Player } from '../../shared/tutorialSteps';
 import { CLUE_HOVER, DEPTH, INTRO_SIGN, PRACTICE } from './detectiveConfig';
-import { SOUND } from './detectiveSounds';
 
 /*
  * The intro and the mini tutorial of the detective minigame (after the title screen):
@@ -252,7 +250,6 @@ export class DetectiveTutorial {
     const { suspect } = practice;
     if (practice.done.p2 || !suspect.getBounds().contains(net.x, net.y)) return;
     practice.done.p2 = true;
-    playGameSound(scene, SOUND, 'catch');
     practice.found.p2 = true;
     practice.walk.stop();
     practice.bounce.stop();
