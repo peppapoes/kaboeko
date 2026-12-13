@@ -104,13 +104,16 @@ dan op volledig scherm.
 
 Dit doe je alleen de eerste keer. Daarna onthoudt Chrome het, ook na herstarten.
 
-1. Klik rechtsboven in het spel op **Connect controller**.
+1. Klik met de muis of het touchpad van de laptop op het **Kaboeko-logo
+   linksonder** in het spel. (Dat is een geheime knop: de kinderen kunnen hem
+   niet gebruiken.)
 2. Er opent een klein venster met een lijst. Kies de controllerbox:
    **USB JTAG/serial debug unit**.
 3. Klik op **Verbinden**.
-4. Rechtsboven staan nu **P1** en **P2**, elk met een controller-icoontje: beide
+4. Druk op **Shift + D**: rechtsboven staan nu **P1** en **P2**, elk met een controller-icoontje: beide
    controllers zijn verbonden. Staat er **P2 mouse**, dan stuurt de controller
    van speler 2 niets (zie [als er iets misloopt](#9-als-er-iets-misloopt)).
+5. Druk opnieuw op **Shift + D**. Die knoppen verdwijnen weer.
 
 De online en de offline versie onthouden dit apart. Gebruik je allebei, verbind
 de controllers dan in allebei één keer.
@@ -170,7 +173,7 @@ boek met de boekentips, dan is de stand klaar.
 
 ### Er staat een foutmelding op het scherm
 
-Volg de stappen onder **Voor de medewerker**. Zodra alles weer werkt, wordt de
+Zoek de code onderaan het foutscherm op in deze tabel. Zodra alles weer werkt, wordt de
 kaart groen en spelen de kinderen verder. Je hoeft niets te klikken.
 
 | Code      | Wat er mis is                        | Wat je doet                                                                                                                                     |

@@ -14,6 +14,8 @@ import { TEXTS } from '../shared/texts';
  *          wire to the controller is loose) or that player sends nothing
  *   KB-21 / KB-22  the button of player 1 / 2 stays pressed (stuck, or a short in its wire)
  *
+ * What to do for each code is in README.md ("Foutcodes"); the screen itself only says what is wrong.
+ *
  * Only on a computer that had working controllers before (remembered in localStorage), so
  * working with only the mouse and keyboard never shows it. Esc on the error screen forgets
  * them again ("verder zonder controllers"). While it is shown, the game is paused.
@@ -63,20 +65,19 @@ function problemFor(broken: ControllerPlayer[]): Problem {
   return {
     key: `sensor-${broken.join('')}`,
     code: both ? 'KB-13' : `KB-1${broken[0]}`,
-    icon: 'controller',
-    ...(both ? T.sensorBoth : T.sensor(broken[0])),
+    what: both ? T.controllers : T.controller(broken[0]),
   };
 }
 
 function buttonProblem(player: ControllerPlayer): Problem {
-  return { key: `button-${player}`, code: `KB-2${player}`, icon: 'button', ...T.button(player) };
+  return { key: `button-${player}`, code: `KB-2${player}`, what: T.button(player) };
 }
 
 const PROBLEMS = {
-  browser: (): Problem => ({ key: 'browser', code: 'KB-04', icon: 'browser', ...T.browser }),
-  busy: (): Problem => ({ key: 'busy', code: 'KB-03', icon: 'usb', ...T.busy, action: connectAction() }),
-  usb: (): Problem => ({ key: 'usb', code: 'KB-01', icon: 'usb', ...T.usb, action: connectAction() }),
-  noData: (): Problem => ({ key: 'nodata', code: 'KB-02', icon: 'usb', ...T.noData }),
+  browser: (): Problem => ({ key: 'browser', code: 'KB-04', what: T.controllers }),
+  busy: (): Problem => ({ key: 'busy', code: 'KB-03', what: T.controllers, action: connectAction() }),
+  usb: (): Problem => ({ key: 'usb', code: 'KB-01', what: T.controllers, action: connectAction() }),
+  noData: (): Problem => ({ key: 'nodata', code: 'KB-02', what: T.controllers }),
 };
 
 export function startControllerWatch(game: Game) {
