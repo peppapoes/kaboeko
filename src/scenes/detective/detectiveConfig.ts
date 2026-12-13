@@ -215,7 +215,7 @@ export const SUSPECT_SIGN = {
   x: 1566,
   y: 110,
   scale: 0.84,
-  foldedOffset: 0.54,
+  foldedOffset: 0.49,
   /** How long it stays open after a catch (ms). */
   openTime: 1800,
   /** The silhouettes: center of each slot, its height, and the board colour behind them. */
@@ -225,6 +225,12 @@ export const SUSPECT_SIGN = {
     'dt-moriarty': { x: 0.343, y: 0.594 },
     'dt-bowler': { x: 0.343, y: 0.81 },
   } as Record<string, { x: number; y: number }>,
+  /**
+   * The brown patch that hides a silhouette: it stays between the two wooden posts
+   * (cover.x = its middle, cover.width).
+   */
+  cover: { x: 0.353, width: 0.28 },
+  /** The room for a caught suspect in his slot. */
   slotWidth: 0.29,
   slotHeight: 0.2,
   board: 0x743e21,
@@ -257,7 +263,7 @@ export const ACCUSE_SIGN = { key: 'dt-sign2', file: 'signs/sign2.svg', y: -235, 
 export const NOTEBOOK_ROW = { key: 'dt-notebook-row', file: 'signs/notitieboek-horizontaal.svg', y: 1059, width: 1818 };
 
 /** The tools as cursors: width on screen, and the point (fraction of the image) that is the cursor. */
-export const GLASS_TOOL = { width: 340, originX: 0.36, originY: 0.33 };
+export const GLASS_TOOL = { width: 300, originX: 0.36, originY: 0.33 };
 export const NET_TOOL = { width: 380, originX: 0.55, originY: 0.28 };
 /**
  * The "speler 1 / 2" labels next to the tools (see playerLabel.ts): where their middle

@@ -12,7 +12,7 @@ import type { GameSoundDef } from '../../shared/sounds';
 export const SOUND = {
   /** A found clue is picked up and goes to the notebook (not in the tutorial). A short bit of a long file. */
   writing: { key: 'dt-sound-writing', file: 'sounds/writing.mp3', volume: 1.35, seek: 0.45, duration: 1.15 },
-  /** Player 2 catches a suspect with the net. */
+  /** Player 2 swings the net (every click, hit or miss). */
   catch: { key: 'dt-sound-catch', file: 'sounds/catch.mp3', volume: 1.43, seek: 0.1 },
   /** The chosen suspect is not the thief (quiet recording). */
   wrong: { key: 'dt-sound-wrong', file: 'sounds/wrong.mp3', volume: 1.55, seek: 0 },
