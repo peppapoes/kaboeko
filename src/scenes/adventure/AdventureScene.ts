@@ -55,6 +55,7 @@ import { Sea, SEA, waveY } from './adventureSea';
 import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
+import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 
 /*
  * Minigame "avontuur": sail to the treasure island together.
@@ -294,6 +295,7 @@ export class AdventureScene extends Scene {
     this.load.image('av-back', 'assets/general/back-button.png');
     preloadBookPages(this, BOOK_PAGES);
     preloadTutorial(this);
+    preloadButtonHint(this);
     PlayerPointers.preload(this);
     preloadMusic(this, 'adventure');
     preloadEndSound(this);
@@ -353,6 +355,11 @@ export class AdventureScene extends Scene {
     this.buildBoat();
     this.buildTools();
     this.addBackButton();
+
+    // The button icon at the bottom when a player has to press (see buttonHint.ts): player 1 with a
+    // full bucket, player 2 with the hand on the wheel (not holding it yet); at the island both, for the chest.
+    new ButtonHint(this, 1, () => (this.state === 'sailing' && this.bucketFull) || this.state === 'chest');
+    new ButtonHint(this, 2, () => (this.state === 'sailing' && !this.grab && this.handOnWheel()) || this.state === 'chest');
 
     // Both players have their own pointer (player 1 controller, player 2 mouse).
     // During the game they are the bucket and the red hand; before and after, the normal hands.
@@ -941,6 +948,13 @@ export class AdventureScene extends Scene {
   private wheelCenter() {
     if (this.state === 'tutorial') return PRACTICE.wheel;
     return { x: PIVOT.x + WHEEL.x, y: PIVOT.y + WHEEL.y + this.boatOffset() };
+  }
+
+  /** Is player 2's hand close enough to grab the wheel? */
+  private handOnWheel() {
+    const hand = this.handPosition();
+    const center = this.wheelCenter();
+    return PMath.Distance.Between(hand.x, hand.y, center.x, center.y) <= CONFIG.WHEEL.grabRadius;
   }
 
   private onPointerMove(pointer: Input.Pointer) {

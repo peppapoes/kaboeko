@@ -23,16 +23,9 @@ import {
   SIGN_BOARD,
   SIGN_BOARD_COLOR,
   SIGNS,
-  CARDS,
   INTRO_SIGN,
   TURN_MESSAGE,
   FONT,
-  CARD_LEAN,
-  CARD_BOTTOM_Y,
-  IDLE_HINT_TIME,
-  HINT_CARD_TIME,
-  IDLE_MOVE_THRESHOLD,
-  HINT_CARD_X,
   type FindDef,
   FINDS,
   QUOTE_LOOKS,
@@ -50,7 +43,7 @@ import { fillProgressBar, finishProgressBar, makeProgressBar, type ProgressBar }
 import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
-import { dropIn, hop, popIn, riseIn, setRestAngle, sinkOut, swing } from '../../shared/puppet';
+import { dropIn, hop, popIn, riseIn, swing } from '../../shared/puppet';
 import { inputManager } from '../../input/InputManager';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
 import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
@@ -60,7 +53,7 @@ import { preloadTutorial } from '../../shared/tutorialSteps';
 import { introSignText, makeSignTexture } from '../../shared/signText';
 import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
-import { makeTutorialCard } from '../../shared/tutorialCard';
+import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 
 /*
  * Minigame "geschiedenis".
@@ -127,10 +120,6 @@ export class GeschiedenisScene extends Scene {
   private sparkles: GameObjects.Image[] = [];
   private signs: Sign[] = [];
   private lastPointer = new PMath.Vector2();
-  /** The "pick up" and "place" cards show up by themselves only the first time. */
-  private seenCard = { pickUp: false, place: false };
-  /** Scene time of the last movement or click (for the idle hint). */
-  private lastActivity = 0;
   /** Has "Speler 2, jouw beurt!" been shown yet (only the first time it is player 2's turn)? */
   private player2TurnShown = false;
 
@@ -201,7 +190,6 @@ export class GeschiedenisScene extends Scene {
   private splitTools = false;
   /** The players' hands, on the title, intro and end screens (while playing, the tools are the cursor). */
   private pointers!: PlayerPointers;
-  private card?: GameObjects.Image;
   private overlay!: GameObjects.Rectangle;
   private backButton?: GameObjects.Image;
   /** Sounds: digging and brushing play while it happens; the music while the book is still in the sand. */
@@ -247,13 +235,13 @@ export class GeschiedenisScene extends Scene {
     this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
     preloadTutorial(this);
+    preloadButtonHint(this);
   }
 
   /** The sign and the quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const key = INTRO_SIGN.key;
     return Promise.all([
-      ...Object.values(CARDS).map((c) => makeTutorialCard(this, c.key, c.card, TEXTS.geschiedenis.cards[c.card])),
       makeSignTexture(this, key, `${key}-blank`, introSignText(TEXTS.geschiedenis.introSign, { x: 350, y: 362 })),
       ...FINDS.map((find) => {
         const card = find.quote?.card;
@@ -279,9 +267,7 @@ export class GeschiedenisScene extends Scene {
     this.active = undefined;
     this.progress = undefined;
     this.signs = [];
-    this.seenCard = { pickUp: false, place: false };
     this.player2TurnShown = false;
-    this.lastActivity = this.time.now;
     this.title.reset();
     this.tutorial.reset();
     this.introBrush = undefined;
@@ -289,7 +275,6 @@ export class GeschiedenisScene extends Scene {
     this.splitTools = false;
     this.quote = undefined;
     this.sparkles = [];
-    this.card = undefined;
     this.backButton = undefined;
     this.digSound = new ActivityLoop(this, SOUND.dig.key, SOUND.dig);
     this.brushSound = new ActivityLoop(this, SOUND.brush.key, SOUND.brush);
@@ -330,6 +315,11 @@ export class GeschiedenisScene extends Scene {
     // The back button is there from the start (title and intro too).
     this.backButton = addBackButton(this, { key: 'gs-back', depth: DEPTH.backButton });
 
+    // The button icon at the bottom when a player has to press (see buttonHint.ts):
+    // player 1 picks up the find, player 2 puts it on its sign.
+    new ButtonHint(this, 1, () => this.state === 'pickUp');
+    new ButtonHint(this, 2, () => this.state === 'place');
+
     void this.title.show();
   }
 
@@ -343,7 +333,6 @@ export class GeschiedenisScene extends Scene {
     // Cap the distance so jumping the pointer around doesn't count as digging.
     const moved = Math.min(PMath.Distance.Between(this.lastPointer.x, this.lastPointer.y, x, y), 100);
     this.lastPointer.set(x, y);
-    if (moved >= IDLE_MOVE_THRESHOLD) this.lastActivity = this.time.now;
 
     // Tutorial: each tool has its own player (see updateSplitTools).
     if (this.splitTools) return;
@@ -356,10 +345,6 @@ export class GeschiedenisScene extends Scene {
 
   /** "The button" (mouse click for now, ESP32 button later). */
   private pressButton() {
-    this.lastActivity = this.time.now;
-    // Any button press puts away an explanation card that is still up.
-    this.hideCard();
-
     // Not before the controllers are calibrated.
     if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
     else if (this.state === 'pickUp') this.pickUp();
@@ -529,7 +514,6 @@ export class GeschiedenisScene extends Scene {
       // The trowel is already the cursor (since the tutorial): the game has started.
       this.setTool('trowel');
       this.state = 'dig';
-      this.lastActivity = this.time.now;
       this.showTurnMessage('p1');
     });
   }
@@ -561,7 +545,6 @@ export class GeschiedenisScene extends Scene {
     });
   }
 
-  /** Every frame: bring the explanation back when the players seem stuck. */
   update() {
     this.updateSplitTools();
     this.placeToolLabels();
@@ -576,56 +559,6 @@ export class GeschiedenisScene extends Scene {
     // Player 2's turn: player 2 moves the brush (the mouse, or player 2's controller).
     // Player 1's turn: player 1's controller, if connected.
     inputManager.setPointerOwner(player === 'p2' ? 2 : undefined);
-    if (!player) return;
-
-    const now = this.time.now;
-    if (now - this.lastActivity < IDLE_HINT_TIME) return;
-    this.lastActivity = now; // next hint after another IDLE_HINT_TIME of nothing
-    if (!this.card) this.showHint(player);
-  }
-
-  /** A card on a stick that rises from below and sways. */
-  private addCard(card: (typeof CARDS)[keyof typeof CARDS], x = card.x): GameObjects.Image {
-    const image = this.add
-      .image(x, card.bottomY ?? CARD_BOTTOM_Y, card.key)
-      .setOrigin(0.5, 1)
-      .setScale(card.scale / RENDER_SCALE)
-      .setDepth(DEPTH.card);
-
-    // Cards lean towards the outside of the screen: left cards to the left, right cards to the right.
-    // `card.lean` is how much the drawing itself already leans (+ = to the right).
-    const side = x < GAME_WIDTH / 2 ? -1 : 1;
-    setRestAngle(image, side * CARD_LEAN - card.lean);
-    return image;
-  }
-
-  private showCard(card: (typeof CARDS)[keyof typeof CARDS], x = card.x) {
-    this.hideCard();
-    this.card = this.addCard(card, x);
-    riseIn(this, this.card, { gentle: true });
-  }
-
-  /** The explanation card for what that player has to do right now (when they seem to have forgotten). */
-  private showHint(player: 'p1' | 'p2') {
-    if (this.state === 'done') return;
-
-    const card =
-      player === 'p1'
-        ? this.state === 'pickUp' ? CARDS.pickUp : CARDS.introP1
-        : this.state === 'place' ? CARDS.place : CARDS.introP2;
-    this.showCard(card, HINT_CARD_X[player]);
-
-    const shown = this.card;
-    this.time.delayedCall(HINT_CARD_TIME, () => {
-      if (this.card === shown) this.hideCard();
-    });
-  }
-
-  private hideCard() {
-    const card = this.card;
-    if (!card) return;
-    this.card = undefined;
-    sinkOut(this, card, { onComplete: () => card.destroy() });
   }
 
   /** A tool that follows the pointer, with a player label next to it. */
@@ -785,13 +718,6 @@ export class GeschiedenisScene extends Scene {
     this.state = 'pickUp';
     this.active = find;
     hop(this, container);
-
-    // Explain the first time only; after that the card comes back when they do nothing for a while (update).
-    if (!this.seenCard.pickUp) {
-      this.seenCard.pickUp = true;
-      // Put the card on the other side of the screen so it doesn't cover the find.
-      this.showCard(CARDS.pickUp, container.x > GAME_WIDTH / 2 ? CARDS.pickUp.x : GAME_WIDTH - CARDS.pickUp.x);
-    }
   }
 
   /** The short "done!" sound: digging or brushing is finished. */
@@ -857,7 +783,6 @@ export class GeschiedenisScene extends Scene {
     const find = this.active;
     if (!find) return;
     this.state = 'busy';
-    this.hideCard();
     this.setTool('none');
     this.showOnlyTargetSilhouette(find);
 
@@ -941,10 +866,6 @@ export class GeschiedenisScene extends Scene {
         } else {
           this.showQuote(find);
           this.state = 'place';
-          if (!this.seenCard.place) {
-            this.seenCard.place = true;
-            this.showCard(CARDS.place);
-          }
         }
       },
     });
@@ -1068,7 +989,6 @@ export class GeschiedenisScene extends Scene {
     if (!find || find.def.sign === undefined) return;
     this.active = undefined;
     this.state = 'busy';
-    this.hideCard();
     this.hideQuote();
     this.setTool('none');
 
@@ -1112,9 +1032,6 @@ export class GeschiedenisScene extends Scene {
     this.state = 'done';
     this.setTool('none');
     this.active = undefined;
-
-    // No more explanation needed: an open card goes away.
-    this.hideCard();
 
     this.tweens.add({ targets: book.container, alpha: 0, scale: 1.2, duration: 400 });
     this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
