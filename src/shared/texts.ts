@@ -16,7 +16,7 @@ export const TEXTS = {
     backToStart: 'Terug naar start',
   },
   calibrate: {
-    sign: ['Leg je controller', 'in de houder'],
+    sign: ['Klik je controller', 'vast aan de zijkant'],
     waiting: 'Wachten...',
     done: 'Klaar!',
   },
