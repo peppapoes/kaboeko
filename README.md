@@ -269,10 +269,11 @@ point) en draait daarop een kleine webserver met de uitslag.
 | Ledstrip nee   | 8    |
 | BOOT-knop      | 0    |
 
-De wifinaam, het wachtwoord en het adres staan bovenaan in de sketch
-(`WIFI_NAAM`, `WIFI_WACHTWOORD`, `SITE_NAAM`). De afbeeldingen van de webpagina
-staan als SVG in `assets.h`. De code van de votebox staat in een apart project,
-niet in deze repository.
+De sketch staat in [hardware/kaboeko-votebox/](hardware/kaboeko-votebox/).
+Upload die met de Arduino IDE (bord: ESP32, library: Adafruit NeoPixel).
+Het wifiwachtwoord staat niet in de repo: kopieer `wifi.example.h` naar
+`wifi.h` en vul het wachtwoord in. Het echte wachtwoord staat in de
+handleiding voor Boektopia.
 
 ## Bronnen
 
