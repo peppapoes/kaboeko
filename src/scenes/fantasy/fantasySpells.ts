@@ -87,9 +87,9 @@ export const SPELLS: SpellDef[] = [
     effect: 'sword',
     // Up and down again (throwing the pen): up on the left, down on the right, so the dots don't overlap.
     shape: [
-      { x: -0.25, y: 0.85 },
+      { x: -0.65, y: 0.85 },
       { x: 0, y: -0.85 },
-      { x: 0.25, y: 0.85 },
+      { x: 0.65, y: 0.85 },
     ],
   },
   {
@@ -163,16 +163,28 @@ function lengthOf(line: Point[]): number {
  * Follows the wand along the dots. The wand has to come within `radius` of
  * the next dot; it may skip a few dots (`lookAhead`), so a slightly sloppy
  * movement still counts, but it can't take a shortcut to the end.
+ * With `strayLimit`: further than that from the movement = start over, so
+ * just waving around doesn't work.
  */
 export class SpellTrace {
   /** How many dots have been reached so far. */
   reached = 0;
+  private paused = false;
 
   constructor(
     readonly dots: Point[],
     private readonly radius: number,
     private readonly lookAhead = 3,
+    private readonly strayLimit = Infinity,
   ) {}
+
+  /**
+   * The wizard has to wait: what was done stays, also when the wand moves away.
+   * Tracing goes on when the wand is back where they stopped.
+   */
+  pause() {
+    this.paused = this.reached > 0;
+  }
 
   get done(): boolean {
     return this.reached >= this.dots.length;
@@ -180,8 +192,8 @@ export class SpellTrace {
 
   /**
    * The wand moved from `from` to `to`. Checks the whole movement in small
-   * steps, so a fast movement doesn't jump over dots. Returns true when more
-   * dots were reached.
+   * steps, so a fast movement doesn't jump over dots. Returns true when the
+   * number of reached dots changed (more, or back to the start).
    */
   feed(from: Point, to: Point): boolean {
     const before = this.reached;
@@ -191,6 +203,12 @@ export class SpellTrace {
       const t = s / steps;
       const x = from.x + (to.x - from.x) * t;
       const y = from.y + (to.y - from.y) * t;
+      if (this.paused) {
+        const stopped = this.dots[this.reached - 1];
+        if (Math.hypot(stopped.x - x, stopped.y - y) > this.radius) continue;
+        this.paused = false;
+      }
+      if (this.reached > 0 && this.distanceTo(x, y) > this.strayLimit) this.reached = 0;
       const last = Math.min(this.reached + this.lookAhead, this.dots.length - 1);
       for (let i = last; i >= this.reached; i--) {
         const dot = this.dots[i];
@@ -200,6 +218,19 @@ export class SpellTrace {
         }
       }
     }
-    return this.reached > before;
+    return this.reached !== before;
+  }
+
+  /** How far (px) a point is from the line through the dots. */
+  private distanceTo(x: number, y: number): number {
+    let nearest = Infinity;
+    for (let i = 1; i < this.dots.length; i++) {
+      const a = this.dots[i - 1];
+      const dx = this.dots[i].x - a.x;
+      const dy = this.dots[i].y - a.y;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      nearest = Math.min(nearest, Math.hypot(x - a.x - dx * t, y - a.y - dy * t));
+    }
+    return nearest;
   }
 }
