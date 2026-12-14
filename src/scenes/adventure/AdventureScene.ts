@@ -55,7 +55,7 @@ import { inputManager } from '../../input/InputManager';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
 import { openClosedBook, preloadBookPages } from '../../shared/bookRecommendations';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
-import { PlayerPointers } from '../../shared/playerPointers';
+import { addHandImage, PlayerPointers } from '../../shared/playerPointers';
 import { popIn } from '../../shared/puppet';
 import { Sea, SEA, waveY } from './adventureSea';
 import { preloadTutorial } from '../../shared/tutorialSteps';
@@ -178,6 +178,8 @@ export class AdventureScene extends Scene {
   private handImage!: GameObjects.Image;
   private handRest: { x: number; y: number } = HAND_START;
   private handMoved = false;
+  /** Blauw handje aan het eiland, zonder controller */
+  private blueHand?: GameObjects.Container;
   private wheelAngle = 0;
   private grab?: {
     angle: number;
@@ -268,6 +270,7 @@ export class AdventureScene extends Scene {
     this.wheelAngle = 0;
     this.grab = undefined;
     this.island = undefined;
+    this.blueHand = undefined;
     this.chest = undefined;
     this.seagulls = undefined;
     this.arriveTime = 0;
@@ -487,6 +490,7 @@ export class AdventureScene extends Scene {
     this.updateBoat(dt);
     this.updateBucket(dt);
     this.updateHand();
+    this.updateBlueHand(dt);
 
     if (this.state === 'sailing' && this.voyageTime >= CONFIG.VOYAGE_TIME && this.obstacles.every((o) => o.passed)) {
       this.startArrival();
@@ -886,6 +890,14 @@ export class AdventureScene extends Scene {
     this.handImage.setScale(((this.grab ? 0.86 : 1) * DESIGN * TOOL_SCALE) / RENDER_SCALE);
   }
 
+  /** Met een controller tekent PlayerPointers het blauwe handje al. */
+  private updateBlueHand(dt: number) {
+    if (!this.blueHand) return;
+    if (this.state === 'done') this.bucketTarget(dt);
+    const show = inputManager.getMode() !== 'tilt' && !inputManager.cursorsHidden();
+    this.blueHand.setPosition(this.keyboardPos.x, this.keyboardPos.y).setVisible(show);
+  }
+
   // Knoppen en toetsen (zonder controller: ZQSD/pijltjes + spatie)
 
   private onSelect(event: { player?: number }) {
@@ -931,6 +943,7 @@ export class AdventureScene extends Scene {
     this.emptyBucket();
     this.tweens.add({ targets: [this.bucket, this.hand], alpha: 0, duration: 400 });
     this.pointers.show();
+    this.blueHand = addHandImage(this, 1, this.keyboardPos.x, this.keyboardPos.y, 110).setDepth(1000).setVisible(false);
     const puddles = this.puddles;
     this.puddles = [];
     puddles.forEach((puddle) => {
