@@ -1,3 +1,9 @@
+/*
+ * De Detective-game: speler 1 zoekt aanwijzingen met het vergrootglas, speler 2
+ * vangt verdachten met het net. Daarna kiezen ze samen wie de dief is.
+ * Verloop: titel -> uitleg en oefenen (detectiveTutorial.ts) -> aftellen -> zoeken -> beschuldigen -> boek.
+ */
+
 import { playGameSound, playSound, preloadGameSounds } from '../../shared/sounds';
 import { GameTitle } from '../../shared/gameTitle';
 import { DetectiveTutorial } from './detectiveTutorial';
@@ -43,31 +49,6 @@ import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
 import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 
-/*
- * Minigame "detective".
- *
- *  0. Title: "DETECTIVE" with the letters falling in one by one, then the
- *     net and the magnifying glass come in.
- *  1. Intro: the title goes, the screen splits in two (player 1 blue, player 2 pink),
- *     the sign comes down and the step pills come up (see tutorialSteps.ts). Then a
- *     mini tutorial: the glass and net become the cursors; player 1 finds a clue hidden
- *     on a door (glass on it + button), player 2 catches a stickman walking to and fro
- *     with the net (he goes onto the "suspect" sign). When both did it:
- *     "Hou je klaar!", 3, 2, 1, "Start!" and the game starts.
- *  2. Search (both at the same time):
- *     - Player 1 (magnifying glass) finds the 3 clues in and around the
- *       bookcases: the glass on a clue makes it grow a bit, a click takes it.
- *       The notebook in the corner then comes up and the clue goes in it.
- *     - Player 2 (net) catches the 4 suspects that walk past, behind or in
- *       front of the bookcases, or peek out next to one (click while the net
- *       is on them). Caught = to a row at the bottom.
- *  3. Accusation: the 4 suspects in a row and the notebook with the clues.
- *     Click on the one you think is the thief. Wrong = try again.
- *  4. The thief (Meneer Grondijs, the man with the bowler hat) drops the stolen book.
- *
- * Controls: player 1 = controller or keyboard, player 2 = mouse/trackpad.
- */
-
 type State =
   | 'title'
   | 'titleReady'
@@ -89,15 +70,14 @@ interface SuspectState {
   image: GameObjects.Image;
   caught: boolean;
   walk?: Tweens.Tween;
-  /** Search: is he behind a bookcase right now (then a click on the bookcase doesn't catch him)? */
+  /** Staat hij nu achter een boekenkast? */
   behind?: boolean;
 }
 
 export class DetectiveScene extends Scene {
-  /** The back button (top left), to press it when the end book is left alone. */
   private backButton?: GameObjects.Image;
   private state: State = 'title';
-  /** The title screen (see shared/gameTitle.ts). The net and the magnifying glass are the two props. */
+  /** Titelscherm (shared/gameTitle.ts). */
   private title = new GameTitle(
     this,
     {
@@ -112,7 +92,6 @@ export class DetectiveScene extends Scene {
       at: TITLE_BIG,
       center: TITLE_SVG_CENTER,
       letterDepth: DEPTH.content,
-      // The signs get their text.
       prepare: () => this.makeSigns(),
       props: [
         {
@@ -139,7 +118,6 @@ export class DetectiveScene extends Scene {
   );
   private pointers!: PlayerPointers;
 
-  // Game
   private glassTool?: GameObjects.Image;
   private netTool?: GameObjects.Image;
   private glassLabel?: GameObjects.Image;
@@ -151,28 +129,18 @@ export class DetectiveScene extends Scene {
   private walkQueue: SuspectState[] = [];
   private walking?: SuspectState;
   private notebook?: GameObjects.Container;
-  /** The clue under the magnifying glass (search). */
   private hoverClue?: ClueState;
-  /**
-   * A found clue is going into the notebook: player 1 waits until it is in, but
-   * player 2 can go on catching suspects in the meantime.
-   */
+  /** Speler 1 wacht tot de aanwijzing in het notitieboek zit, speler 2 kan verder. */
   private notebookBusy = false;
   private notebookCount?: GameObjects.Text;
   private foundCount = 0;
   private caughtCount = 0;
-  /** The "Verdachtes" sign (search) and the timer that folds it away again. */
   private suspectSign?: GameObjects.Container;
   private foldTimer?: Phaser.Time.TimerEvent;
-  /** Accusation: the check/cross marks on the horizontal notebook (live, for the suspect under the glass). */
-  /** Accusation: the sign and notebook, and the "FOUT!" + quote of a wrong suspect. */
   private accuseObjects: GameObjects.Image[] = [];
   private wrongObjects: GameObjects.Image[] = [];
-  /** Accusation with two players: who chose which suspect, and their hand above it. */
   private accuseChoice: Partial<Record<1 | 2, SuspectState>> = {};
   private choiceHands: Partial<Record<1 | 2, GameObjects.Container>> = {};
-  /** The tutorial: the split screen, the sign and the step pills. */
-  /** The intro and the mini tutorial (see detectiveTutorial.ts). */
   private tutorial = new DetectiveTutorial(this, {
     inState: (state) => this.state === state,
     setState: (state) => {
@@ -194,7 +162,6 @@ export class DetectiveScene extends Scene {
     this.load.image('dt-background', PATH + 'background/background.png');
     this.load.svg('dt-net', PATH + 'controllers/net.svg', { scale: RENDER_SCALE });
     this.load.svg('dt-glass', PATH + 'controllers/vergrootglas.svg', { scale: RENDER_SCALE });
-    // The sign without its text: the text is added later (see signText.ts).
     this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     const P = PRACTICE;
     for (const [key, file] of [
@@ -208,15 +175,12 @@ export class DetectiveScene extends Scene {
     }
     preloadTutorial(this);
     preloadButtonHint(this);
-    // Loaded as text: split into one image per letter (see svgParts.ts).
     this.load.text('dt-title', PATH + 'background/detective.svg');
-    // Shared with the geschiedenis game.
     this.load.image('dt-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
     preloadMusic(this, 'detective');
     preloadEndSound(this);
 
-    // Game
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
     BOOKCASES.forEach((c) => svg(c.key, c.file));
     CLUES.forEach((c) => {
@@ -229,13 +193,10 @@ export class DetectiveScene extends Scene {
     svg(`${NOTEBOOK_ROW.key}-blank`, NOTEBOOK_ROW.file);
     svg(`${ACCUSE_SIGN.key}-blank`, ACCUSE_SIGN.file);
     svg(`${ENDING.sign.key}-blank`, ENDING.sign.file);
-    // The stolen book (the same as in the menu).
     this.load.svg('dt-stolen-book', PATH + 'background/detectieve-boek.svg', { width: 600 * RENDER_SCALE });
-    // The open book at the end, with the recommendations.
     preloadBookPages(this, BOOK_PAGES);
   }
 
-  /** The wooden signs, the notebook and the quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const make = (key: string, lines: SignLine[]) => makeSignTexture(this, key, `${key}-blank`, lines);
     const T = TEXTS.detective;
@@ -254,11 +215,8 @@ export class DetectiveScene extends Scene {
   create() {
     setupCamera(this);
     playMusic(this, 'tutorial');
-    // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
-    // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
-    // Controller in 'point' mode: "point at the star" first, to set the center.
     inputManager.startRecenter(this);
 
     this.state = 'title';
@@ -289,22 +247,16 @@ export class DetectiveScene extends Scene {
 
     this.add.image(0, 0, 'dt-background').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.background);
 
-    // The players' hands as the cursor.
     this.pointers = new PlayerPointers(this);
     this.pointers.show();
-    // Title and explanation: both players' hands (player 1 controller, player 2 mouse).
     inputManager.setSplit(this);
 
     this.addBackButton();
 
-    // The button icon at the bottom when a player can click something (see buttonHint.ts):
-    // player 1 on a clue, player 2 with the net on a suspect. (Not when choosing the thief.)
-    // Player 1's icon goes right of the notebook (in the bottom left corner).
     new ButtonHint(this, 1, () => this.state === 'search' && !!this.hoverClue && !this.notebookBusy, { x: 760 });
     new ButtonHint(this, 2, () => this.state === 'search' && this.canCatch(this.netPoint()));
 
     this.input.on('pointerup', this.pressButton, this);
-    // Clicks with player and position (net throws), from the input manager.
     inputManager.on('select', this.onSelect, this);
     this.events.once('shutdown', () => {
       this.input.off('pointerup', this.pressButton, this);
@@ -315,9 +267,8 @@ export class DetectiveScene extends Scene {
     void this.title.show();
   }
 
-  /** "The button" (mouse click for now, ESP32 button later). */
+  /** Wat de knop doet (titel: verder) */
   private pressButton() {
-    // Not before the controllers are calibrated.
     if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
@@ -325,20 +276,12 @@ export class DetectiveScene extends Scene {
     this.backButton = addBackButton(this, { key: 'dt-back', depth: DEPTH.backButton });
   }
 
-  // ---------------------------------------------------------------------------
-  // Title
-  // ---------------------------------------------------------------------------
+  // Beweging van het net en het vergrootglas op de titel en in de uitleg
 
-  // ---------------------------------------------------------------------------
-  // Intro
-  // ---------------------------------------------------------------------------
-
-  /** The net swishes back and forth, as if catching something. */
   private netSwish(net: GameObjects.Image) {
     this.tweens.add({ targets: net, angle: { from: -12, to: 14 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
 
-  /** The magnifying glass moves around in small circles, searching. */
   private glassCircle(glass: GameObjects.Image) {
     this.stopCircle(glass);
     const cx = glass.x;
@@ -351,7 +294,6 @@ export class DetectiveScene extends Scene {
       repeat: -1,
       onUpdate: (t) => {
         const a = t.getValue() ?? 0;
-        // Starts at its spot (a = 0) and goes round from there.
         glass.setPosition(cx + Math.cos(a) * radius - radius, cy + Math.sin(a) * radius);
       },
     });
@@ -364,21 +306,12 @@ export class DetectiveScene extends Scene {
     tool.setData('circle', undefined);
   }
 
-  // ---------------------------------------------------------------------------
-  // Mini tutorial
-  // ---------------------------------------------------------------------------
+  // Oefenen: elke speler probeert zijn taak één keer
 
-  /**
-   * The glass and net next to the cards become the cursors, and each player tries
-   * their job once: player 1 finds a hidden clue with the glass (and presses the
-   * button), player 2 catches a suspect that walks to and fro with the net.
-   */
   private startTutorial() {
     this.state = 'tutorial';
-    // During the tutorial each player stays on their own half of the screen.
     inputManager.setHalves(this);
 
-    // The tools of the title take over from the hands, right where they are.
     const { first: net, second: glass } = this.title.takeProps();
     const glassAt = { x: glass?.x ?? TOOL_SPOTS.intro.glass.x, y: glass?.y ?? TOOL_SPOTS.intro.glass.y };
     for (const tool of [glass, net]) {
@@ -387,7 +320,6 @@ export class DetectiveScene extends Scene {
       this.tweens.killTweensOf(tool);
       tool.destroy();
     }
-    // On the keyboard, player 1's pointer starts at the glass.
     inputManager.setKeyboardCursor(glassAt);
     this.addCursorTools();
     for (const tool of [this.glassTool, this.netTool, this.glassLabel, this.netLabel]) if (tool) popIn(this, tool, { duration: 350 });
@@ -395,34 +327,25 @@ export class DetectiveScene extends Scene {
     this.tutorial.startPractice();
   }
 
-  /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
     runCountdown(this, { y: 600, depth: DEPTH.message, angles: [-4, 3, -2, 4, -3] }, then);
   }
 
-  // ---------------------------------------------------------------------------
-  // Start: clear the intro, build the library
-  // ---------------------------------------------------------------------------
+  // Van uitleg naar spel: aftellen en de bibliotheek opbouwen
 
   private startGame() {
     this.state = 'busy';
-    // The tutorial is over: the whole screen for both again.
     inputManager.setHalves(null);
 
-    // The intro goes: the sign back up, the split screen fades, the step pills and the rest down, tools away.
     this.tutorial.dismiss();
 
-    // Hou je klaar, 3, 2, 1, start: then the library.
     this.time.delayedCall(700, () => this.countdown(() => {
-      // The countdown is over: the tutorial music makes way for the main theme.
       playMusic(this, 'detective');
       this.buildSearch();
     }));
   }
 
-  /** The tools follow the players: glass = player 1 (controller), net = player 2 (mouse). */
   private addCursorTools() {
-    // Already there since the tutorial.
     if (this.glassTool) return;
     this.glassTool = this.add.image(0, 0, 'dt-glass').setOrigin(GLASS_TOOL.originX, GLASS_TOOL.originY).setDepth(DEPTH.cursorTool);
     this.glassTool.setScale(GLASS_TOOL.width / this.glassTool.width);
@@ -430,18 +353,12 @@ export class DetectiveScene extends Scene {
     this.netTool.setScale(NET_TOOL.width / this.netTool.width);
     this.glassLabel = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.cursorTool);
     this.netLabel = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.cursorTool);
-    // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.glassTool, this.netTool, this.glassLabel, this.netLabel);
 
-    // The tools are the cursors now, not the hands.
     this.pointers.hide();
     this.input.setDefaultCursor('none');
   }
 
-  /**
-   * Player 1's own pointer (controller or keyboard). Never the mouse: without a controller
-   * the glass stays where it is until player 1 moves it (like the bucket in Avontuur).
-   */
   private glassPoint(): { x: number; y: number } {
     return inputManager.getPlayerCursor(1);
   }
@@ -450,7 +367,6 @@ export class DetectiveScene extends Scene {
     return inputManager.getPlayerCursor(2);
   }
 
-  /** Put a "speler 1 / 2" label next to its tool (it stays on screen, see playerLabel.ts). */
   private placeLabel(label: GameObjects.Image | undefined, tool: { x: number; y: number }, offset: { x: number; y: number }) {
     if (!label) return;
     const at = playerLabelOffset(tool, offset);
@@ -465,19 +381,15 @@ export class DetectiveScene extends Scene {
       this.searchObjects.push(image);
     }
 
-    // Clues: hidden until the magnifying glass is on them.
     this.clues = CLUES.map((def) => {
       const image = this.add.image(def.x, def.y, def.key).setDepth(DEPTH.clue);
       image.setScale(def.width / image.width);
-      // Remember the normal size and spot (the clue grows a bit under the glass).
       image.setData('scale', image.scale).setData('bounds', image.getBounds());
-      // Hidden until the magnifying glass comes near.
       image.setAlpha(0);
       this.searchObjects.push(image);
       return { def, image, found: false };
     });
 
-    // Suspects: walk through the library in a random order, one at a time.
     this.suspects = PMath.RND.shuffle(SUSPECTS.slice()).map((def) => {
       const image = this.add.image(-1000, WALK.front.y, def.key).setOrigin(0.5, 1).setDepth(DEPTH.suspect).setVisible(false);
       image.setScale(WALK.front.height / image.height);
@@ -489,20 +401,16 @@ export class DetectiveScene extends Scene {
     this.addSuspectSign();
     this.addCursorTools();
 
-    // Search right away, so the glass already works while the library builds up.
     this.state = 'search';
     this.time.delayedCall(1800, () => this.walkNext());
   }
 
-  // ---------------------------------------------------------------------------
-  // Every frame
-  // ---------------------------------------------------------------------------
+  // Elk beeld: de cursors en de aanwijzingen bijwerken
 
   update() {
     if (!this.glassTool || !this.netTool) return;
     const glass = this.glassPoint();
     const net = this.netPoint();
-    // In the tutorial, show each tool for its player's step until both players are active.
     const practiceGlass = this.state === 'tutorial' && this.tutorial.player1Practising;
     const hasPlayer1 = inputManager.getMode() === 'tilt';
     const showGlass = hasPlayer1 || practiceGlass;
@@ -514,7 +422,6 @@ export class DetectiveScene extends Scene {
     this.glassLabel?.setVisible(hasPlayer1);
     this.netLabel?.setVisible(showNet);
 
-    // Clues show under the glass even while the notebook is busy (clicking waits until it's done).
     if (this.state === 'search') this.searchClues(glass);
     else if (this.state === 'tutorial') {
       this.tutorial.practiceClue(glass);
@@ -522,14 +429,8 @@ export class DetectiveScene extends Scene {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Search: clues (player 1)
-  // ---------------------------------------------------------------------------
+  // Zoeken: aanwijzingen (speler 1)
 
-  /**
-   * Clues only show under the glass (fading in as it comes near). The clue right
-   * under it grows a little (a click by player 1 then finds it).
-   */
   private searchClues(glass: { x: number; y: number }) {
     const { full, none } = CLUE_HOVER.reveal;
     let under: ClueState | undefined;
@@ -549,14 +450,13 @@ export class DetectiveScene extends Scene {
     this.hoverClue = under;
   }
 
-  /** Player 1 clicks on a clue: it slides into the notebook, which comes to the front. */
+  /** Aanwijzing gevonden: ze schuift in het notitieboek. */
   private findClue(clue: ClueState) {
     clue.found = true;
     this.hoverClue = undefined;
     this.foundCount++;
     this.notebookBusy = true;
 
-    // The notebook comes up in its corner, to the next empty line.
     const notebook = this.notebook!;
     const slot = NOTEBOOK.slots[this.foundCount - 1];
     const local = { x: (slot.x - 0.5) * NOTEBOOK.width, y: (slot.y - 0.5) * NOTEBOOK.height };
@@ -564,7 +464,6 @@ export class DetectiveScene extends Scene {
     const upY = Math.min(NOTEBOOK.corner.y, GAME_HEIGHT - NOTEBOOK.upMargin - local.y * scale);
     this.tweens.add({ targets: notebook, y: upY, angle: 0, duration: 500, ease: 'Back.Out' });
 
-    // The clue slides into that line (with a bit of writing)...
     playGameSound(this, SOUND, 'writing');
     this.tweens.killTweensOf(clue.image);
     clue.image.setDepth(DEPTH.notebook + 1);
@@ -577,7 +476,6 @@ export class DetectiveScene extends Scene {
       duration: 750,
       ease: 'Cubic.InOut',
       onComplete: () => {
-        // ...and becomes the line in the notebook; the count goes up.
         this.tweens.add({ targets: clue.image, alpha: 0, duration: 200 });
         const tip = this.add.image(local.x, local.y, clue.def.tipKey);
         tip.setScale((NOTEBOOK.tipWidth * NOTEBOOK.width) / tip.width);
@@ -587,7 +485,6 @@ export class DetectiveScene extends Scene {
       },
     });
 
-    // Back down, and on with the game.
     this.time.delayedCall(1500, () => {
       this.tweens.add({ targets: notebook, ...NOTEBOOK.corner, duration: 500, ease: 'Cubic.InOut' });
       this.time.delayedCall(500, () => {
@@ -600,7 +497,6 @@ export class DetectiveScene extends Scene {
   private addNotebook() {
     const image = this.add.image(0, 0, NOTEBOOK.key);
     image.setScale(NOTEBOOK.width / image.width);
-    // The count of found clues, in the same handwriting as the rest of the notebook.
     const c = NOTEBOOK.counter;
     this.notebookCount = this.add
       .text((c.x - 0.5) * NOTEBOOK.width, (c.y - 0.5) * NOTEBOOK.height, '0/3', {
@@ -620,11 +516,9 @@ export class DetectiveScene extends Scene {
     this.tweens.add({ targets: this.notebook, y, delay: 500, duration: 600, ease: 'Back.Out' });
   }
 
-  // ---------------------------------------------------------------------------
-  // Search: suspects (player 2)
-  // ---------------------------------------------------------------------------
+  // Zoeken: verdachten (speler 2)
 
-  /** The next suspect shows up somewhere in the library. */
+  /** De volgende verdachte verschijnt. */
   private walkNext() {
     if (this.state !== 'search') return;
     const suspect = this.walkQueue.shift();
@@ -639,7 +533,6 @@ export class DetectiveScene extends Scene {
     else this.walkAcross(suspect, kind);
   }
 
-  /** Walk across the library: in front of the bookcases, behind them, or from the back to the front. */
   private walkAcross(suspect: SuspectState, kind: 'front' | 'behind' | 'diagonal') {
     const { image } = suspect;
     const fromLeft = Math.random() < 0.5;
@@ -649,13 +542,10 @@ export class DetectiveScene extends Scene {
     const scaleFor = (h: number) => h / image.height;
 
     image.setPosition(fromLeft ? -margin : GAME_WIDTH + margin, from.y).setScale(scaleFor(from.height));
-    // Look the way he walks (the drawings look to the right).
     image.setFlipX(!fromLeft);
     this.setBehind(suspect, kind !== 'front');
 
-    // Sometimes he hurries past (faster steps too).
     const fast = Math.random() < WALK.fastChance;
-    // A little bounce in each step.
     this.tweens.add({ targets: image, angle: { from: -3, to: 3 }, duration: fast ? 120 : 260, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.tweens.add({
       targets: image,
@@ -665,14 +555,12 @@ export class DetectiveScene extends Scene {
       duration: fast ? WALK.fastTime : WALK.time,
       ease: 'Linear',
       onUpdate: (tween) => {
-        // Diagonal: comes out from behind the bookcases halfway.
         if (kind === 'diagonal') this.setBehind(suspect, tween.progress < 0.45);
       },
       onComplete: () => this.suspectGone(suspect),
     });
   }
 
-  /** Peek out next to a bookcase, leaning a bit, and duck back. */
   private peek(suspect: SuspectState) {
     const { image } = suspect;
     const caseDef = PMath.RND.pick(BOOKCASES);
@@ -681,7 +569,6 @@ export class DetectiveScene extends Scene {
     const edge = caseDef.x + side * (caseWidth / 2);
     image.setScale(WALK.back.height / image.height).setFlipX(side < 0);
     const width = image.displayWidth;
-    // Starts hidden behind the bookcase, then leans out about half his width.
     image.setPosition(edge - side * (width / 2 + 20), WALK.back.y);
     this.setBehind(suspect, true);
     this.tweens.add({
@@ -696,14 +583,12 @@ export class DetectiveScene extends Scene {
     });
   }
 
-  /** Behind a bookcase or in front of it. */
   private setBehind(suspect: SuspectState, behind: boolean) {
     if (suspect.behind === behind) return;
     suspect.behind = behind;
     suspect.image.setDepth(behind ? DEPTH.bookcase - 1 : DEPTH.suspect);
   }
 
-  /** Not caught: he goes, and comes back later. */
   private suspectGone(suspect: SuspectState) {
     this.tweens.killTweensOf(suspect.image);
     suspect.image.setVisible(false);
@@ -712,15 +597,10 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(WALK.pause, () => this.walkNext());
   }
 
-  /** Stop / go on with the suspect's movement (while the notebook is open). */
-  /**
-   * A click. Player 1 (controller button) finds the clue under the glass;
-   * player 2 (mouse) throws the net.
-   */
+  /** Klik: speler 1 neemt de aanwijzing, speler 2 gooit het net. */
   private onSelect(event: { x: number; y: number; player?: number }) {
     const isPlayer1 = event.player === 1;
 
-    // The whole tool counts, not only its middle: touching the back button presses it.
     const playing = this.state === 'tutorial' || this.state === 'search' || this.state === 'accuse';
     if (playing && pressBackButtonIfTouched(this, this.backButton, isPlayer1 ? this.glassTool : this.netTool)) return;
 
@@ -733,7 +613,6 @@ export class DetectiveScene extends Scene {
       }
       if (!isPlayer1) this.tryCatch(this.netPoint());
     } else if (this.state === 'accuse') {
-      // Either player: a click on the suspect, at their own hand.
       this.tryAccuse(isPlayer1 ? this.glassPoint() : this.netPoint(), isPlayer1 ? 1 : 2);
     }
   }
@@ -744,11 +623,9 @@ export class DetectiveScene extends Scene {
     this.tweens.add({ targets: this.netTool, angle: { from: 0, to: -35 }, duration: 120, yoyo: true, ease: 'Quad.Out' });
   }
 
-  /** Would the net catch the walking suspect at this point? */
   private canCatch(point: { x: number; y: number }) {
     const suspect = this.walking;
     if (!suspect || !suspect.image.getBounds().contains(point.x, point.y)) return false;
-    // Behind a bookcase: only the part next to it counts, not the bookcase itself.
     return !(suspect.behind && this.bookcaseImages().some((b) => b.getBounds().contains(point.x, point.y)));
   }
 
@@ -757,7 +634,7 @@ export class DetectiveScene extends Scene {
     const suspect = this.walking;
     if (!suspect || !this.canCatch(point)) return;
 
-    // Caught! The sign folds out and he goes into his slot on it.
+    // Gevangen: hij gaat naar het bord "Verdachten".
     const caughtSound = CAUGHT_SOUND[suspect.def.key];
     if (caughtSound) playGameSound(this, SOUND, caughtSound);
     suspect.caught = true;
@@ -774,7 +651,6 @@ export class DetectiveScene extends Scene {
     this.tweens.add({
       targets: image,
       x: slot.x,
-      // The image's origin is at his feet.
       y: slot.y + height / 2,
       scale: height / image.height,
       angle: 0,
@@ -782,7 +658,6 @@ export class DetectiveScene extends Scene {
       delay: 200,
       ease: 'Cubic.InOut',
       onComplete: () => {
-        // He becomes part of the sign (in colour, over his silhouette).
         image.setVisible(false);
         this.fillSlot(suspect.def.key);
         this.checkSearchDone();
@@ -791,7 +666,7 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(WALK.pause, () => this.walkNext());
   }
 
-  /** The "Verdachten" sign on the right: folded away, only the label sticks out. */
+  /** Het bord "Verdachten": klapt even open bij elke vangst. */
   private addSuspectSign() {
     const S = SUSPECT_SIGN;
     const image = this.add.image(0, 0, S.key).setOrigin(0, 0);
@@ -800,7 +675,6 @@ export class DetectiveScene extends Scene {
       .container(GAME_WIDTH, S.y, [image])
       .setScale(S.scale)
       .setDepth(DEPTH.caught);
-    // Slides in, folded away.
     this.tweens.add({ targets: this.suspectSign, x: this.foldedX(), delay: 700, duration: 600, ease: 'Back.Out' });
     this.searchObjects.push(this.suspectSign);
   }
@@ -809,7 +683,6 @@ export class DetectiveScene extends Scene {
     return SUSPECT_SIGN.x + SUSPECT_SIGN.foldedOffset * SUSPECT_SIGN.width * SUSPECT_SIGN.scale;
   }
 
-  /** Fold the sign out, and fold it away again a moment after the last catch. */
   private openSuspectSign() {
     const sign = this.suspectSign;
     if (!sign) return;
@@ -821,14 +694,12 @@ export class DetectiveScene extends Scene {
     });
   }
 
-  /** Where a suspect's slot is on screen, with the sign open. */
   private suspectSlot(key: string): { x: number; y: number } {
     const S = SUSPECT_SIGN;
     const slot = S.slots[key];
     return { x: S.x + slot.x * S.width * S.scale, y: S.y + slot.y * S.height * S.scale };
   }
 
-  /** Put the caught suspect, in colour, in his slot (over his silhouette). */
   private fillSlot(key: string) {
     const S = SUSPECT_SIGN;
     const sign = this.suspectSign;
@@ -850,25 +721,20 @@ export class DetectiveScene extends Scene {
   }
 
   private checkSearchDone() {
-    // Wait for the last clue to be in the notebook.
     if (this.state !== 'search' || this.notebookBusy) return;
     if (this.foundCount < CLUES.length || this.caughtCount < SUSPECTS.length) return;
     this.state = 'busy';
     this.time.delayedCall(900, () => this.buildAccusation());
   }
 
-  // ---------------------------------------------------------------------------
-  // Accusation
-  // ---------------------------------------------------------------------------
+  // Beschuldigen: wie is de dief? (beide spelers kiezen dezelfde)
 
   private buildAccusation() {
-    // Clear the library.
     const leaving = [...this.searchObjects, ...(this.notebook ? [this.notebook] : [])];
     this.searchObjects = [];
     this.tweens.add({ targets: leaving, alpha: 0, duration: 500, onComplete: () => leaving.forEach((o) => o.destroy()) });
     this.notebook = undefined;
 
-    // The tools go: the players point with their hands again.
     for (const tool of [this.glassTool, this.netTool, this.glassLabel, this.netLabel]) tool?.destroy();
     this.glassTool = undefined;
     this.netTool = undefined;
@@ -876,12 +742,10 @@ export class DetectiveScene extends Scene {
     this.netLabel = undefined;
     this.pointers.show();
 
-    // "Wie is de dief?" hangs down from the top.
     const sign = this.add.image(GAME_WIDTH / 2, ACCUSE_SIGN.y, ACCUSE_SIGN.key).setOrigin(0.5, 0).setDepth(DEPTH.content);
     sign.setScale(ACCUSE_SIGN.scale / RENDER_SCALE);
     dropIn(this, sign, { delay: 400, sway: false });
 
-    // The four suspects in a row, in the order of your design.
     const byKey = new Map(this.suspects.map((s) => [s.def.key, s]));
     SUSPECTS.forEach((def, i) => {
       const suspect = byKey.get(def.key)!;
@@ -892,7 +756,6 @@ export class DetectiveScene extends Scene {
       riseIn(this, image, { delay: 600 + i * 150, distance: 900 });
     });
 
-    // The notebook with the three clues, lying at the bottom.
     const row = this.add.image(GAME_WIDTH / 2, NOTEBOOK_ROW.y, NOTEBOOK_ROW.key).setOrigin(0.5, 0).setDepth(DEPTH.content);
     row.setScale(NOTEBOOK_ROW.width / row.width);
     riseIn(this, row, { delay: 900, distance: 500, sway: false, overshoot: false });
@@ -901,12 +764,6 @@ export class DetectiveScene extends Scene {
     this.time.delayedCall(1600, () => (this.state = 'accuse'));
   }
 
-  /**
-   * A click on the suspect you think is the thief. With two players (a controller in use), both
-   * have to choose the same one: each choice shows as that player's hand above the suspect, and
-   * only when both hands are above the same suspect does it count. With just the mouse, one click.
-   */
-  /** The glass goes onto a clue: a sparkle, once per hover. Only the start of the file, fading out. */
   private playSparkle() {
     const { key, volume, seek } = SOUND.sparkle;
     if (!this.cache.audio.exists(key)) return;
@@ -933,7 +790,6 @@ export class DetectiveScene extends Scene {
     this.chooseSuspect(player, suspect);
     const other = player === 1 ? 2 : 1;
     if (this.accuseChoice[other] !== suspect) return;
-    // Both chose this one.
     this.time.delayedCall(250, () => {
       if (this.state !== 'accuse') return;
       this.clearChoices();
@@ -946,7 +802,6 @@ export class DetectiveScene extends Scene {
     else this.showWrong(suspect);
   }
 
-  /** A player's choice: their hand (pointing down) above the suspect's head. Choosing another one moves it. */
   private chooseSuspect(player: 1 | 2, suspect: SuspectState) {
     swing(this, suspect.image, 4);
     if (this.accuseChoice[player] === suspect) return;
@@ -955,7 +810,6 @@ export class DetectiveScene extends Scene {
 
     const { image } = suspect;
     const top = image.y - image.displayHeight;
-    // The player's hand turned upside down (pointing at the head), with its drop shadow.
     const hand = addHandImage(
       this,
       player,
@@ -965,7 +819,6 @@ export class DetectiveScene extends Scene {
       180,
     ).setDepth(DEPTH.message);
     popIn(this, hand);
-    // Pointing: a little bob up and down.
     this.tweens.add({ targets: hand, y: hand.y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.choiceHands[player] = hand;
   }
@@ -979,7 +832,7 @@ export class DetectiveScene extends Scene {
     this.choiceHands = {};
   }
 
-  /** Wrong: "FOUT!" next to his head and his quote over him; they can choose again. */
+  /** Fout: "FOUT!" en zijn uitspraak, daarna mag je opnieuw kiezen. */
   private showWrong(suspect: SuspectState) {
     this.hideWrong();
     playGameSound(this, SOUND, 'wrong');
@@ -998,7 +851,6 @@ export class DetectiveScene extends Scene {
     if (suspect.def.quote) {
       const quote = this.add.image(0, top + WRONG.quoteY * height, quoteKey(suspect.def.key)).setDepth(DEPTH.message);
       quote.setScale(WRONG.quoteScale / RENDER_SCALE);
-      // Keep it on the screen.
       quote.setX(PMath.Clamp(image.x, quote.displayWidth / 2 + 20, GAME_WIDTH - quote.displayWidth / 2 - 20));
       popIn(this, quote, { delay: 150 });
       this.wrongObjects.push(quote);
@@ -1019,29 +871,23 @@ export class DetectiveScene extends Scene {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // The end: the thief drops the book
-  // ---------------------------------------------------------------------------
+  // Gewonnen: de dief laat het boek vallen
 
   private catchThief(thief: SuspectState) {
     this.state = 'done';
-    // The game is won: the celebration starts right away.
     playEndSound(this);
     this.hideWrong();
     const { image } = thief;
 
-    // Everything else goes: the other suspects, the sign and the notebook.
     for (const s of this.suspects) {
       if (s !== thief) sinkOut(this, s.image, { delay: PMath.Between(0, 200), onComplete: () => s.image.setVisible(false) });
     }
     for (const o of this.accuseObjects) this.tweens.add({ targets: o, alpha: 0, duration: 400, onComplete: () => o.destroy() });
     this.accuseObjects = [];
 
-    // The thief makes his sound when he starts to come big to the left (not on top of the end sound).
     const thiefSound = CAUGHT_SOUND[thief.def.key];
     if (thiefSound) this.time.delayedCall(300, () => playGameSound(this, SOUND, thiefSound));
 
-    // The thief comes big to the left, with his quote.
     const e = ENDING;
     this.tweens.killTweensOf(image);
     image.setDepth(DEPTH.content).setAngle(0);
@@ -1061,12 +907,10 @@ export class DetectiveScene extends Scene {
       popIn(this, quote, { delay: 1100 });
     }
 
-    // "Proficiat! Het boek is terecht!" comes up on the right.
     const sign = this.add.image(e.sign.x, e.sign.bottomY, e.sign.key).setOrigin(0.5, 1).setDepth(DEPTH.content);
     sign.setScale(e.sign.width / sign.width);
     riseIn(this, sign, { delay: 1200, sway: false });
 
-    // Then he drops the stolen book, it comes to the front and opens.
     this.time.delayedCall(1200 + e.bookDelay, () => {
       const book = this.add
         .image(image.x + image.displayWidth * 0.2, image.y - image.displayHeight * 0.45, 'dt-stolen-book')
@@ -1092,18 +936,15 @@ export class DetectiveScene extends Scene {
     });
   }
 
-  /** The closed book becomes the open book with the recommendations. */
+  /** Boek gaat open met boekentips */
   private openBook(book: GameObjects.Image) {
     this.tweens.killTweensOf(book);
     this.tweens.add({ targets: book, alpha: 0, scale: book.scale * 1.2, duration: 400 });
-    // Lighter than before: the background stays visible around the book (like in the other games).
     if (this.overlay) this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
     void showBookPages(this, BOOK_PAGES, DEPTH.message + 1);
-    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.message + 2, this.backButton);
 
-    // The back button goes on top, so it can be seen and clicked.
     this.children.list
       .filter((o): o is GameObjects.Image => o instanceof GameObjects.Image && o.texture.key === 'dt-back')
       .forEach((button) => button.setDepth(DEPTH.message + 2));
@@ -1114,4 +955,4 @@ function quoteKey(suspectKey: string): string {
   return `${suspectKey}-quote`;
 }
 
-/** Distance from a point to a rectangle (0 when the point is inside). */
+/** Afstand van een punt tot een rechthoek (0 = erin). */
