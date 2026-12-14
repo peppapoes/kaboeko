@@ -10,7 +10,7 @@
  *  - cannon:   wordt uit het kanon geschoten
  *  - walkFall: wandelt en struikelt soms
  *  - swing:    zwaait aan de trapeze
- * Podium, bal, kanon en trapeze zijn er maar één keer: geef elk aan één personage. */
+ */
 export type Movement = 'bounce' | 'ball' | 'cannon' | 'walkFall' | 'swing';
 
 export interface ComedyCharacter {

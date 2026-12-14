@@ -1,21 +1,13 @@
+/*
+ * De uitleg van de Avontuur-game.
+ */
+
 import type { GameObjects, Scene } from 'phaser';
 import { RENDER_SCALE } from '../../config';
 import { popIn, sinkOut, type Puppet } from '../../shared/puppet';
 import { addCheck, addSplitBackdrop, addTutorialHeader, STEP_DONE, StepPill } from '../../shared/tutorialSteps';
 import { DEPTH, DESIGN, PRACTICE, SIGN, TUTORIAL_SIDES } from './adventureConfig';
 
-/*
- * The intro and the mini tutorial of the avontuur minigame (after the title screen):
- *  - the sign comes down, the screen splits in two, and each player gets a header and a step pill;
- *  - then each player tries their job once, with the real bucket and the real wheel: player 1 fills the
- *    bucket on a puddle and throws the water away, player 2 grabs a small wheel and turns it to both sides.
- *
- * AdventureTutorial owns everything that is on screen for this (sign, backdrop, pills, puddle, wheel and
- * check marks). The scene stays in charge of the game and of the bucket and the hand (it moves them, and
- * tells the tutorial when the bucket was filled or emptied); AdventureTutorial asks it through the `TutorialHost`.
- */
-
-/** The mini tutorial in the intro. */
 interface Practice {
   puddle: GameObjects.Image;
   wheel: GameObjects.Image;
@@ -27,22 +19,17 @@ interface Practice {
   p2Done: boolean;
 }
 
-/** What AdventureTutorial needs from the scene. */
+/** Wat de uitleg van de scene nodig heeft. */
 export interface TutorialHost {
-  /** Is the scene in this state? */
   inState(state: 'intro' | 'tutorial'): boolean;
   setState(state: 'intro'): void;
-  /** The intro is in place: the scene hands the bucket and the hand over to the players and starts the practice. */
   startTutorial(): void;
-  /** Both players tried their job: the scene starts the game. */
   startGame(): void;
-  /** How far the wheel is turned now (degrees), and has player 2 grabbed it? */
   wheelAngle(): number;
   wheelGrabbed(): boolean;
 }
 
 export class AdventureTutorial {
-  /** The headers and step pills of the intro (they sink away when the game starts). */
   private objects: Puppet[] = [];
   private sign?: GameObjects.Image;
   private backdrop?: GameObjects.Graphics;
@@ -54,7 +41,6 @@ export class AdventureTutorial {
     private readonly host: TutorialHost,
   ) {}
 
-  /** Forget everything (the scene object is reused when the scene restarts). */
   reset() {
     this.sign = undefined;
     this.objects = [];
@@ -63,17 +49,14 @@ export class AdventureTutorial {
     this.practice = undefined;
   }
 
-  /** Is player 1 still busy with the practice (the bucket is for the practice puddle)? */
   get player1Practising(): boolean {
     return !!this.practice && !this.practice.p1Done;
   }
 
-  /** The intro: the sign comes down, the screen splits in two, and the headers and step pills come in. */
   show() {
     const { scene } = this;
     this.host.setState('intro');
 
-    // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = scene.add
       .image(SIGN.x, SIGN.y - 600, 'av-sign')
       .setOrigin(0.5, 0)
@@ -82,10 +65,8 @@ export class AdventureTutorial {
     scene.tweens.add({ targets: sign, y: SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
     this.sign = sign;
 
-    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
     this.backdrop = addSplitBackdrop(scene, DEPTH.intro - 1);
 
-    // Per player: the "speler" label with what they do, and the step pill coming up at the bottom.
     this.objects = [];
     this.pills = TUTORIAL_SIDES.map((side, i) => {
       this.objects.push(addTutorialHeader(scene, side.player, side.heading, DEPTH.intro, 550 + i * 150));
@@ -95,13 +76,11 @@ export class AdventureTutorial {
       return pill;
     });
 
-    // When the pills are up: the mini tutorial.
     scene.time.delayedCall(1400, () => {
       if (this.host.inState('intro')) this.host.startTutorial();
     });
   }
 
-  /** The puddle (player 1) and the small wheel (player 2). (The scene has already given the players their tools.) */
   startPractice() {
     const { scene } = this;
     const puddle = scene.add
@@ -127,7 +106,6 @@ export class AdventureTutorial {
     };
   }
 
-  /** Player 2, every frame: has the wheel been grabbed, and turned far enough to both sides? */
   updateWheel() {
     const { host } = this;
     const practice = this.practice;
@@ -136,14 +114,12 @@ export class AdventureTutorial {
     practice.wheel.angle = angle;
     if (practice.p2Done) return;
 
-    // Step 1: grab the wheel.
     if (!practice.grabbed) {
       if (!host.wheelGrabbed()) return;
       practice.grabbed = true;
       this.pills[1].set(PRACTICE.steps.steer);
       return;
     }
-    // Step 2: turn it far enough to both sides (in any order).
     if (angle <= -PRACTICE.wheel.turn) practice.turnedLeft = true;
     if (angle >= PRACTICE.wheel.turn) practice.turnedRight = true;
     if (!practice.turnedLeft || !practice.turnedRight) return;
@@ -154,7 +130,6 @@ export class AdventureTutorial {
     this.checkDone();
   }
 
-  /** Player 1: the bucket was filled from the practice puddle (step 2: throw the water away). */
   bucketFilled() {
     const practice = this.practice;
     if (!practice) return;
@@ -163,7 +138,6 @@ export class AdventureTutorial {
     this.scene.tweens.add({ targets: practice.puddle, scale: 0, duration: 300 });
   }
 
-  /** Player 1: the bucket was filled and emptied. */
   bucketEmptied() {
     const practice = this.practice;
     if (!practice || practice.p1Done) return;
@@ -173,7 +147,6 @@ export class AdventureTutorial {
     this.checkDone();
   }
 
-  /** Both tried it: after a moment the intro goes and the game starts. */
   private checkDone() {
     const practice = this.practice;
     if (!practice || !practice.p1Done || !practice.p2Done) return;
@@ -182,7 +155,6 @@ export class AdventureTutorial {
     });
   }
 
-  /** The intro goes: the sign back up, the split screen fades, the step pills and the rest down, the practice fades out. */
   dismiss() {
     const { scene } = this;
     const sign = this.sign;
