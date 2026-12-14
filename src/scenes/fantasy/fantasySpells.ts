@@ -1,9 +1,6 @@
 /*
- * Spells for the fantasie minigame: the movements the wizard (player 2) has
- * to copy with the wand, and the logic that checks whether they followed it.
- *
- * A spell is a shape (a line through a few points). On screen it becomes a
- * row of dots; the wand has to pass the dots in order, from start to end.
+ * De spreuken van speler 2: de vorm van elke beweging, en de controle of de
+ * toverstaf de puntjes in volgorde volgt.
  */
 
 import { TEXTS } from '../../shared/texts';
@@ -14,29 +11,13 @@ export interface Point {
 }
 
 export interface SpellDef {
-  /** Shown above the shape while it has to be traced (\n = new line). */
   name: string;
-  /**
-   * Where the spell comes from: shown on a quote card after casting it, like
-   * the quotes in geschiedenis (e.g. "Harry Potter").
-   */
   source: string;
-  /**
-   * What the spell does:
-   * - star: a magic star flies to the witch
-   * - potion: a potion bottle is thrown at the witch
-   * - deer: a deer (a Patronus) goes at the witch
-   * - sword: a pen is thrown and turns into a sword halfway (Percy Jackson's Riptide)
-   */
   effect: 'star' | 'potion' | 'deer' | 'sword';
-  /**
-   * The movement, from start to end. Coordinates from -1 to 1
-   * (x: left -> right, y: top -> bottom); scaled to the spell area on screen.
-   */
+  /** De beweging, in coördinaten van -1 tot 1. */
   shape: Point[];
 }
 
-/** Points on a circle (or part of one), for round movements. */
 function arc(fromDeg: number, toDeg: number, steps: number, rx = 0.85, ry = 0.85): Point[] {
   const points: Point[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -46,7 +27,6 @@ function arc(fromDeg: number, toDeg: number, steps: number, rx = 0.85, ry = 0.85
   return points;
 }
 
-/** A wave from left to right. */
 function wave(waves: number, height: number, steps: number): Point[] {
   const points: Point[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -56,7 +36,6 @@ function wave(waves: number, height: number, steps: number): Point[] {
   return points;
 }
 
-/** The words of a spell and where it comes from: change them in texts.ts. */
 function words({ quote, source }: { quote: string[]; source: string }) {
   return { name: quote.join('\n'), source };
 }
@@ -67,7 +46,7 @@ export const SPELLS: SpellDef[] = [
   {
     ...words(CARDS.expelliarmus),
     effect: 'star',
-    // A lightning bolt from top to bottom.
+    // Bliksemschicht
     shape: [
       { x: -0.5, y: -0.9 },
       { x: 0.35, y: -0.2 },
@@ -78,14 +57,13 @@ export const SPELLS: SpellDef[] = [
   {
     ...words(CARDS.expectoPatronum),
     effect: 'deer',
-    // A wave, from left to right.
+    // Golf
     shape: wave(1.5, 0.45, 30),
   },
   {
-    // Percy Jackson's pen that turns into a sword: Anaklusmos ("Riptide"), in the Dutch books "Doemtij".
+    // Percy Jackson: pen die een zwaard wordt (omhoog en weer omlaag).
     ...words(CARDS.anaklusmos),
     effect: 'sword',
-    // Up and down again (throwing the pen): up on the left, down on the right, so the dots don't overlap.
     shape: [
       { x: -0.65, y: 0.85 },
       { x: 0, y: -0.85 },
@@ -95,26 +73,19 @@ export const SPELLS: SpellDef[] = [
   {
     ...words(CARDS.toverdrank),
     effect: 'potion',
-    // Throwing a potion: a big arch from bottom left over the top to bottom right.
+    // Grote boog (drankje gooien)
     shape: arc(180, 360, 20, 0.85, 0.85).map((p) => ({ x: p.x, y: p.y + 0.4 })),
   },
 ];
 
-/** The short practice movement in the intro (a small wave, left to right). */
 export const PRACTICE_SHAPE: Point[] = wave(1, 0.35, 16);
 
-/** Scale a shape to the screen: center (cx, cy), size = width/height of the -1..1 box. */
 export function placeShape(shape: Point[], cx: number, cy: number, size: number): Point[] {
   return shape.map((p) => ({ x: cx + (p.x * size) / 2, y: cy + (p.y * size) / 2 }));
 }
 
-/**
- * The dots on screen along a line, about `spacing` apart. There is always a
- * dot exactly on every corner and on the end, and the dots between two
- * corners are spread evenly (so no dots squeezed together near a corner).
- */
+/** Zet de puntjes gelijk verdeeld op de lijn, met altijd een puntje op elke hoek. */
 export function resample(line: Point[], spacing: number): Point[] {
-  // Split the line into smooth pieces at its corners (where it turns sharply).
   const pieces: Point[][] = [[line[0]]];
   for (let i = 1; i < line.length; i++) {
     pieces[pieces.length - 1].push(line[i]);
@@ -130,16 +101,13 @@ export function resample(line: Point[], spacing: number): Point[] {
   return result;
 }
 
-/** A turn sharper than this (radians) is a corner. */
 const CORNER = (35 * Math.PI) / 180;
 
-/** How much the line turns at `b` (radians, 0 = straight on). */
 function turn(a: Point, b: Point, c: Point): number {
   const d = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x);
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
 }
 
-/** The point at `distance` along a line. */
 function pointAt(line: Point[], distance: number): Point {
   let left = distance;
   for (let i = 1; i < line.length; i++) {
@@ -159,15 +127,9 @@ function lengthOf(line: Point[]): number {
   return length;
 }
 
-/**
- * Follows the wand along the dots. The wand has to come within `radius` of
- * the next dot; it may skip a few dots (`lookAhead`), so a slightly sloppy
- * movement still counts, but it can't take a shortcut to the end.
- * With `strayLimit`: further than that from the movement = start over, so
- * just waving around doesn't work.
- */
+/** Volgt de toverstaf langs de puntjes. Te ver van de lijn = opnieuw beginnen,
+ * zodat wild zwaaien niet werkt. */
 export class SpellTrace {
-  /** How many dots have been reached so far. */
   reached = 0;
   private paused = false;
 
@@ -178,10 +140,7 @@ export class SpellTrace {
     private readonly strayLimit = Infinity,
   ) {}
 
-  /**
-   * The wizard has to wait: what was done stays, also when the wand moves away.
-   * Tracing goes on when the wand is back where they stopped.
-   */
+  /** Wachten: wat al getekend is blijft staan. */
   pause() {
     this.paused = this.reached > 0;
   }
@@ -190,11 +149,7 @@ export class SpellTrace {
     return this.reached >= this.dots.length;
   }
 
-  /**
-   * The wand moved from `from` to `to`. Checks the whole movement in small
-   * steps, so a fast movement doesn't jump over dots. Returns true when the
-   * number of reached dots changed (more, or back to the start).
-   */
+  /** Controleert in kleine stapjes, zodat een snelle beweging geen puntjes overslaat. */
   feed(from: Point, to: Point): boolean {
     const before = this.reached;
     const length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -221,7 +176,6 @@ export class SpellTrace {
     return this.reached !== before;
   }
 
-  /** How far (px) a point is from the line through the dots. */
   private distanceTo(x: number, y: number): number {
     let nearest = Infinity;
     for (let i = 1; i < this.dots.length; i++) {

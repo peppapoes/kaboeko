@@ -1,3 +1,9 @@
+/*
+ * De Fantasie-game: speler 1 kaatst de aanvallen van de heks terug met de paraplu,
+ * speler 2 doet spreuken met de toverstaf.
+ * Verloop: titel -> uitleg en oefenen (fantasyTutorial.ts) -> aftellen -> spel -> boek.
+ */
+
 import { GameTitle } from '../../shared/gameTitle';
 import { addBackButton, pressBackButtonIfTouched, runCountdown } from '../../shared/minigameShared';
 import { GameObjects, Input, Math as PMath, Scene, type Time, type Tweens } from 'phaser';
@@ -60,30 +66,9 @@ import { TEXTS } from '../../shared/texts';
 import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 import { makeQuoteCard } from '../../shared/quoteCard';
 
-/*
- * Minigame "fantasie". Works the same way as the geschiedenis game.
- *
- * Flow:
- *  0. Title: "FANTASIE" with the letters falling in one by one, then the
- *     umbrella and the wand come in and move a little. Goes on with a button
- *     press, or by itself after a few seconds.
- *  1. Intro: the letters go, the umbrella and wand move to their spot, the screen
- *     splits in two (player 1 blue, player 2 pink), the wooden sign (the goal of the
- *     game) comes down and the step pills come up (see tutorialSteps.ts).
- *  2. Mini tutorial: the umbrella and wand become the players' cursors.
- *     - player 1 (controller, left, blue) goes to the blue circle and opens the
- *       umbrella there (controller button or Space);
- *     - player 2 (mouse, right, red) draws a short practice spell (follows the dots).
- *     When both did it, the intro goes, "Hou je klaar!" and 3, 2, 1, and the game starts.
- *  3. The game: the witch throws attacks (player 1 bounces them back with the
- *     umbrella), player 2 casts spells at her. At zero health she goes up in
- *     smoke and the book appears.
- */
-
 type State = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'busy' | 'playing' | 'done';
 type AttackKind = 'monkey' | 'potion';
 
-/** An attack of the witch that is on its way. */
 interface Attack {
   kind: AttackKind;
   sprite: GameObjects.Image;
@@ -91,20 +76,16 @@ interface Attack {
   tween?: Tweens.Tween;
 }
 
-/** The spell the wizard is tracing now. */
 interface ActiveSpell {
   def: SpellDef;
   trace: SpellTrace;
   view: GameObjects.Container;
   traced: GameObjects.Graphics;
   start: GameObjects.Arc;
-  /** Shown over the movement while the umbrella is open (then no spell can be cast). */
   lock: GameObjects.Text;
-  /** The dots, relative to the middle of the spell area. */
   local: { x: number; y: number }[];
 }
 
-/** The numbers that the tutorial (fantasyTutorial.ts) takes from the game. */
 const TUTORIAL_OPTIONS: TutorialOptions = {
   depth: { backdrop: DEPTH.backdrop, card: DEPTH.card, practice: DEPTH.practice },
   blockRadius: ATTACK.blockRadius,
@@ -115,7 +96,7 @@ const TUTORIAL_OPTIONS: TutorialOptions = {
 
 export class FantasyScene extends Scene {
   private state: State = 'title';
-  /** The title screen (see shared/gameTitle.ts). */
+  /** Titelscherm (shared/gameTitle.ts). */
   private title = new GameTitle(
     this,
     {
@@ -129,11 +110,9 @@ export class FantasyScene extends Scene {
       textKey: 'fantasy-title',
       at: TITLE,
       letterDepth: DEPTH.card,
-      // The sign of the intro gets its text.
       prepare: () =>
         Promise.all([
           makeSignTexture(this, INTRO_SIGN.key, `${INTRO_SIGN.key}-blank`, introSignText(TEXTS.fantasie.introSign, { x: 421, y: 376 })),
-          // The card above a spell: its words are put on it later (see makeQuoteCard below).
           makeQuoteCard(this, QUOTE.key, { quote: [], source: '' }, {
             angle: QUOTE.angle,
             paper: { width: 735, height: 213 },
@@ -148,7 +127,6 @@ export class FantasyScene extends Scene {
           intro: PROP_SPOTS.intro.umbrella,
           depth: DEPTH.introProp,
           idle: (umbrella) => umbrellaShielding(this, umbrella),
-          // In the intro the umbrella is closed.
           onLeave: (umbrella) => umbrella.setTexture('fantasy-umbrella-closed'),
         },
         {
@@ -162,12 +140,9 @@ export class FantasyScene extends Scene {
       ],
     },
   );
-  /** The intro and the mini tutorial (split screen, sign, step pills, the circle and the line). */
   private tutorial = new FantasyTutorial(this, this.tutorialHost(), TUTORIAL_OPTIONS);
-  /** The players' hands, on the title and intro (while playing, the wand and umbrella are the cursor). */
   private pointers!: PlayerPointers;
   private backButton?: GameObjects.Image;
-  /** The end: the closed book (opened with a button press). */
   private closedBook?: GameObjects.Image;
   private closedBookScale = 1;
   private bookSparkles?: Time.TimerEvent;
@@ -178,21 +153,19 @@ export class FantasyScene extends Scene {
   private wand!: GameObjects.Image;
   private wandBadge!: GameObjects.Image;
   private isUmbrellaOpen = false;
-  /** Where the umbrella and the tip of the wand are. */
+  /** Waar de paraplu en de punt van de toverstaf zijn. */
   private umbrellaAt = { x: 0, y: 0 };
   private wandAt = { x: 0, y: 0 };
 
   private witch!: GameObjects.Image;
   private witchHealth = WITCH.health;
-  /** Which of WITCH_PHASES she looks like now (from 0). */
+  /** Huidige fase in WITCH_PHASES (vanaf 0). */
   private witchPhase = 0;
-  /** The pose she shows now. */
   private witchPose: WitchPose = 'idle';
-  /** Counts pose changes, so an old "back to standing" timer doesn't undo a newer pose. */
+  /** Telt houdingen, zodat een oude timer een nieuwere houding niet wist. */
   private poseId = 0;
   private healthBar!: GameObjects.Container;
   private healthFill!: GameObjects.Graphics;
-  /** The fraction of the bar that is shown (slides to the real value). */
   private healthShown = 1;
   private healthTween?: Tweens.Tween;
   private attack?: Attack;
@@ -207,9 +180,7 @@ export class FantasyScene extends Scene {
     preloadGameSounds(this, SOUND, PATH);
     const svg = (key: string, file: string) => this.load.svg(key, PATH + file, { scale: RENDER_SCALE });
 
-    // The empty room, for the title and the explanation.
     this.load.image('fantasy-background-intro', PATH + 'background/fantasyBackground.png');
-    // The room while playing (with the shelves, torch and cauldron), as big as the canvas so it stays sharp.
     this.load.svg('fantasy-background', PATH + 'background/background.svg', {
       width: GAME_WIDTH * RENDER_SCALE,
       height: GAME_HEIGHT * RENDER_SCALE,
@@ -222,12 +193,10 @@ export class FantasyScene extends Scene {
     });
     svg('fantasy-monkey', 'spells/monkey.svg');
     svg('fantasy-potion', 'spells/potion1.svg');
-    // The title, in one image per letter (see shared/gameTitle.ts).
     this.load.text('fantasy-title', PATH + 'background/fantasie.svg');
     svg('fantasy-wand', 'controllers/wand.svg');
     svg('fantasy-umbrella-open', 'controllers/umbrellaOpen.svg');
     svg('fantasy-umbrella-closed', 'controllers/umbrella-closed.svg');
-    // The sign without its text: the text is added later (see signText.ts).
     svg(`${INTRO_SIGN.key}-blank`, INTRO_SIGN.file);
     preloadTutorial(this);
     preloadButtonHint(this);
@@ -239,7 +208,6 @@ export class FantasyScene extends Scene {
       height: BOOK.closedHeight * RENDER_SCALE,
     });
     preloadBookPages(this, BOOK_PAGES);
-    // Shared with the geschiedenis game.
     this.load.image('fantasy-back', 'assets/general/back-button.png');
     PlayerPointers.preload(this);
     preloadMusic(this, 'fantasy');
@@ -249,16 +217,11 @@ export class FantasyScene extends Scene {
   create() {
     setupCamera(this);
     playMusic(this, 'tutorial');
-    // Dark blue behind the background (the same colour as its walls).
     this.cameras.main.setBackgroundColor('#03314E');
-    // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
-    // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
-    // Controller in 'point' mode: "point at the star" first, to set the center.
     inputManager.startRecenter(this);
 
-    // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
     this.title.reset();
     this.tutorial.reset();
@@ -272,23 +235,18 @@ export class FantasyScene extends Scene {
     this.bookSparkles = undefined;
     makeFantasyTextures(this, HEALTH_BAR.heartSize);
 
-    // The empty room first; the full room fades in when the game starts (see startGame).
     this.add
       .image(0, 0, 'fantasy-background-intro')
       .setOrigin(0)
       .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setDepth(DEPTH.background);
 
-    // Two players: player 1 on the controller, player 2 on the mouse.
     inputManager.setSplit(this);
-    // Hands as the cursor until the game starts (then the wand and umbrella take over).
     this.pointers = new PlayerPointers(this);
     this.pointers.show();
 
     this.addBackButton();
 
-    // Player 1's button icon at the bottom while an attack comes and the umbrella is still closed
-    // (see buttonHint.ts). Player 2 draws spells (no clicking), so no icon for player 2.
     new ButtonHint(this, 1, () => this.state === 'playing' && !!this.attack && !this.isUmbrellaOpen);
 
     this.input.on('pointerup', this.pressButton, this);
@@ -303,27 +261,20 @@ export class FantasyScene extends Scene {
     void this.title.show();
   }
 
-  // ---------------------------------------------------------------------------
-  // Input
-  // ---------------------------------------------------------------------------
+  // Wat de knop doet (titel: verder, spel: paraplu open/dicht)
 
-  /** "The button": a mouse click, or player 1's controller button / Space. */
   private pressButton() {
-    // Not before the controllers are calibrated.
     if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
   }
 
-  /** Player 1's button (controller button or Space): opens/closes the umbrella while playing. */
   private onPlayer1Button({ player }: { player?: number }) {
     const playing = this.state === 'playing' || this.state === 'tutorial';
-    // The whole tool counts, not only its middle: touching the back button presses it.
     if (playing && pressBackButtonIfTouched(this, this.backButton, player === 1 ? this.shownUmbrella() : this.wand)) return;
     if (player !== 1) return;
     if (playing) this.toggleUmbrella();
     else this.pressButton();
   }
 
-  /** The umbrella that is shown now (the open or the closed one). */
   private shownUmbrella() {
     return this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
   }
@@ -332,11 +283,8 @@ export class FantasyScene extends Scene {
     this.backButton = addBackButton(this, { key: 'fantasy-back', depth: DEPTH.backButton });
   }
 
-  // ---------------------------------------------------------------------------
-  // Intro and mini tutorial (see fantasyTutorial.ts)
-  // ---------------------------------------------------------------------------
+  // Van uitleg naar spel: oefenen en aftellen
 
-  /** What the tutorial needs from this scene. */
   private tutorialHost(): TutorialHost {
     return {
       inState: (state) => this.state === state,
@@ -354,18 +302,11 @@ export class FantasyScene extends Scene {
     };
   }
 
-  /**
-   * The umbrella and wand become the players' cursors, and each player tries their
-   * job once: player 1 opens the umbrella on the blue circle, player 2 draws a short spell.
-   */
   private startTutorial() {
     this.state = 'tutorial';
-    // During the tutorial each player stays on their own half of the screen.
     inputManager.setHalves(this);
 
-    // The props from the title take over from the hands, right where they are.
     const { first: umbrella, second: wand } = this.title.takeProps();
-    // The wand cursor is held at its tip, the prop at its middle.
     const wandHeight = PROP_SPOTS.intro.wand.height;
     const wandWidth = wand ? (wandHeight * wand.width) / wand.height : 0;
     const wandCenter = { x: wand?.x ?? PROP_SPOTS.intro.wand.x, y: wand?.y ?? PROP_SPOTS.intro.wand.y };
@@ -385,16 +326,12 @@ export class FantasyScene extends Scene {
     this.tutorial.startPractice();
   }
 
-  /** The intro goes (split screen, sign, step pills, tutorial), the full room appears, then the countdown and the game. */
   private startGame() {
     this.state = 'busy';
-    // The tutorial is over: the whole screen for both again.
     inputManager.setHalves(null);
 
-    // The sign goes back up, the headers and step pills down, the split screen fades.
     this.tutorial.dismiss();
 
-    // The shelves, torch and cauldron appear: the full room fades in over the empty one.
     const room = this.add
       .image(0, 0, 'fantasy-background')
       .setOrigin(0)
@@ -402,9 +339,7 @@ export class FantasyScene extends Scene {
       .setDepth(DEPTH.background)
       .setAlpha(0);
     this.tweens.add({ targets: room, alpha: 1, duration: 700, delay: 300 });
-    // The umbrella starts the game closed.
     if (this.isUmbrellaOpen) this.toggleUmbrella();
-    // From their size next to the cards to their size in the game.
     for (const [prop, scale] of [
       [this.umbrellaClosed, PLAYER_PROPS.umbrella.closedHeight / this.umbrellaClosed.height],
       [this.umbrellaOpen, PLAYER_PROPS.umbrella.openWidth / this.umbrellaOpen.width],
@@ -415,24 +350,19 @@ export class FantasyScene extends Scene {
     }
 
     this.time.delayedCall(700, () => this.countdown(() => {
-      // The countdown is over: the tutorial music makes way for the main theme.
       playMusic(this, 'fantasy');
       this.buildPlayfield();
       this.state = 'playing';
     }));
   }
 
-  /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
     runCountdown(this, { y: 600, depth: DEPTH.card, angles: TITLE_LETTER_ANGLES }, then);
   }
 
-  // ---------------------------------------------------------------------------
-  // Playfield
-  // ---------------------------------------------------------------------------
+  // De heks, haar levens en de spelers klaarzetten
 
   private buildPlayfield() {
-    // The witch, gently swaying (her origin is at her feet).
     this.witch = this.add
       .image(WITCH.x, WITCH.bottomY, witchKey(0, 'idle'))
       .setScale(WITCH.scale / RENDER_SCALE)
@@ -448,15 +378,10 @@ export class FantasyScene extends Scene {
     this.time.delayedCall(ATTACK.firstDelay, () => this.witchAttack());
   }
 
-  /**
-   * The umbrella (player 1) and the wand (player 2) take over from the hands:
-   * from now on they are the players' cursors.
-   */
+  /** Vanaf nu zijn de paraplu (speler 1) en de toverstaf (speler 2) de cursors. */
   private createPlayers(umbrellaAt: Point, wandAt: Point) {
-    // Player 1: the umbrella (follows the controller). Origin = middle of the canopy.
     this.umbrellaOpen = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-open').setOrigin(0.5, 0.33).setDepth(DEPTH.players);
     this.umbrellaOpen.setScale(PLAYER_PROPS.umbrella.openWidth / this.umbrellaOpen.width);
-    // The closed umbrella and the wand start (in the tutorial) as big as next to the cards; startGame gives them their game size.
     this.umbrellaClosed = this.add.image(umbrellaAt.x, umbrellaAt.y, 'fantasy-umbrella-closed').setDepth(DEPTH.players);
     this.umbrellaClosed.setScale(PROP_SPOTS.intro.umbrella.height / this.umbrellaClosed.height);
     this.umbrellaBadge = addPlayerLabel(this, 'label-p1').setDepth(DEPTH.players);
@@ -464,12 +389,10 @@ export class FantasyScene extends Scene {
     this.umbrellaOpen.setVisible(false);
     this.moveUmbrella(umbrellaAt);
 
-    // Player 2: the wand (follows the mouse). Origin = the tip of the wand.
     this.wand = this.add.image(wandAt.x, wandAt.y, 'fantasy-wand').setOrigin(WAND_TIP.x, WAND_TIP.y).setDepth(DEPTH.players);
     this.wand.setScale(PROP_SPOTS.intro.wand.height / this.wand.height);
     this.wandBadge = addPlayerLabel(this, 'label-p2').setDepth(DEPTH.players);
     this.wandAt = { ...wandAt };
-    // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.umbrellaOpen, this.umbrellaClosed, this.umbrellaBadge, this.wand, this.wandBadge);
     this.placeWand(wandAt.x, wandAt.y);
 
@@ -477,14 +400,10 @@ export class FantasyScene extends Scene {
       popIn(this, prop, { duration: 350 });
     }
 
-    // The hands go: the wand and the umbrella are the cursors now.
     this.pointers.hide();
     this.input.setDefaultCursor('none');
-    // Player 1 (controller) moves the umbrella, player 2 (mouse) the wand.
-    // (Without a controller, player 1 plays on the keyboard: ZQSD/arrows + Space, see InputManager.)
     inputManager.on('cursormove', this.moveUmbrella, this);
     this.input.on('pointermove', this.moveWand, this);
-    // On the keyboard, player 1's cursor starts at the umbrella.
     inputManager.setKeyboardCursor(umbrellaAt);
   }
 
@@ -493,17 +412,13 @@ export class FantasyScene extends Scene {
     this.input.off('pointermove', this.moveWand, this);
   }
 
-  /** Put a badge next to its prop (see playerLabel.ts). */
   private positionBadge(badge: GameObjects.Image, prop: Point, offset: Point, flippedX?: number) {
     const at = playerLabelOffset(prop, offset, flippedX);
     badge.setPosition(prop.x + at.x, prop.y + at.y);
   }
 
-  // ---------------------------------------------------------------------------
-  // Player 1: the umbrella
-  // ---------------------------------------------------------------------------
+  // Speler 1: de paraplu
 
-  /** Player 1's controller cursor moved: the umbrella follows. */
   private moveUmbrella({ x, y }: { x: number; y: number }) {
     this.umbrellaAt = { x, y };
     this.umbrellaOpen.setPosition(x, y);
@@ -519,7 +434,6 @@ export class FantasyScene extends Scene {
     this.positionUmbrellaBadge();
     this.updateSpellLock();
     this.tutorial.checkUmbrella();
-    // A little pop, so you see it change.
     const shown = this.isUmbrellaOpen ? this.umbrellaOpen : this.umbrellaClosed;
     const scale = shown.scale;
     this.tweens.add({ targets: shown, scale: { from: scale * 0.8, to: scale }, duration: 220, ease: 'Back.Out' });
@@ -530,11 +444,8 @@ export class FantasyScene extends Scene {
     this.positionBadge(this.umbrellaBadge, this.umbrellaAt, { x: badge.x, y: this.isUmbrellaOpen ? openBadgeY : badge.y });
   }
 
-  // ---------------------------------------------------------------------------
-  // Player 2: the wand and the spells
-  // ---------------------------------------------------------------------------
+  // Speler 2: de toverstaf en de spreuken
 
-  /** Player 2's mouse moved: the wand follows, and maybe traces the spell. */
   private moveWand(pointer: Input.Pointer) {
     const from = this.wandAt;
     const to = { x: pointer.worldX, y: pointer.worldY };
@@ -546,29 +457,24 @@ export class FantasyScene extends Scene {
 
   private placeWand(x: number, y: number) {
     this.wand.setPosition(x, y);
-    // The wand points down and to the right of its tip, so on the other side the label sits close to the tip.
     this.positionBadge(this.wandBadge, { x, y }, PLAYER_PROPS.wand.badge, -136);
   }
 
-  /** Show a new movement to copy (never the same one twice in a row). */
+  /** Nieuwe spreuk tonen */
   private showNextSpell() {
-    // Only one spell at a time.
     if (this.state !== 'playing' || this.spell) return;
     const options = SPELLS.filter((spell) => spell !== this.lastSpell);
     const spell = options[PMath.Between(0, options.length - 1)];
     this.lastSpell = spell;
 
-    // The dots around (0, 0), the middle of the example.
     const local = resample(placeShape(spell.shape, 0, 0, SPELL_AREA.size), SPELL.dotSpacing);
 
     const backdrop = this.add.circle(0, 0, SPELL_AREA.size * SPELL_AREA.backdrop, 0x03314e, 0.75);
-    // Above the movement: a quote card (like in geschiedenis) with the spell's words and where they come from.
     const quote = this.makeQuoteCard(spell);
     const quoteHeight = (QUOTE.svgHeight * QUOTE.width) / QUOTE.svgWidth;
     quote.setPosition(QUOTE.x, -SPELL_AREA.size * SPELL_AREA.backdrop - quoteHeight / 2 + QUOTE.overlap);
     const { dots: dotsGraphics, traced, start } = this.drawSpellDots(local);
 
-    // "Wait": shown while the umbrella is open. Just white text in our font.
     const lock = this.add
       .text(0, 0, TEXTS.fantasie.wait, {
         fontFamily: TUTORIAL_FONT,
@@ -583,7 +489,6 @@ export class FantasyScene extends Scene {
     const view = this.add
       .container(SPELL_AREA.x, SPELL_AREA.y, [backdrop, quote, dotsGraphics, traced, start, lock])
       .setDepth(DEPTH.spell);
-    // The wand has to follow the dots where they are on screen.
     const trace = new SpellTrace(
       local.map((d) => ({ x: d.x + SPELL_AREA.x, y: d.y + SPELL_AREA.y })),
       SPELL.hitRadius,
@@ -595,40 +500,32 @@ export class FantasyScene extends Scene {
     this.updateSpellLock();
   }
 
-  /** The wand moved from `from` to `to`: check whether it follows the dots. */
+  /** Kijken of de toverstaf de puntjes volgt */
   private traceSpell(from: { x: number; y: number }, to: { x: number; y: number }) {
     const spell = this.spell;
-    // While the umbrella is open, the wizard has to wait.
     if (!spell || this.state !== 'playing' || this.isUmbrellaOpen || !spell.trace.feed(from, to)) return;
 
     this.drawTraced(spell.traced, spell.start, spell.local, spell.trace.reached);
     if (spell.trace.done) this.castSpell();
   }
 
-  /**
-   * While player 1 holds the umbrella open, player 2 can't cast a spell: the
-   * movement goes dim and says "wait". (So the two players have to take turns.)
-   */
+  /** Paraplu open = speler 2 moet wachten, zodat de spelers om de beurt gaan. */
   private updateSpellLock() {
     const spell = this.spell;
     if (!spell) return;
     const locked = this.isUmbrellaOpen;
-    // Waiting is not the wizard's fault: moving the wand away now doesn't undo the line.
     if (locked) spell.trace.pause();
     spell.lock.setVisible(locked);
     for (const part of spell.view.list) {
       if (part === spell.lock || part === spell.start) continue;
       (part as GameObjects.Image).setAlpha(locked ? 0.3 : 1);
     }
-    // The pulsing start circle has its own alpha animation: hide it instead.
     spell.start.setVisible(!locked && spell.trace.reached === 0);
   }
 
-  /** The quote card: the spell's words, and where they come from (e.g. "Harry Potter"). */
   private makeQuoteCard(spell: SpellDef): GameObjects.Container {
     const scale = QUOTE.width / QUOTE.svgWidth;
     const card = this.add.image(0, 0, QUOTE.key).setScale(scale / RENDER_SCALE);
-    // SVG pixels -> position on the card (whose middle is 0, 0).
     const at = (p: { x: number; y: number }) => ({
       x: (p.x - QUOTE.svgWidth / 2) * scale,
       y: (p.y - QUOTE.svgHeight / 2) * scale,
@@ -638,7 +535,6 @@ export class FantasyScene extends Scene {
       .text(0, 0, spell.name, {
         fontFamily: 'Oswald',
         fontStyle: '700',
-        // More lines (a longer spell) = smaller letters, so it fits on the paper.
         fontSize: lines >= 3 ? '30px' : lines === 2 ? '36px' : '44px',
         color: '#03314E',
         align: 'center',
@@ -655,7 +551,6 @@ export class FantasyScene extends Scene {
         resolution: RENDER_SCALE,
       })
       .setOrigin(0.5);
-    // The words with the source below them, together in the middle of the paper; turned with the paper.
     const middle = at(QUOTE.text);
     const turn = (QUOTE.angle * Math.PI) / 180;
     const along = (d: number) => ({ x: middle.x - Math.sin(turn) * d, y: middle.y + Math.cos(turn) * d });
@@ -669,11 +564,6 @@ export class FantasyScene extends Scene {
     return this.add.container(0, 0, [card, words, source]);
   }
 
-  /**
-   * A movement to follow: white dots, an arrow at the end, and a pulsing red
-   * circle where to start.
-   * `traced` is for the part that has been done (see drawTraced).
-   */
   private drawSpellDots(local: Point[]) {
     const dots = this.add.graphics();
     local.forEach((d) => dots.fillStyle(0xffffff, 1).fillCircle(d.x, d.y, 7));
@@ -684,7 +574,6 @@ export class FantasyScene extends Scene {
     return { dots, traced, start };
   }
 
-  /** Draw the part of the movement that has been done (the first `reached` dots) in red. */
   private drawTraced(traced: GameObjects.Graphics, start: GameObjects.Arc, local: Point[], reached: number) {
     const done = local.slice(0, reached);
     traced.clear();
@@ -709,7 +598,7 @@ export class FantasyScene extends Scene {
     g.fillStyle(0xffffff, 0.9).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
   }
 
-  /** The movement is done: fire the spell at the witch. */
+  /** Spreuk gelukt: op de heks afvuren */
   private castSpell() {
     const spell = this.spell;
     if (!spell) return;
@@ -718,7 +607,6 @@ export class FantasyScene extends Scene {
 
     const from = { x: this.wandAt.x, y: this.wandAt.y };
     const target = this.witchChest();
-    // The spell's sound (the sword's when the pen turns into it, the potion's when it lands).
     if (spell.def.effect === 'star') playGameSound(this, SOUND, 'expelliarmus');
     else if (spell.def.effect === 'deer') playGameSound(this, SOUND, 'expectoPatronum');
     const onHit = () => {
@@ -759,7 +647,6 @@ export class FantasyScene extends Scene {
     }
   }
 
-  /** Expecto Patronum: a light, a bit see-through deer (hert.svg) goes from the wand straight to the witch. */
   private patronus(from: { x: number; y: number }, target: { x: number; y: number }, onHit: () => void) {
     const deer = this.add
       .image(from.x, from.y - 80, PATRONUS_KEY)
@@ -767,9 +654,7 @@ export class FantasyScene extends Scene {
       .setAlpha(0)
       .setScale(0.2 / RENDER_SCALE);
     const scale = PATRONUS.size / (deer.width / RENDER_SCALE) / RENDER_SCALE;
-    // It appears out of the wand...
     this.tweens.add({ targets: deer, alpha: PATRONUS.alpha, scale, duration: 450, ease: 'Back.Out' });
-    // ...and goes straight to the witch, leaving a trail of light.
     const trail = this.time.addEvent({ delay: 45, loop: true, callback: () => this.sparkle(deer.x, deer.y + 60) });
     this.tweens.add({
       targets: deer,
@@ -781,13 +666,11 @@ export class FantasyScene extends Scene {
       onComplete: () => {
         trail.remove();
         onHit();
-        // It fades away in the light.
         this.tweens.add({ targets: deer, alpha: 0, scale: scale * 1.4, duration: 400, onComplete: () => deer.destroy() });
       },
     });
   }
 
-  /** Anaklusmos: the pen flies spinning to the witch and turns into a sword on the way. */
   private penToSword(from: { x: number; y: number }, target: { x: number; y: number }, onHit: () => void) {
     const ps = PEN_SWORD;
     const item = this.add.image(from.x, from.y, ps.penKey).setDepth(DEPTH.projectile);
@@ -804,7 +687,6 @@ export class FantasyScene extends Scene {
         item.x = from.x + (target.x - from.x) * p;
         item.y = from.y + (target.y - from.y) * p - Math.sin(p * Math.PI) * ps.arc;
         item.angle = p * 360 * ps.spins;
-        // Halfway: flash, and the pen is a sword.
         if (!sword && p >= ps.changeAt) {
           sword = true;
           playGameSound(this, SOUND, 'sword');
@@ -822,11 +704,8 @@ export class FantasyScene extends Scene {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // The witch
-  // ---------------------------------------------------------------------------
+  // De heks
 
-  /** Middle of the witch's body (where spells and bounced attacks hit). */
   private witchChest() {
     return { x: WITCH.x, y: WITCH.bottomY - 430 };
   }
@@ -859,7 +738,6 @@ export class FantasyScene extends Scene {
       .fillRoundedRect(bar.x, bar.y - bar.height / 2, Math.max(width, bar.height), bar.height, bar.height / 2);
   }
 
-  /** The bar slides to the witch's health now (down after a hit, up when she heals). */
   private slideHealthBar() {
     this.healthTween?.remove();
     this.healthTween = this.tweens.addCounter({
@@ -874,15 +752,12 @@ export class FantasyScene extends Scene {
     });
   }
 
-  /** The attack was not caught: the witch gets stronger again (never more than full). */
   private healWitch(amount: number) {
     if (this.state !== 'playing' || this.witchHealth >= WITCH.health) return;
     this.witchHealth = Math.min(WITCH.health, this.witchHealth + amount);
     this.slideHealthBar();
-    // With enough health back she looks better again (an earlier phase), right away.
     this.updateWitchPhase();
     this.showWitchPose(this.witchPose);
-    // A green glow and a few sparkles on the witch.
     this.witch.setTint(0xa8f0a0);
     this.time.delayedCall(350, () => this.witch.clearTint());
     const chest = this.witchChest();
@@ -896,7 +771,6 @@ export class FantasyScene extends Scene {
     this.witchHealth = Math.max(0, this.witchHealth - amount);
     this.slideHealthBar();
 
-    // Ouch: hand on her face, a red flash and a little shake.
     this.setWitchPose('hit', WITCH_POSE_TIME.hit);
     this.witch.setTint(0xff9999);
     this.time.delayedCall(200, () => this.witch.clearTint());
@@ -905,9 +779,7 @@ export class FantasyScene extends Scene {
     if (this.witchHealth <= 0) this.winGame();
   }
 
-  /** Show a pose for a while, then back to standing (unless another pose came in between). */
   private setWitchPose(pose: WitchPose, time?: number) {
-    // A new phase only starts after the hurt pose: she is hurt first, then she looks worse.
     if (pose !== 'hit') this.updateWitchPhase();
     this.showWitchPose(pose);
     const id = ++this.poseId;
@@ -918,10 +790,7 @@ export class FantasyScene extends Scene {
     }
   }
 
-  /**
-   * The less health, the further the phase (each phase is an equal part of the health bar).
-   * When she heals enough, she goes back to an earlier phase (she looks better again).
-   */
+  /** Minder levens = verdere fase. Geneest ze, dan gaat ze een fase terug. */
   private updateWitchPhase() {
     const lost = 1 - this.witchHealth / WITCH.health;
     this.witchPhase = PMath.Clamp(Math.floor(lost * WITCH_PHASES.length), 0, WITCH_PHASES.length - 1);
@@ -934,11 +803,10 @@ export class FantasyScene extends Scene {
     this.witch.setOrigin((feet - WITCH_FEET_OFFSET) / (this.witch.width / RENDER_SCALE), 1);
   }
 
-  /** The witch throws a flying monkey or a poison potion at the players. */
+  /** De heks valt aan (aap of drankje) */
   private witchAttack() {
     if (this.state !== 'playing') return;
 
-    // Arm up first, then both arms: throw!
     this.setWitchPose('windUp');
     this.time.delayedCall(450, () => {
       if (this.state !== 'playing') return;
@@ -957,25 +825,20 @@ export class FantasyScene extends Scene {
   }
 
   private launchAttack(kind: AttackKind, from: { x: number; y: number }, target: { x: number; y: number }) {
-    // Where it will land: a red circle on the floor, so player 1 knows where to hold the umbrella.
     const marker = this.drawLandingCircle(target.x, target.y).setDepth(DEPTH.marker);
 
     const key = kind === 'monkey' ? 'fantasy-monkey' : 'fantasy-potion';
-    // The potion makes its sound when it lands.
     if (kind === 'monkey') playGameSound(this, SOUND, 'monkey');
     const sprite = this.add.image(from.x, from.y, key).setDepth(DEPTH.projectile);
     const size = kind === 'monkey' ? ATTACK.monkeySize : ATTACK.potionSize;
     const fullScale = size / Math.max(sprite.width, sprite.height);
-    // Start small right away: otherwise it shows at the size of the image file for
-    // one frame (before the flight sets its size), which looks like a flash.
+    // Meteen klein maken, anders flitst de afbeelding even op ware grootte.
     sprite.setScale(fullScale * 0.45);
-    // The monkey looks to the left in the drawing: flip it when it flies to the right.
     if (kind === 'monkey') sprite.setFlipX(target.x > from.x);
 
     const attack: Attack = { kind, sprite, marker, tween: undefined };
     this.attack = attack;
 
-    // Flies in an arch towards the players, getting bigger (it comes closer).
     attack.tween = this.tweens.addCounter({
       from: 0,
       to: 1,
@@ -989,7 +852,6 @@ export class FantasyScene extends Scene {
         sprite.setScale(fullScale * (0.45 + 0.55 * p), fullScale * (0.45 + 0.55 * p) * flap);
         if (kind === 'potion') sprite.angle = p * 540;
       },
-      // Only when it arrives: is the open umbrella on the circle?
       onComplete: () => {
         if (this.umbrellaBlocks(target.x, target.y)) this.bounceBack(attack);
         else this.attackLands(attack);
@@ -997,10 +859,6 @@ export class FantasyScene extends Scene {
     });
   }
 
-  /**
-   * A pulsing blue circle on the floor: where player 1 has to hold the umbrella.
-   * In player 1's colour, with a white border (like the stickers) so it stands out on the dark floor.
-   */
   private drawLandingCircle(x: number, y: number, size = 1.05): GameObjects.Graphics {
     const [w, h] = [286 * size, 117 * size];
     const circle = this.add
@@ -1016,18 +874,16 @@ export class FantasyScene extends Scene {
     return circle;
   }
 
-  /** Is the open umbrella on this spot (the circle where the attack lands)? */
   private umbrellaBlocks(x: number, y: number) {
     return this.isUmbrellaOpen && PMath.Distance.Between(x, y, this.umbrellaAt.x, this.umbrellaAt.y) < ATTACK.blockRadius;
   }
 
-  /** Player 1 caught it with the umbrella: it bounces back to the witch. */
+  /** Aanval gevangen: terugkaatsen */
   private bounceBack(attack: Attack) {
     playGameSound(this, SOUND, 'bounce');
     attack.tween?.remove();
     attack.marker.destroy();
 
-    // The umbrella gets a little push, and then closes by itself.
     this.tweens.add({ targets: this.umbrellaOpen, angle: { from: -12, to: 0 }, duration: 500, ease: 'Elastic.Out' });
     this.time.delayedCall(ATTACK.closeAfterBounce, () => {
       if (this.state === 'playing' && this.isUmbrellaOpen) this.toggleUmbrella();
@@ -1049,7 +905,7 @@ export class FantasyScene extends Scene {
     this.tweens.add({ targets: sprite, angle: sprite.angle + 720, scale: sprite.scaleX * 0.7, duration: 650 });
   }
 
-  /** Not caught: it lands near the players and the witch laughs. */
+  /** Aanval gemist: de heks krijgt levens terug */
   private attackLands(attack: Attack) {
     attack.marker.destroy();
     const { sprite } = attack;
@@ -1059,31 +915,24 @@ export class FantasyScene extends Scene {
       this.splash(sprite.x, sprite.y, 0x7bd44b);
       sprite.destroy();
     } else {
-      // The monkey flies on, out of the screen.
       const away = sprite.flipX ? GAME_WIDTH + 300 : -300;
       this.tweens.add({ targets: sprite, x: away, y: sprite.y - 400, duration: 900, ease: 'Quad.In', onComplete: () => sprite.destroy() });
     }
-    // The witch laughs and gets some health back.
     this.healWitch(HEAL_ON_MISS);
     this.endAttack(attack);
   }
 
-  /** Wait a bit, then the next attack. */
   private endAttack(attack: Attack) {
     if (this.attack === attack) this.attack = undefined;
     this.time.delayedCall(PMath.Between(ATTACK.minPause, ATTACK.maxPause), () => this.witchAttack());
   }
 
-  // ---------------------------------------------------------------------------
-  // The end
-  // ---------------------------------------------------------------------------
+  // Gewonnen: de heks verdwijnt en het boek verschijnt
 
   private winGame() {
     this.state = 'busy';
-    // The game is won: the celebration starts right away.
     playEndSound(this);
 
-    // Clear away what is still going on.
     if (this.attack) {
       this.attack.tween?.remove();
       this.attack.marker.destroy();
@@ -1096,23 +945,19 @@ export class FantasyScene extends Scene {
     }
     this.removeGameplayInput();
 
-    // The witch holds her face for a moment...
     this.showWitchPose('hit');
     this.tweens.add({ targets: this.healthBar, alpha: 0, duration: 400 });
 
-    // ...then POEF: a cartoon cloud, and she's gone. The book comes out when the cloud dissolves.
     this.time.delayedCall(WITCH_END.holdTime, () => {
       const chest = this.witchChest();
       playGameSound(this, SOUND, 'zoef');
       this.poof(chest.x, chest.y, () => this.showBook());
-      // Hidden as soon as the cloud covers her.
       this.time.delayedCall(250, () => {
         this.tweens.killTweensOf(this.witch);
         this.witch.setVisible(false);
       });
     });
 
-    // The wand and umbrella go; the hands come back.
     this.time.delayedCall(WITCH_END.holdTime + 500, () => {
       for (const prop of [this.umbrellaOpen, this.umbrellaClosed, this.wand, this.umbrellaBadge, this.wandBadge]) {
         this.tweens.add({ targets: prop, alpha: 0, duration: 300 });
@@ -1121,14 +966,11 @@ export class FantasyScene extends Scene {
     });
   }
 
-  /** The closed book appears where the witch was, and opens by itself after a moment. */
   private showBook() {
     const chest = this.witchChest();
-    // Just behind the clouds: it is there when they shrink away.
     const closed = this.add.image(chest.x, chest.y, BOOK.closedKey).setDepth(DEPTH.smoke - 0.5);
     const scale = BOOK.closedHeight / closed.height;
 
-    // It pops out of the smoke with some sparkles, and floats a little.
     closed.setScale(0);
     this.tweens.add({ targets: closed, scale, duration: 600, ease: 'Back.Out' });
     this.tweens.add({ targets: closed, angle: { from: -12, to: 0 }, duration: 1200, ease: 'Elastic.Out' });
@@ -1142,11 +984,10 @@ export class FantasyScene extends Scene {
     this.closedBook = closed;
     this.closedBookScale = scale;
 
-    // After a moment (when the clouds are gone) it opens by itself.
     this.time.delayedCall(BOOK.openDelay, () => this.openBook());
   }
 
-  /** Dark background, and the book opens big in the middle, with the book recommendations. */
+  /** Boek gaat open met boekentips */
   private openBook() {
     this.state = 'done';
     this.bookSparkles?.remove();
@@ -1163,21 +1004,14 @@ export class FantasyScene extends Scene {
       .setAlpha(0);
     this.tweens.add({ targets: overlay, alpha: 0.5, duration: 400 });
 
-    // The book opens with four fantasy books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.book + 1);
-    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.book + 2, this.backButton);
 
-    // The back button goes on top, to go back to the menu.
     this.backButton?.setDepth(DEPTH.book + 2);
   }
 
-  // ---------------------------------------------------------------------------
-  // Effects
-  // ---------------------------------------------------------------------------
+  // Effecten (fantasyEffects.ts)
 
-  /** Make the star and heart images (drawn here, so no extra files are needed). */
-  // The effects themselves are in fantasyEffects.ts; these only say at which depth they are drawn.
   private burst(x: number, y: number) {
     burst(this, x, y, DEPTH.projectile);
   }
@@ -1190,12 +1024,10 @@ export class FantasyScene extends Scene {
     splash(this, x, y, color, DEPTH.projectile);
   }
 
-  /** The "poef" cloud over the witch. `onDissolve` is called just before the clouds go. */
   private poof(x: number, y: number, onDissolve: () => void) {
     poof(this, x, y, { depth: DEPTH.smoke, starDepth: DEPTH.projectile, cloudTime: WITCH_END.cloudTime, onDissolve });
   }
 
-  /** Fly an object in an arch from one point to another. */
   private flyArc(
     target: GameObjects.Image,
     from: { x: number; y: number },
