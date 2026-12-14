@@ -22,7 +22,6 @@ export const TOOL_SPOTS = {
   intro: { net: { x: 1330, y: 930, width: 380 }, glass: { x: 650, y: 700, width: 268 } },
 };
 
-export const BOTTOM_Y = GAME_HEIGHT + 40;
 export const INTRO_SIGN = { key: 'dt-intro-sign', file: 'tutorial/sign.svg', x: GAME_WIDTH / 2, y: -165, scale: 0.88, angle: -2.5 };
 /** De oefening in de uitleg (feet = voeten van het mannetje, hole = plek op het bord). */
 export const PRACTICE = {

@@ -118,7 +118,6 @@ export const DEPTH = {
   text: 11,
   overlay: 12,
   book: 13,
-  endText: 14,
   spotDim: 15,
   spotActor: 16,
   spotBubble: 17,

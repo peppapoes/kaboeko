@@ -18,27 +18,19 @@ export interface MoveOptions {
 
 const randomSide = () => (Math.random() < 0.5 ? -1 : 1);
 
-export function setRestAngle(target: Puppet, angle: number) {
-  target.setData('restAngle', angle);
-  target.setAngle(angle);
-}
-
-const restAngle = (target: Puppet): number => (target.getData('restAngle') as number | undefined) ?? 0;
-
 const ARRIVE = { ease: 'Back.Out', easeParams: [1.2] };
 
 export function sway(scene: Scene, target: Puppet, amount = 1.2, duration = PMath.Between(2200, 3000)) {
   stopSway(target);
   stopSwing(target);
   const phase = Math.random() * Math.PI * 2;
-  const base = restAngle(target);
   const tween = scene.tweens.addCounter({
     from: 0,
     to: Math.PI * 2,
     duration,
     repeat: -1,
     onUpdate: (t) => {
-      target.angle = base + amount * Math.sin((t.getValue() ?? 0) + phase) - amount * Math.sin(phase);
+      target.angle = amount * Math.sin((t.getValue() ?? 0) + phase) - amount * Math.sin(phase);
     },
   });
   target.setData('sway', tween);
@@ -51,10 +43,9 @@ export function stopSway(target: Puppet) {
 }
 
 function wobbleIn(scene: Scene, target: Puppet, delay: number, duration: number, opts: MoveOptions) {
-  const base = restAngle(target);
   scene.tweens.add({
     targets: target,
-    angle: { from: base + randomSide() * (opts.gentle ? 3 : 7), to: base },
+    angle: { from: randomSide() * (opts.gentle ? 3 : 7), to: 0 },
     delay,
     duration: duration * 1.8,
     ease: 'Elastic.Out',
@@ -114,27 +105,11 @@ export function sinkOut(scene: Scene, target: Puppet, opts: MoveOptions = {}) {
   });
 }
 
-export function slideOut(scene: Scene, target: Puppet, to: 'left' | 'right', opts: MoveOptions = {}) {
-  const { delay = 0, duration = 500, distance = 1200 } = opts;
-  stopSway(target);
-  stopSwing(target);
-  scene.tweens.killTweensOf(target);
-  scene.tweens.add({
-    targets: target,
-    x: target.x + (to === 'left' ? -distance : distance),
-    delay,
-    duration,
-    ease: 'Back.In',
-    onComplete: opts.onComplete,
-  });
-}
-
 export function swing(scene: Scene, target: Puppet, strength = 6, swayAmount?: number) {
   stopSway(target);
   stopSwing(target);
 
-  const base = restAngle(target);
-  const start = target.angle - base;
+  const start = target.angle;
   const side = randomSide();
   const duration = 1800;
   const omega = 2 * Math.PI * 1.1;
@@ -147,7 +122,7 @@ export function swing(scene: Scene, target: Puppet, strength = 6, swayAmount?: n
     onUpdate: (t) => {
       const time = t.getValue() ?? 0;
       const decay = Math.exp(-time * damping);
-      target.angle = base + decay * (start * Math.cos(omega * time) + side * strength * Math.sin(omega * time));
+      target.angle = decay * (start * Math.cos(omega * time) + side * strength * Math.sin(omega * time));
     },
     onComplete: () => {
       target.setData('swing', undefined);

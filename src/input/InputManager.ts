@@ -202,10 +202,6 @@ class InputManager extends Events.EventEmitter {
     return this.mode;
   }
 
-  getCursor(): Point {
-    return this.mode === 'tilt' && !this.splitScene ? { ...this.cursor } : { ...this.mouse };
-  }
-
   getPlayerCursor(player: number): Point {
     return player === TILT_PLAYER ? { ...this.cursor } : { ...this.mouse };
   }
