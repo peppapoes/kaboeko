@@ -51,7 +51,7 @@ export const TITLE_SVG_CENTER = { x: 512, y: 317 };
 export const TITLE = { x: 918, y: 627, scale: 0.898 };
 
 export const TOOL_SPOTS = {
-  title: { blue: { x: 359, y: 462, width: 230 }, red: { x: 1292, y: 908, width: 230 } },
+  title: { blue: { x: 430, y: 455, width: 260 }, red: { x: 1375, y: 835, width: 260 } },
 };
 export const SIGN = { x: GAME_WIDTH / 2, y: -135, scale: 0.88, angle: -2.5 };
 /** De oefening in de uitleg. */

@@ -14,7 +14,7 @@ import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../sh
 import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
 import { inputManager } from '../../input/InputManager';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
-import { addHandImage, hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
+import { ChoiceHands, hideWhileCalibrating, PlayerPointers } from '../../shared/playerPointers';
 import { dropIn, popIn, riseIn, sinkOut, sway, swing } from '../../shared/puppet';
 import {
   PATH,
@@ -140,7 +140,7 @@ export class DetectiveScene extends Scene {
   private accuseObjects: GameObjects.Image[] = [];
   private wrongObjects: GameObjects.Image[] = [];
   private accuseChoice: Partial<Record<1 | 2, SuspectState>> = {};
-  private choiceHands: Partial<Record<1 | 2, GameObjects.Container>> = {};
+  private choiceHands = new ChoiceHands(this);
   private tutorial = new DetectiveTutorial(this, {
     inState: (state) => this.state === state,
     setState: (state) => {
@@ -241,7 +241,7 @@ export class DetectiveScene extends Scene {
     this.accuseObjects = [];
     this.wrongObjects = [];
     this.accuseChoice = {};
-    this.choiceHands = {};
+    this.choiceHands.forget();
     this.hoverClue = undefined;
     this.notebookBusy = false;
 
@@ -806,30 +806,16 @@ export class DetectiveScene extends Scene {
     swing(this, suspect.image, 4);
     if (this.accuseChoice[player] === suspect) return;
     this.accuseChoice[player] = suspect;
-    this.choiceHands[player]?.destroy();
 
     const { image } = suspect;
-    const top = image.y - image.displayHeight;
-    const hand = addHandImage(
-      this,
-      player,
-      image.x + (player === 1 ? -1 : 1) * CHOICE_HAND.dx,
-      top - CHOICE_HAND.aboveHead,
-      CHOICE_HAND.height,
-      180,
-    ).setDepth(DEPTH.message);
-    popIn(this, hand);
-    this.tweens.add({ targets: hand, y: hand.y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.choiceHands[player] = hand;
+    const x = image.x + (player === 1 ? -1 : 1) * CHOICE_HAND.dx;
+    const y = image.y - image.displayHeight - CHOICE_HAND.aboveHead;
+    this.choiceHands.show(player, x, y, CHOICE_HAND.height, DEPTH.message);
   }
 
   private clearChoices() {
     this.accuseChoice = {};
-    for (const hand of Object.values(this.choiceHands)) {
-      this.tweens.killTweensOf(hand);
-      this.tweens.add({ targets: hand, scale: 0, duration: 200, onComplete: () => hand.destroy() });
-    }
-    this.choiceHands = {};
+    this.choiceHands.clear();
   }
 
   /** Fout: "FOUT!" en zijn uitspraak, daarna mag je opnieuw kiezen. */

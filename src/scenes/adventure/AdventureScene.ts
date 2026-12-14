@@ -53,7 +53,7 @@ import { GameObjects, Input, Math as PMath, Scene, type Sound } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../../config';
 import { inputManager } from '../../input/InputManager';
 import { playEndSound, playMusic, preloadEndSound, preloadMusic } from '../../shared/music';
-import { addEndButton, preloadBookPages, showBookPages } from '../../shared/bookRecommendations';
+import { openClosedBook, preloadBookPages } from '../../shared/bookRecommendations';
 import { addPlayerLabel, playerLabelOffset } from '../../shared/playerLabel';
 import { PlayerPointers } from '../../shared/playerPointers';
 import { popIn } from '../../shared/puppet';
@@ -1071,32 +1071,16 @@ export class AdventureScene extends Scene {
 
   /** Boek gaat open met boekentips */
   private openBook(book: GameObjects.Image) {
-    const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(DEPTH.overlay).setAlpha(0);
-    this.tweens.add({ targets: overlay, alpha: 0.55, duration: 500 });
     if (this.seagulls) this.tweens.add({ targets: this.seagulls, volume: 0.15, duration: 600 });
-
-    this.tweens.add({
-      targets: book,
-      x: GAME_WIDTH / 2,
-      y: BOOK.y,
-      scale: BOOK.closedWidth / book.width,
-      duration: 600,
-      ease: 'Back.Out',
-      completeDelay: 250,
-      onComplete: () => {
-        this.tweens.add({
-          targets: book,
-          scaleX: 0,
-          duration: 180,
-          ease: 'Quad.In',
-          onComplete: () => {
-            book.destroy();
-            void showBookPages(this, BOOK_PAGES, DEPTH.book);
-            void addEndButton(this, DEPTH.book + 1, this.backButton);
-            this.finish();
-          },
-        });
-      },
+    openClosedBook(this, book, {
+      pages: BOOK_PAGES,
+      closedWidth: BOOK.closedWidth,
+      depth: DEPTH.book,
+      dimDepth: DEPTH.overlay,
+      dim: 0.55,
+      backButton: this.backButton,
+      to: { x: GAME_WIDTH / 2, y: BOOK.y },
+      onOpen: () => this.finish(),
     });
   }
 

@@ -6,9 +6,9 @@
 import { playSound, preloadSounds } from '../shared/sounds';
 import { GameObjects, type Input, Scene, Time, Tweens } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, setupCamera } from '../config';
-import { dropIn, popIn, riseIn, stopSway, sway, swing } from '../shared/puppet';
+import { dropIn, riseIn, stopSway, sway, swing } from '../shared/puppet';
 import { inputManager } from '../input/InputManager';
-import { addHandImage, PlayerPointers } from '../shared/playerPointers';
+import { ChoiceHands, PlayerPointers } from '../shared/playerPointers';
 import { loadSvgParts } from '../shared/svgParts';
 import { addPressButtonText, preloadPressButtonIcons } from '../shared/ui';
 import { playMusic, preloadMusic } from '../shared/music';
@@ -105,7 +105,7 @@ export class MenuScene extends Scene {
   private idleTimer?: Time.TimerEvent;
   private pointers!: PlayerPointers;
   private choice: Partial<Record<1 | 2, Genre>> = {};
-  private choiceHands: Partial<Record<1 | 2, GameObjects.Container>> = {};
+  private choiceHands = new ChoiceHands(this);
 
   constructor() {
     super('MenuScene');
@@ -140,7 +140,7 @@ export class MenuScene extends Scene {
     this.genreSign = undefined;
     this.idleTimer = undefined;
     this.choice = {};
-    this.choiceHands = {};
+    this.choiceHands.forget();
     this.pointers = new PlayerPointers(this);
     this.pointers.show();
     inputManager.setSplit(this);
@@ -432,23 +432,15 @@ export class MenuScene extends Scene {
   private setChoice(player: 1 | 2, genre: Genre) {
     if (this.choice[player] === genre) return;
     this.choice[player] = genre;
-    this.choiceHands[player]?.destroy();
 
     const x = genre.x * DESIGN + (player === 1 ? -1 : 1) * CHOICE_HAND.dx;
     const y = genreTop(genre) + genre.svgBookY * DESIGN - CHOICE_HAND.aboveCenter;
-    const hand = addHandImage(this, player, x, y, CHOICE_HAND.height, 180).setDepth(DEPTH.sign + 1);
-    popIn(this, hand);
-    this.tweens.add({ targets: hand, y: hand.y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.choiceHands[player] = hand;
+    this.choiceHands.show(player, x, y, CHOICE_HAND.height, DEPTH.sign + 1);
   }
 
   private clearChoices() {
     this.choice = {};
-    for (const hand of Object.values(this.choiceHands)) {
-      this.tweens.killTweensOf(hand);
-      this.tweens.add({ targets: hand, scale: 0, duration: 200, onComplete: () => hand.destroy() });
-    }
-    this.choiceHands = {};
+    this.choiceHands.clear();
   }
 
   private chooseGenre(genre: Genre, image: GameObjects.Image) {

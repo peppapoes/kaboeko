@@ -79,6 +79,44 @@ export function preloadBookPages(scene: Scene, pages: BookPages) {
   preloadSounds(scene);
 }
 
+/**
+ * Het dichte boek groeit, klapt dicht, en het open boek met de knop "Terug naar start" komt in
+ * de plaats. `to` verplaatst of draait het boek tijdens het groeien.
+ */
+export function openClosedBook(
+  scene: Scene,
+  book: GameObjects.Image,
+  options: {
+    pages: BookPages;
+    closedWidth: number;
+    depth: number;
+    dimDepth: number;
+    dim: number;
+    backButton?: GameObjects.Image;
+    to?: { x?: number; y?: number; angle?: number };
+    onOpen: () => void;
+  },
+) {
+  const overlay = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0).setDepth(options.dimDepth).setAlpha(0);
+  scene.tweens.add({ targets: overlay, alpha: options.dim, duration: 500 });
+
+  const open = () => {
+    book.destroy();
+    void showBookPages(scene, options.pages, options.depth);
+    void addEndButton(scene, options.depth + 1, options.backButton);
+    options.onOpen();
+  };
+  scene.tweens.add({
+    targets: book,
+    ...options.to,
+    scale: options.closedWidth / book.width,
+    duration: 600,
+    ease: 'Back.Out',
+    completeDelay: 250,
+    onComplete: () => scene.tweens.add({ targets: book, scaleX: 0, duration: 180, ease: 'Quad.In', onComplete: open }),
+  });
+}
+
 export async function showBookPages(scene: Scene, pages: BookPages, depth: number) {
   await Promise.all([
     document.fonts.load(`700 ${HEADER.title.fontSize}px ${FONT}`),

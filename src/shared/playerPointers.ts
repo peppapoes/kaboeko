@@ -4,6 +4,7 @@
 
 import { TintModes, type GameObjects, type Input, type Scene } from 'phaser';
 import { RENDER_SCALE, clampCursor } from '../config';
+import { popIn } from './puppet';
 import { inputManager } from '../input/InputManager';
 
 export type PlayerNumber = 1 | 2;
@@ -39,6 +40,36 @@ export function addHandImage(scene: Scene, player: PlayerNumber, x: number, y: n
   hand.setScale(height / hand.height);
   const shadow = makeShadow(scene, hand).setPosition(SHADOW.dx, SHADOW.dy);
   return scene.add.container(x, y, [shadow, hand]);
+}
+
+/** Het handje van elke speler dat van boven wijst naar wat die speler gekozen heeft. */
+export class ChoiceHands {
+  private hands: Partial<Record<PlayerNumber, GameObjects.Container>> = {};
+
+  constructor(private readonly scene: Scene) {}
+
+  /** Toont het handje, of verplaatst het bij een andere keuze. */
+  show(player: PlayerNumber, x: number, y: number, height: number, depth: number) {
+    this.hands[player]?.destroy();
+    const hand = addHandImage(this.scene, player, x, y, height, 180).setDepth(depth);
+    popIn(this.scene, hand);
+    this.scene.tweens.add({ targets: hand, y: hand.y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.hands[player] = hand;
+  }
+
+  /** Haalt de handjes weg. */
+  clear() {
+    for (const hand of Object.values(this.hands)) {
+      this.scene.tweens.killTweensOf(hand);
+      this.scene.tweens.add({ targets: hand, scale: 0, duration: 200, onComplete: () => hand.destroy() });
+    }
+    this.hands = {};
+  }
+
+  /** Bij het herstarten van de scene (de oude handjes bestaan niet meer). */
+  forget() {
+    this.hands = {};
+  }
 }
 
 /** Eigen cursors van een game niet tonen tijdens het kalibreren. */
