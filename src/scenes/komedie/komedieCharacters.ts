@@ -1,30 +1,17 @@
 /*
- * The characters and quotes of the komedie minigame "Wie zei dat?".
- * Edit freely: names, books, quotes, how they move, and their art.
- *
- * Paths are inside public/assets/minigame-komedie/ (characters/, signs/, quotes/).
- *  - image:     the character itself (sticker style).
- *  - sign:      wooden sign at the top: "Wie zegt deze quote?" + the quote, WITHOUT the name.
- *  - audio:     optional sound file (e.g. 'lambik.mp3'), played after a hit.
- *  - audioPart: optional, only play this part of the sound: from start to end (seconds in the file).
- *  - audioVolume: optional, how loud (1 = the file itself, more = louder; for a quiet recording).
- *
- * A character with `enabled: false` is never picked (e.g. while its art is missing).
- * If an image is missing anyway, the game shows a placeholder instead.
+ * De personages en quotes van "Wie zei dat?". Hier mag je vrij aanpassen.
+ * image, sign en audio: bestanden in public/assets/minigame-komedie/.
+ * audioPart: enkel dit stuk van het geluid (seconden). enabled: false = doet niet mee.
  */
 
-/**
- * How a character moves around the circus tent (speeds: see CONFIG, places: see the layout, in KomedieScene.ts).
- *  - bounce:   hides behind the podium (the barrel) in the middle, and now and then peeks out, up or to the side
- *  - ball:     balances on the big ball on the right, rolling back and forth; now and then falls over
- *  - cannon:   is shot out of the cannon and flies off the screen on the right, again and again
- *  - walk:     walks back and forth over the floor
- *  - walkFall: walks, and now and then trips and falls over
- *  - fly:      flies a figure-eight through the air
- *  - swing:    swings on the trapeze, across the whole top of the screen
- * The podium, the ball, the cannon and the trapeze are there once: give each of those to one character only.
+/** Hoe een personage beweegt:
+ *  - bounce:   gluurt uit het podium
+ *  - ball:     balanceert op de grote bal
+ *  - cannon:   wordt uit het kanon geschoten
+ *  - walkFall: wandelt en struikelt soms
+ *  - swing:    zwaait aan de trapeze
  */
-export type Movement = 'bounce' | 'ball' | 'cannon' | 'walk' | 'walkFall' | 'fly' | 'swing';
+export type Movement = 'bounce' | 'ball' | 'cannon' | 'walkFall' | 'swing';
 
 export interface ComedyCharacter {
   id: string;
@@ -37,7 +24,6 @@ export interface ComedyCharacter {
   audioPart?: { start: number; end: number };
   audioVolume?: number;
   movement: Movement;
-  /** Height on screen, in game pixels (the screen is 1920 x 1280). */
   height: number;
   enabled: boolean;
 }
@@ -79,7 +65,6 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     image: 'characters/kapitein-onderbroek.svg',
     sign: 'signs/sign-kapitein.svg',
     audio: 'sounds/captain-underpants-tra-la-laaa-voice-line-made-with-Voicemod.mp3',
-    // After 2.2 s only noise is left.
     audioPart: { start: 0, end: 2.25 },
     audioVolume: 2.32,
     movement: 'cannon',
@@ -98,29 +83,5 @@ export const COMEDY_CHARACTERS: ComedyCharacter[] = [
     movement: 'swing',
     height: 260,
     enabled: true,
-  },
-  // No art yet: switch on (enabled: true) once the three files exist.
-  {
-    id: 'pippi',
-    name: 'Pippi Langkous',
-    book: 'Pippi Langkous',
-    quote: 'Tjolahopp, tjolahej, tjolahoppsansa!',
-    image: 'characters/pippi.svg',
-    sign: 'signs/sign-pippi.svg',
-    // (bounce = the podium, which Lambik already uses: pick another movement if both play.)
-    movement: 'walkFall',
-    height: 300,
-    enabled: false,
-  },
-  {
-    id: 'dikkiedik',
-    name: 'Dikkie Dik',
-    book: 'Dikkie Dik',
-    quote: 'Miauw!',
-    image: 'characters/dikkiedik.svg',
-    sign: 'signs/sign-dikkiedik.svg',
-    movement: 'walk',
-    height: 200,
-    enabled: false,
   },
 ];

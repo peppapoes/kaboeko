@@ -1,3 +1,9 @@
+/*
+ * De Geschiedenis-game: speler 1 graaft voorwerpen op met de schep, speler 2 borstelt
+ * ze schoon. Elk voorwerp komt op een bord, het laatste is het boek.
+ * Verloop: titel -> uitleg en oefenen (geschiedenisTutorial.ts) -> aftellen -> graven -> boek.
+ */
+
 import { ActivityLoop, preloadGameSounds } from '../../shared/sounds';
 import {
   PATH,
@@ -55,32 +61,7 @@ import { TEXTS } from '../../shared/texts';
 import { makeQuoteCard } from '../../shared/quoteCard';
 import { ButtonHint, preloadButtonHint } from '../../shared/buttonHint';
 
-/*
- * Minigame "geschiedenis".
- *
- * Flow:
- *  0. Title: "GESCHIEDENIS" with the letters falling in one by one. Goes on
- *     with a button press, or by itself after a few seconds.
- *  1. Intro: the screen splits in two (player 1 blue on the left, player 2 red on
- *     the right), the sign comes down and the step pills come up (see tutorialSteps.ts).
- *     Then a mini tutorial: the trowel and brush become the cursors.
- *     - Player 1 digs the sand off a coin (1/2), then presses the button to take it (2/2).
- *     - Player 2 brushes the dust off a coin (1/2), then presses the button to put it
- *       on its sign (2/2).
- *     (With only the mouse: first player 1's steps, then player 2's.) When both are
- *     done: "Hou je klaar!", 3, 2, 1, "Start!" and the game starts.
- *  2. Player 1 digs with the trowel until something comes up. Only one thing
- *     is in the sand at a time; the joke finds come in between the real ones.
- *     - Joke finds (sock, poop) hop and disappear.
- *     - A real find: player 1 presses the button to pick it up.
- *  3. Player 2 brushes the dust off, then presses the button to put it on its sign.
- *  4. When all four signs are filled, the book can be dug up. Cleaning it opens the book.
- *
- * Controls (for now): the tool follows the mouse; a mouse click is "the button".
- * Later the ESP32 controllers can call onPointerMove-like movement and pressButton().
- */
-
-/** A find with its dust spots, grouped so they move and scale together. */
+/** Een voorwerp met zijn stofplekken. */
 interface Find {
   def: FindDef;
   container: GameObjects.Container;
@@ -91,7 +72,6 @@ interface Find {
 
 interface Sign {
   container: GameObjects.Container;
-  /** Board-colored patch that hides the silhouette. */
   cover: GameObjects.Rectangle;
   boardX: number;
   boardY: number;
@@ -102,28 +82,22 @@ interface Sign {
 
 type State = 'title' | 'titleReady' | 'intro' | 'tutorial' | 'busy' | 'dig' | 'pickUp' | 'clean' | 'place' | 'done';
 
-/** Scale that makes an image fit inside maxWidth x maxHeight. */
 function fitScale(image: GameObjects.Image, maxWidth: number, maxHeight: number): number {
   return Math.min(maxWidth / image.width, maxHeight / image.height);
 }
 
 export class GeschiedenisScene extends Scene {
   private state: State = 'intro';
-  /** Finds still to come, in order. */
   private queue: FindDef[] = [];
-  /** The one find that is in the sand right now. */
   private buried?: Find;
   private active?: Find;
-  /** The quote of the find that was just cleaned. */
   private quote?: GameObjects.Image;
-  /** Stars sparkling where the book is buried. */
   private sparkles: GameObjects.Image[] = [];
   private signs: Sign[] = [];
   private lastPointer = new PMath.Vector2();
-  /** Has "Speler 2, jouw beurt!" been shown yet (only the first time it is player 2's turn)? */
   private player2TurnShown = false;
 
-  /** The title screen (see shared/gameTitle.ts). The brush (player 2) and the trowel (player 1) are the two props. */
+  /** Titelscherm (shared/gameTitle.ts). */
   private title = new GameTitle(
     this,
     {
@@ -137,7 +111,6 @@ export class GeschiedenisScene extends Scene {
       textKey: 'gs-title',
       at: TITLE,
       letterDepth: DEPTH.card,
-      // The sign of the intro and the quote cards get their text.
       prepare: () => this.makeSigns(),
       props: [
         {
@@ -159,14 +132,12 @@ export class GeschiedenisScene extends Scene {
       ],
     },
   );
-  /** The intro and the mini tutorial (see geschiedenisTutorial.ts). */
   private tutorial = new GeschiedenisTutorial(this, {
     inState: (state) => this.state === state,
     setState: (state) => {
       this.state = state;
     },
     raiseTitleTools: () => {
-      // The brush and the trowel from the title are in front of everything.
       this.introBrush?.setDepth(DEPTH.card + 1);
       this.introTrowel?.setDepth(DEPTH.card + 1);
     },
@@ -178,21 +149,13 @@ export class GeschiedenisScene extends Scene {
     playDone: () => this.playDone(),
     fadeDust: (spot, effort) => this.fadeDust(spot, effort),
   });
-  /** Brush and trowel shown on the title and intro screens. */
   private introBrush?: GameObjects.Image;
   private introTrowel?: GameObjects.Image;
-  /** The progress bar while digging or brushing (undefined when there is none). */
   private progress?: ProgressBar;
-  /**
-   * From the tutorial until the countdown is over: two players at the same time,
-   * the trowel on player 1's pointer and the brush on the mouse (see updateSplitTools).
-   */
   private splitTools = false;
-  /** The players' hands, on the title, intro and end screens (while playing, the tools are the cursor). */
   private pointers!: PlayerPointers;
   private overlay!: GameObjects.Rectangle;
   private backButton?: GameObjects.Image;
-  /** Sounds: digging and brushing play while it happens; the music while the book is still in the sand. */
   private digSound!: ActivityLoop;
   private brushSound!: ActivityLoop;
   private findBookSound?: Sound.BaseSound;
@@ -217,20 +180,16 @@ export class GeschiedenisScene extends Scene {
     image('gs-dust1', 'effects/dust1.png');
     image('gs-dust2', 'effects/dust2.png');
     image('gs-dust3', 'effects/dust3.png');
-    // The figures on two of the quote cards, and the "GEFOPT!" label.
     image('gs-figure-asterix', 'quotes/figure-asterix.png');
     image('gs-figure-stilton', 'quotes/figure-stilton.png');
     this.load.svg('gs-star', PATH + 'effects/star.svg', { scale: RENDER_SCALE });
-    // Loaded as text: it is split into one image per letter (see svgParts.ts).
     this.load.text('gs-title', PATH + 'background/geschiedenis.svg');
     PlayerPointers.preload(this);
     preloadMusic(this, 'history');
     preloadEndSound(this);
 
-    // SVGs are turned into an image when loading (max 4096 px for GPU support).
     this.load.svg('gs-background', PATH + 'background/background.svg', { width: 3840, height: 2560 });
     this.load.svg('gs-sandbox', PATH + 'background/sandbox.svg', { width: 3840, height: 2110 });
-    // The sign without its text: the text is added later (see signText.ts).
     this.load.svg(`${INTRO_SIGN.key}-blank`, PATH + INTRO_SIGN.file, { scale: RENDER_SCALE });
     this.load.svg('gs-practice-coin', PATH + 'tutorial/coin.svg', { scale: RENDER_SCALE });
     this.load.svg('gs-object-sign', PATH + 'tutorial/object-sign.svg', { scale: RENDER_SCALE });
@@ -238,7 +197,6 @@ export class GeschiedenisScene extends Scene {
     preloadButtonHint(this);
   }
 
-  /** The sign and the quote cards are drawn without text (see signText.ts). */
   private makeSigns() {
     const key = INTRO_SIGN.key;
     return Promise.all([
@@ -253,14 +211,10 @@ export class GeschiedenisScene extends Scene {
   create() {
     setupCamera(this);
     playMusic(this, 'tutorial');
-    // Fade in from black (the menu fades out to black).
     this.cameras.main.fadeIn(600, 0, 0, 0);
-    // Input is switched off while leaving the scene; switch it back on.
     this.input.enabled = true;
-    // Controller in 'point' mode: "point at the star" first, to set the center.
     inputManager.startRecenter(this);
 
-    // Reset state: the same scene object is reused when the scene restarts.
     this.state = 'title';
     this.queue = this.makeQueue();
     this.buried = undefined;
@@ -288,17 +242,13 @@ export class GeschiedenisScene extends Scene {
       .setDepth(DEPTH.overlay)
       .setAlpha(0);
 
-    // Tip = the point of the tool that digs/brushes (as a fraction of the image), then the width on screen.
     this.trowel = this.makeTool('gs-trowel', 0.12, 0.12, 233, 'label-p1', 285, 45);
     this.brush = this.makeTool('gs-brush', 0.2, 0.85, 208, 'label-p2', 260, -228);
-    // Not drawn while the players point at the circle to calibrate.
     hideWhileCalibrating(this.trowel, this.brush);
     this.setTool('none');
 
-    // Hands as the cursor until the game starts (then the trowel and brush take over).
     this.pointers = new PlayerPointers(this);
     this.pointers.show();
-    // Title and explanation: both players' hands (player 1 controller, player 2 mouse).
     inputManager.setSplit(this);
     this.events.once('shutdown', () => inputManager.setPointerOwner(undefined));
 
@@ -312,29 +262,22 @@ export class GeschiedenisScene extends Scene {
       this.input.setDefaultCursor('default');
     });
 
-    // The back button is there from the start (title and intro too).
     this.backButton = addBackButton(this, { key: 'gs-back', depth: DEPTH.backButton });
 
-    // The button icon at the bottom when a player has to press (see buttonHint.ts):
-    // player 1 picks up the find, player 2 puts it on its sign.
     new ButtonHint(this, 1, () => this.state === 'pickUp');
     new ButtonHint(this, 2, () => this.state === 'place');
 
     void this.title.show();
   }
 
-  // ---------------------------------------------------------------------------
-  // Input
-  // ---------------------------------------------------------------------------
+  // Graven en borstelen volgen de beweging van de cursor
 
   private onPointerMove(pointer: Input.Pointer) {
     const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
-    // Cap the distance so jumping the pointer around doesn't count as digging.
     const moved = Math.min(PMath.Distance.Between(this.lastPointer.x, this.lastPointer.y, x, y), 100);
     this.lastPointer.set(x, y);
 
-    // Tutorial: each tool has its own player (see updateSplitTools).
     if (this.splitTools) return;
     this.trowel.setPosition(x, y);
     this.brush.setPosition(x, y);
@@ -343,24 +286,18 @@ export class GeschiedenisScene extends Scene {
     else if (this.state === 'clean') this.brushAt(x, y, moved);
   }
 
-  /** "The button" (mouse click for now, ESP32 button later). */
+  /** Wat de knop doet (titel: verder) */
   private pressButton() {
-    // Not before the controllers are calibrated.
     if (this.state === 'titleReady' && !inputManager.cursorsHidden()) this.title.leave();
     else if (this.state === 'pickUp') this.pickUp();
     else if (this.state === 'place') this.placeOnSign();
   }
 
-  // ---------------------------------------------------------------------------
-  // Title
-  // ---------------------------------------------------------------------------
-
-  /** Brushing back and forth. */
+  /** Beweging van de borstel en de schep op de titel */
   private brushing(brush: GameObjects.Image) {
     this.tweens.add({ targets: brush, x: brush.x + 50, angle: 8, duration: 350, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
 
-  /** Scooping. */
   private scooping(trowel: GameObjects.Image) {
     this.tweens.add({
       targets: trowel,
@@ -374,24 +311,12 @@ export class GeschiedenisScene extends Scene {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Intro
-  // ---------------------------------------------------------------------------
+  // Oefenen: schep en borstel worden de cursors
 
-  // ---------------------------------------------------------------------------
-  // Mini tutorial
-  // ---------------------------------------------------------------------------
-
-  /**
-   * The trowel and brush next to the cards become the cursors, and each player
-   * tries their job once: player 1 digs away a sand spot, player 2 brushes the dust off a find.
-   */
   private startTutorial() {
     this.state = 'tutorial';
-    // During the tutorial each player stays on their own half of the screen.
     inputManager.setHalves(this);
 
-    // The tools of the title take over from the hands, right where they are.
     const trowelAt = { x: this.introTrowel?.x ?? TOOL_SPOTS.intro.trowel.x, y: this.introTrowel?.y ?? TOOL_SPOTS.intro.trowel.y };
     const brushAt = { x: this.introBrush?.x ?? TOOL_SPOTS.intro.brush.x, y: this.introBrush?.y ?? TOOL_SPOTS.intro.brush.y };
     for (const tool of [this.introTrowel, this.introBrush]) {
@@ -406,7 +331,6 @@ export class GeschiedenisScene extends Scene {
     this.trowel.setPosition(trowelAt.x, trowelAt.y);
     this.brush.setPosition(brushAt.x, brushAt.y);
     this.lastPointer.set(brushAt.x, brushAt.y);
-    // On the keyboard, player 1's pointer starts at the trowel.
     inputManager.setKeyboardCursor(trowelAt);
     this.splitTools = true;
     this.trowel.setVisible(true);
@@ -416,15 +340,10 @@ export class GeschiedenisScene extends Scene {
     this.tutorial.startPractice();
   }
 
-  /** Is player 1 playing (a controller, or the keyboard)? Without: the mouse does both jobs, one after the other. */
   private hasPlayer1() {
     return inputManager.getMode() === 'tilt';
   }
 
-  /**
-   * Tutorial and countdown, every frame: the trowel follows player 1, the brush the mouse.
-   * With only the mouse: the trowel until the sand is dug away, then the brush.
-   */
   private updateSplitTools() {
     if (!this.splitTools) return;
     const both = this.hasPlayer1();
@@ -439,37 +358,27 @@ export class GeschiedenisScene extends Scene {
     this.tutorial.update({ ...trowelAt, visible: this.trowel.visible }, { ...mouse, visible: this.brush.visible });
   }
 
-  /**
-   * A button press in the tutorial: player 1 takes their coin, player 2 puts theirs on the sign.
-   * (With only the mouse, the press is for whoever's turn it is.)
-   */
   private onSelect(event: { player?: number }) {
-    // The whole tool counts, not only its middle: touching the back button presses it.
     const playing = this.state !== 'title' && this.state !== 'titleReady' && this.state !== 'intro' && this.state !== 'busy' && this.state !== 'done';
     if (playing && event.player && pressBackButtonIfTouched(this, this.backButton, event.player === 1 ? this.trowel : this.brush)) return;
 
     if (this.state === 'tutorial') this.tutorial.select(event.player);
   }
 
-  /** "Hou je klaar!", then 3, 2, 1 (big, in the middle), then "Start!", and when that goes: `then`. */
   private countdown(then: () => void) {
     runCountdown(this, { y: 600, depth: DEPTH.card, angles: [-4, 3, -2, 4, -3] }, then);
   }
 
-  /** The intro goes (sign, cards, tutorial), then the countdown, then the game. */
+  /** Van uitleg naar spel: aftellen en beginnen */
   private startGame() {
     this.state = 'busy';
-    // The tutorial is over: the whole screen for both again.
     inputManager.setHalves(null);
 
-    // The intro goes: the sign back up, the headers and the step pills down, the split screen fades.
     this.tutorial.dismiss();
 
     this.time.delayedCall(700, () =>
       this.countdown(() => {
-        // The countdown is over: the tutorial music makes way for the main theme.
         playMusic(this, 'history');
-        // The game itself: back to one pointer (the trowel and brush follow it, one at a time).
         this.splitTools = false;
         inputManager.setSplit(null);
         this.setTool('trowel');
@@ -478,9 +387,7 @@ export class GeschiedenisScene extends Scene {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Playfield
-  // ---------------------------------------------------------------------------
+  // Speelveld: borden, schep en borstel
 
   private buildPlayfield() {
     const sandbox = this.add
@@ -491,7 +398,6 @@ export class GeschiedenisScene extends Scene {
     riseIn(this, sandbox, { distance: 1000, sway: false });
 
     SIGNS.forEach((def, i) => {
-      // Origin at the top of the post, so the sign swings from where it hangs.
       const image = this.add.image(0, 0, def.key).setOrigin(0.5, 0);
       const s = SIGN_WIDTH / image.width;
       image.setScale(s);
@@ -511,14 +417,12 @@ export class GeschiedenisScene extends Scene {
     this.buryNext();
 
     this.time.delayedCall(1100, () => {
-      // The trowel is already the cursor (since the tutorial): the game has started.
       this.setTool('trowel');
       this.state = 'dig';
       this.showTurnMessage('p1');
     });
   }
 
-  /** "Speler 1, jij start!" / "Speler 2, jouw beurt!": pops up like the countdown, stays a moment, then fades away. */
   private showTurnMessage(player: 'p1' | 'p2') {
     const message = TURN_MESSAGE[player];
     const text = this.add
@@ -531,7 +435,6 @@ export class GeschiedenisScene extends Scene {
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.card)
-      // The same shadow as the countdown.
       .setShadow(0, 6, 'rgba(3, 49, 78, 0.45)', 12)
       .setAngle(-3);
     this.tweens.add({ targets: text, scale: { from: 0.3, to: 1 }, duration: 350, ease: 'Back.Out' });
@@ -548,7 +451,7 @@ export class GeschiedenisScene extends Scene {
   update() {
     this.updateSplitTools();
     this.placeToolLabels();
-    // Whose turn is it? Player 1 digs and picks up, player 2 brushes and places.
+    // Wie is aan de beurt? Speler 1 graaft en raapt op, speler 2 borstelt en legt weg.
     const player =
       this.state === 'dig' || this.state === 'pickUp'
         ? 'p1'
@@ -556,12 +459,9 @@ export class GeschiedenisScene extends Scene {
           ? 'p2'
           : undefined;
 
-    // Player 2's turn: player 2 moves the brush (the mouse, or player 2's controller).
-    // Player 1's turn: player 1's controller, if connected.
     inputManager.setPointerOwner(player === 'p2' ? 2 : undefined);
   }
 
-  /** A tool that follows the pointer, with a player label next to it. */
   private makeTool(
     key: string,
     tipX: number,
@@ -579,11 +479,9 @@ export class GeschiedenisScene extends Scene {
     return this.add.container(0, 0, [tool, label]).setDepth(DEPTH.tool);
   }
 
-  /** Every frame: keep the players' labels on screen. */
   private placeToolLabels() {
     for (const tool of [this.trowel, this.brush]) {
       const label = tool.getAt(1) as GameObjects.Image;
-      // On the other side the label sits close to the tool: its right end 40 left of the tip.
       const at = playerLabelOffset(tool, label.getData('offset') as { x: number; y: number }, -136);
       label.setPosition(at.x, at.y);
     }
@@ -594,21 +492,13 @@ export class GeschiedenisScene extends Scene {
     this.brush.setVisible(tool === 'brush');
   }
 
-  // ---------------------------------------------------------------------------
-  // Digging (player 1)
-  // ---------------------------------------------------------------------------
+  // Graven
 
-  /**
-   * Order of the finds: the real ones shuffled, the joke finds in between
-   * (never first or last), and the book at the end.
-   */
+  /** Volgorde: echte vondsten door elkaar, grapjes ertussen, boek als laatste. */
   private makeQueue(): FindDef[] {
     const reals = PMath.RND.shuffle(FINDS.filter((f) => f.kind === 'real'));
     const fakes = PMath.RND.shuffle(FINDS.filter((f) => f.kind === 'fake'));
 
-    // Every joke find picks its own gap between the real finds (1 = after the
-    // first one). Several may pick the same gap. Insert from back to front so
-    // inserting doesn't shift the gaps that are still to come.
     const gaps = fakes
       .map(() => PMath.RND.between(1, reals.length - 1))
       .sort((a, b) => b - a);
@@ -618,13 +508,12 @@ export class GeschiedenisScene extends Scene {
     return [...queue, BOOK];
   }
 
-  /** Put the next find from the queue in the sand. */
+  /** Het volgende voorwerp in het zand stoppen. */
   private buryNext() {
     const def = this.queue.shift();
     if (!def) return;
 
     const spot = this.randomSpot();
-    // The item is sized for cleaning; the container shrinks it while it is in the sand.
     const item = this.add.image(0, 0, def.key);
     item.setScale(fitScale(item, CLEAN_SIZE, CLEAN_SIZE));
     const container = this.add
@@ -635,18 +524,14 @@ export class GeschiedenisScene extends Scene {
       .setDepth(DEPTH.buried);
     this.buried = { def, container, item, dust: [], effort: 0 };
 
-    // Real finds (and the book) are dusty from the start, so the dust shows up
-    // while digging. Joke finds get no dust: they don't need cleaning.
     if (def.kind !== 'fake') this.addDust(this.buried);
 
-    // The book is the last task: stars sparkle on its spot, so the players know where to dig.
     if (def.kind === 'book') {
       this.addSparkles(spot.x, spot.y);
       this.startFindBookSound();
     }
   }
 
-  /** Random spot in the dig area, not right under the trowel. */
   private randomSpot(): PMath.Vector2 {
     const spot = new PMath.Vector2();
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -670,7 +555,6 @@ export class GeschiedenisScene extends Scene {
     const effort = find.def.kind === 'fake' ? FAKE_DIG_EFFORT : DIG_EFFORT;
     container.setAlpha(Math.min(find.effort / effort, 1));
 
-    // The bar comes up above the spot as soon as they dig there.
     if (!this.progress && find.effort > 0) {
       this.showProgress(container.x, container.y + PROGRESS_BAR.digOffsetY, PROGRESS_BAR.digWidth, PROGRESS_COLOR.dig);
     }
@@ -678,7 +562,6 @@ export class GeschiedenisScene extends Scene {
 
     if (find.effort >= effort) {
       this.buried = undefined;
-      // Joke finds (sock, poop) make a fart instead of the "done" sound.
       if (find.def.kind === 'fake') this.sound.play(SOUND.fart.key, { volume: SOUND.fart.volume });
       else this.playDone();
       this.hideProgress();
@@ -693,7 +576,7 @@ export class GeschiedenisScene extends Scene {
       this.stopFindBookSound();
     }
 
-    // Joke find: hop, "GEFOPT!", wiggle and disappear. Then the next find goes in the sand.
+    // Grapje (sok, drol): "GEFOPT!" en weg.
     if (find.def.kind === 'fake') {
       const label = this.addGefopt(container);
       hop(this, container, () =>
@@ -714,18 +597,15 @@ export class GeschiedenisScene extends Scene {
       return;
     }
 
-    // Real find (or the book): it comes up dusty; player 1 has to pick it up.
     this.state = 'pickUp';
     this.active = find;
     hop(this, container);
   }
 
-  /** The short "done!" sound: digging or brushing is finished. */
   private playDone() {
     this.sound.play(SOUND.done.key, { volume: SOUND.done.volume });
   }
 
-  /** The book is in the sand: music until it is dug up (also stops when leaving the scene). */
   private startFindBookSound() {
     if (this.findBookSound || !this.cache.audio.exists(SOUND.findBook.key)) return;
     const sound = this.sound.add(SOUND.findBook.key, { loop: true, volume: SOUND.findBook.volume });
@@ -738,7 +618,6 @@ export class GeschiedenisScene extends Scene {
     const sound = this.findBookSound;
     this.findBookSound = undefined;
     if (!sound) return;
-    // Fades out instead of stopping at once.
     this.tweens.add({ targets: sound, volume: 0, duration: 600, onComplete: () => sound.destroy() });
   }
 
@@ -759,11 +638,6 @@ export class GeschiedenisScene extends Scene {
     }
   }
 
-  /**
-   * A random spot within ±w, ±h that is at least DUST_MIN_DISTANCE from the
-   * other dust spots. If there is no room for that (small find), it takes the
-   * spot furthest away from the others.
-   */
   private spreadOutSpot(w: number, h: number, others: PMath.Vector2[]): PMath.Vector2 {
     let best = new PMath.Vector2();
     let bestDistance = -1;
@@ -801,7 +675,6 @@ export class GeschiedenisScene extends Scene {
       onComplete: () => {
         this.state = 'clean';
         this.setTool('brush');
-        // The first time it is player 2's turn: say so.
         if (!this.player2TurnShown) {
           this.player2TurnShown = true;
           this.showTurnMessage('p2');
@@ -811,15 +684,12 @@ export class GeschiedenisScene extends Scene {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Cleaning (player 2)
-  // ---------------------------------------------------------------------------
+  // Borstelen
 
   private brushAt(x: number, y: number, moved: number) {
     const find = this.active;
     if (!find) return;
 
-    // Brushing anywhere over the object makes all its dust spots fade together.
     if (find.dust.length === 0 || !find.item.getBounds().contains(x, y)) return;
     if (moved > 0) this.brushSound.poke();
 
@@ -829,14 +699,12 @@ export class GeschiedenisScene extends Scene {
     }
     find.dust = find.dust.filter((spot) => spot.dirt > 0);
 
-    // How much dust is gone, of all the dust the find had.
     const dirtLeft = find.dust.reduce((sum, spot) => sum + spot.dirt, 0);
     this.drawProgress(1 - dirtLeft / (DUST_PER_FIND * BRUSH_EFFORT));
 
     if (find.dust.length === 0) this.finishCleaning(find);
   }
 
-  /** A dust spot fades to DUST_MIN_ALPHA while it is brushed, then quickly fades out and is removed. */
   private fadeDust(spot: { image: GameObjects.Image; dirt: number }, effort: number) {
     if (spot.dirt > 0) {
       spot.image.setAlpha(DUST_MIN_ALPHA + (1 - DUST_MIN_ALPHA) * (spot.dirt / effort));
@@ -849,11 +717,9 @@ export class GeschiedenisScene extends Scene {
   private finishCleaning(find: Find) {
     this.state = 'busy';
     this.playDone();
-    // The game is won: the celebration starts right away.
     if (find.def.kind === 'book') playEndSound(this);
     this.hideProgress();
 
-    // Small "clean!" pop.
     this.tweens.add({
       targets: find.container,
       scale: 1.08,
@@ -871,11 +737,8 @@ export class GeschiedenisScene extends Scene {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Progress bar (digging and brushing)
-  // ---------------------------------------------------------------------------
+  // Voortgangsbalk, quote en sterretjes
 
-  /** The game's one bar (digging or brushing). */
   private showProgress(x: number, y: number, width: number, color: number) {
     this.progress?.bar.destroy();
     this.progress = makeProgressBar(this, x, y, width, color);
@@ -891,7 +754,6 @@ export class GeschiedenisScene extends Scene {
     this.progress = undefined;
   }
 
-  /** The quote of a clean find pops up next to it (e.g. "Rare jongens, die Kaboeko lezertjes..."). */
   private showQuote(find: Find) {
     const q = find.def.quote;
     if (!q) return;
@@ -912,12 +774,10 @@ export class GeschiedenisScene extends Scene {
     this.tweens.add({ targets: quote, alpha: 0, scale: quote.scale * 0.8, duration: 250, onComplete: () => quote.destroy() });
   }
 
-  /** A few stars twinkling around a spot, each on its own rhythm. */
   private addSparkles(x: number, y: number) {
     this.removeSparkles();
     const { count, radius, minSize, maxSize } = SPARKLES;
     for (let i = 0; i < count; i++) {
-      // Spread around the spot, a bit randomly.
       const angle = (i / count) * Math.PI * 2 + PMath.FloatBetween(-0.4, 0.4);
       const distance = radius * PMath.FloatBetween(0.55, 1);
       const star = this.add
@@ -928,7 +788,6 @@ export class GeschiedenisScene extends Scene {
       const scale = PMath.Between(minSize, maxSize) / star.height;
       star.setScale(0);
 
-      // Twinkle: grow and flash, shrink and fade, with a pause; each star out of step.
       this.tweens.add({
         targets: star,
         scale: { from: scale * 0.3, to: scale },
@@ -954,7 +813,6 @@ export class GeschiedenisScene extends Scene {
     }
   }
 
-  /** "GEFOPT!" next to a joke find, on the side towards the middle of the screen. */
   private addGefopt(container: GameObjects.Container): GameObjects.Image {
     const side = container.x > GAME_WIDTH / 2 ? -1 : 1;
     const label = this.add
@@ -966,11 +824,8 @@ export class GeschiedenisScene extends Scene {
     return label;
   }
 
-  // ---------------------------------------------------------------------------
-  // Placing on the sign
-  // ---------------------------------------------------------------------------
+  // Voorwerp op het bord zetten
 
-  /** While a find is out, only its own sign keeps its silhouette. */
   private showOnlyTargetSilhouette(find: Find) {
     this.signs.forEach((sign, i) => {
       if (sign.filled || i === find.def.sign) return;
@@ -1008,7 +863,6 @@ export class GeschiedenisScene extends Scene {
       duration: 800,
       ease: 'Cubic.InOut',
       onComplete: () => {
-        // Hang the find on the sign so it swings along, and give the sign a push.
         sign.filled = true;
         sign.cover.setAlpha(1);
         sign.container.add(container);
@@ -1023,11 +877,9 @@ export class GeschiedenisScene extends Scene {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // End
-  // ---------------------------------------------------------------------------
+  // Einde
 
-  /** End of the minigame: the book opens, with the book recommendations. */
+  /** Boek gaat open met boekentips */
   private openBook(book: Find) {
     this.state = 'done';
     this.setTool('none');
@@ -1036,13 +888,9 @@ export class GeschiedenisScene extends Scene {
     this.tweens.add({ targets: book.container, alpha: 0, scale: 1.2, duration: 400 });
     this.tweens.add({ targets: this.overlay, alpha: 0.5, duration: 400 });
 
-    // The book opens with four history books to read next.
     void showBookPages(this, BOOK_PAGES, DEPTH.active + 1);
-    // The "Terug naar start" button instead of the back button (also by itself when nobody touches anything).
     void addEndButton(this, DEPTH.active + 2, this.backButton);
 
-    // Both players' hands come back (to click the back button; the game itself had one pointer),
-    // and the back button goes on top.
     inputManager.setPointerOwner(undefined);
     inputManager.setSplit(this);
     this.pointers.show();

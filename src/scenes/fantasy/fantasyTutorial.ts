@@ -1,3 +1,7 @@
+/*
+ * De uitleg van de Fantasie-game.
+ */
+
 import { Math as PMath, type GameObjects, type Scene } from 'phaser';
 import { GAME_WIDTH, RENDER_SCALE } from '../../config';
 import { popIn, sinkOut } from '../../shared/puppet';
@@ -13,43 +17,23 @@ import {
 import { placeShape, PRACTICE_SHAPE, resample, SpellTrace, type Point } from './fantasySpells';
 import { TEXTS } from '../../shared/texts';
 
-/*
- * The intro and the mini tutorial of the fantasie minigame (after the title screen):
- *  - the screen splits in two, the sign comes down, and each player gets a header and a step pill;
- *  - then each player tries their job once: player 1 opens the umbrella on the blue circle,
- *    player 2 draws a short spell.
- *
- * FantasyTutorial owns everything that is on screen for this (sign, backdrop, pills, the circle
- * and the line). The scene stays in charge of the game itself; FantasyTutorial asks it for what it
- * needs through the `TutorialHost` below.
- */
-
-/** How long step 1 is shown at least before player 1 can complete it (ms). */
 const PRACTICE_STEP1_TIME = 2500;
 
-/**
- * The mini tutorial, on the split screen: player 1 goes to the blue circle and opens
- * the umbrella there; player 2 draws a short spell (size = its width).
- */
 const PRACTICE = {
   circle: { x: 437, y: 900, scale: 1.7 },
   line: { x: 1480, y: 700, size: 420 },
   heading: TEXTS.fantasie.tutorial.heading as Record<Player, string>,
-  /** Where the middle of each step pill would like to be. */
   stepX: { 1: 440, 2: 1470 } as Record<Player, number>,
   steps: {
     goTo: { number: '1/2', text: TEXTS.fantasie.tutorial.steps.goTo, icon: 'circle' },
     open: { number: '2/2', text: TEXTS.fantasie.tutorial.steps.open, icon: 'button' },
     draw: { number: '1/1', text: TEXTS.fantasie.tutorial.steps.draw, icon: 'draw' },
   } satisfies Record<string, StepContent>,
-  /** After both are done, this long (ms) before the intro goes and the countdown starts. */
   doneDelay: 900,
 };
 
-/** The wooden sign with the goal of the game hangs from the top, a bit tilted (its post stays off the screen). */
 export const INTRO_SIGN = { key: 'fantasy-intro-sign', file: 'tutorial/sign.svg', x: GAME_WIDTH / 2, y: -125, scale: 0.88, angle: 2.5 };
 
-/** The mini tutorial in the intro: what each player has to try once. */
 interface Practice {
   circle: GameObjects.Graphics;
   trace: SpellTrace;
@@ -58,42 +42,30 @@ interface Practice {
   start: GameObjects.Arc;
   line: GameObjects.Container;
   checks: GameObjects.Container[];
-  /** Player 1's closed umbrella is on the circle (step 2: open it). */
   p1OnCircle: boolean;
-  /** Step 1 ("Ga naar de cirkel") has been on screen long enough; before that, being on the circle doesn't count. */
   p1Ready: boolean;
   p1Done: boolean;
   p2Done: boolean;
 }
 
-/** What FantasyTutorial needs from the scene. */
+/** Wat de uitleg van de scene nodig heeft. */
 export interface TutorialHost {
-  /** Is the scene in this state? */
   inState(state: 'intro' | 'tutorial'): boolean;
   setState(state: 'intro'): void;
-  /** The intro is in place: the scene hands the props over to the players and starts the practice. */
   startTutorial(): void;
-  /** Both players tried their job: the scene starts the game. */
   startGame(): void;
-  /** Player 1's umbrella: where it is, whether it is open, and the picture of the open one. */
   umbrella(): { at: Point; isOpen: boolean; openImage: GameObjects.Image };
   toggleUmbrella(): void;
   drawLandingCircle(x: number, y: number, scale: number): GameObjects.Graphics;
   drawSpellDots(local: Point[]): { dots: GameObjects.Graphics; traced: GameObjects.Graphics; start: GameObjects.Arc };
   drawTraced(traced: GameObjects.Graphics, start: GameObjects.Arc, local: Point[], reached: number): void;
-  /** A burst of stars. */
   burst(x: number, y: number): void;
 }
 
-/** Numbers from the scene that the tutorial uses (so they stay at one place). */
 export interface TutorialOptions {
-  /** Drawing order of the split screen, the cards (sign, headers, pills) and the circle and line. */
   depth: { backdrop: number; card: number; practice: number };
-  /** How close (px) the umbrella has to be to the middle of a circle (at scale 1). */
   blockRadius: number;
-  /** The umbrella closes by itself this long (ms) after it bounced something back. */
   closeAfterBounce: number;
-  /** The distance between the dots of the spell, and how close (px) the wand has to stay to them. */
   dotSpacing: number;
   hitRadius: number;
 }
@@ -111,7 +83,6 @@ export class FantasyTutorial {
     private readonly options: TutorialOptions,
   ) {}
 
-  /** Forget everything (the scene object is reused when the scene restarts). */
   reset() {
     this.objects = [];
     this.backdrop = undefined;
@@ -120,15 +91,12 @@ export class FantasyTutorial {
     this.practice = undefined;
   }
 
-  /** The intro: the screen splits in two, the sign comes down, and the headers and step pills come in. */
   show() {
     const { scene, options } = this;
     this.host.setState('intro');
 
-    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
     this.backdrop = addSplitBackdrop(scene, options.depth.backdrop);
 
-    // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = scene.add
       .image(INTRO_SIGN.x, INTRO_SIGN.y - 600, INTRO_SIGN.key)
       .setOrigin(0.5, 0)
@@ -138,7 +106,6 @@ export class FantasyTutorial {
     scene.tweens.add({ targets: sign, y: INTRO_SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
     this.sign = sign;
 
-    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
     const makePill = (player: Player) => {
       const delay = (player - 1) * 150;
       this.objects.push(addTutorialHeader(scene, player, PRACTICE.heading[player], options.depth.card, 550 + delay));
@@ -149,25 +116,18 @@ export class FantasyTutorial {
     };
     this.pills = { 1: makePill(1), 2: makePill(2) };
 
-    // When everything is in: the mini tutorial.
     scene.time.delayedCall(1400, () => {
       if (this.host.inState('intro')) this.host.startTutorial();
     });
   }
 
-  /**
-   * Player 1 gets the blue circle, player 2 a short spell to draw. (The scene has already
-   * given the players their umbrella and wand.)
-   */
   startPractice() {
     const { scene, host, options } = this;
 
-    // Player 1: the blue circle where the witch's attacks land (as in the game, but bigger).
     const C = PRACTICE.circle;
     const circle = host.drawLandingCircle(C.x, C.y, C.scale).setDepth(options.depth.practice).setAlpha(0);
     scene.tweens.add({ targets: circle, alpha: 1, duration: 300, delay: 200 });
 
-    // Player 2: a short spell to draw, with dots like the spells in the game (without their dark circle).
     const { x, y, size } = PRACTICE.line;
     const local = resample(placeShape(PRACTICE_SHAPE, 0, 0, size), options.dotSpacing);
     const { dots, traced, start } = host.drawSpellDots(local);
@@ -179,15 +139,12 @@ export class FantasyTutorial {
     );
 
     this.practice = { circle, trace, local, traced, start, line, checks: [], p1OnCircle: false, p1Ready: false, p1Done: false, p2Done: false };
-    // The umbrella may already be on the circle (the cursor starts somewhere): show step 1 for a
-    // moment first, then check.
     scene.time.delayedCall(PRACTICE_STEP1_TIME, () => {
       if (this.practice) this.practice.p1Ready = true;
       this.checkUmbrella();
     });
   }
 
-  /** Player 1 in the tutorial: is the open umbrella on the circle? */
   checkUmbrella() {
     const { scene, host, options } = this;
     const practice = this.practice;
@@ -195,7 +152,6 @@ export class FantasyTutorial {
     const { x, y, scale } = PRACTICE.circle;
     const umbrella = host.umbrella();
     const onCircle = PMath.Distance.Between(x, y, umbrella.at.x, umbrella.at.y) < options.blockRadius * scale;
-    // On the circle: step 2, open the umbrella.
     if (onCircle && !practice.p1OnCircle) {
       practice.p1OnCircle = true;
       this.pills?.[1].set(PRACTICE.steps.open);
@@ -208,7 +164,6 @@ export class FantasyTutorial {
     host.burst(x, y);
     this.pills?.[1].set(STEP_DONE);
     practice.checks.push(addCheck(scene, x + 150, y - 90, 1, options.depth.practice));
-    // Like in the game: the umbrella closes by itself.
     scene.tweens.add({ targets: umbrella.openImage, angle: { from: -12, to: 0 }, duration: 500, ease: 'Elastic.Out' });
     scene.time.delayedCall(options.closeAfterBounce, () => {
       if (host.umbrella().isOpen) host.toggleUmbrella();
@@ -216,7 +171,6 @@ export class FantasyTutorial {
     this.checkDone();
   }
 
-  /** Player 2 in the tutorial: the wand moved, does it follow the line? */
   trace(from: Point, to: Point) {
     const { scene, host, options } = this;
     const practice = this.practice;
@@ -234,7 +188,6 @@ export class FantasyTutorial {
     this.checkDone();
   }
 
-  /** Both tried it: after a moment the intro goes and the countdown starts. */
   private checkDone() {
     const practice = this.practice;
     if (!practice || !practice.p1Done || !practice.p2Done) return;
@@ -244,7 +197,6 @@ export class FantasyTutorial {
     });
   }
 
-  /** The intro goes: the sign goes back up, the headers and step pills down, the split screen fades, the practice fades out. */
   dismiss() {
     const { scene } = this;
     const sign = this.sign;

@@ -1,36 +1,19 @@
+/*
+ * Houdt de controllers in de gaten en toont het foutscherm (ErrorScreen.ts).
+ * Testen zonder iets stuk te maken: ?foutscherm=usb in de link.
+ */
+
 import type { Game } from 'phaser';
 import { ErrorScreen, type Problem } from './ErrorScreen';
 import { inputManager } from './InputManager';
 import { TEXTS } from '../shared/texts';
 
-/*
- * Watches the controllers and shows the error screen (ErrorScreen.ts) when something is wrong:
- *
- *   KB-01  no connection with the controller box (USB cable out, or never connected)
- *   KB-02  connected, but the box sends nothing
- *   KB-03  the port is busy (another tab or the Arduino Serial Monitor has it)
- *   KB-04  this browser can't use controllers (not Chrome / Edge)
- *   KB-11 / KB-12 / KB-13  the sensor of player 1 / player 2 / both is not found ("mpu":0, the
- *          wire to the controller is loose) or that player sends nothing
- *   KB-21 / KB-22  the button of player 1 / 2 stays pressed (stuck, or a short in its wire)
- *
- * What to do for each code is in README.md ("Foutcodes"); the screen itself only says what is wrong.
- *
- * Only on a computer that had working controllers before (remembered in localStorage), so
- * working with only the mouse and keyboard never shows it. Esc on the error screen forgets
- * them again ("verder zonder controllers"). While it is shown, the game is paused.
- *
- * A broken wire of a button can't be seen: the button then just never sends "pressed".
- */
-
 const TICK_MS = 250;
-/** A problem must last this long before the screen comes (short hiccups don't count). */
+/** Zo lang moet een probleem duren voor het scherm komt (ms). */
 const SHOW_AFTER_MS = 3000;
-/** After loading the page: the box restarts when the port opens and needs a few seconds. */
+/** Na het laden heeft de controllerdoos even nodig om op te starten. */
 const START_GRACE_MS = 6000;
-/** A button pressed this long without letting go is stuck. */
 const BUTTON_STUCK_MS = 20000;
-/** Which players had a working controller on this computer (e.g. "[1,2]"). */
 const STORAGE_KEY = 'kaboeko-controllers';
 
 type ControllerPlayer = 1 | 2;
@@ -50,7 +33,7 @@ function saveExpected(players: Set<ControllerPlayer>) {
     if (players.size) localStorage.setItem(STORAGE_KEY, JSON.stringify([...players].sort()));
     else localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // No storage (private window): then it only counts for this visit.
+    // Geen opslag (privévenster): geldt dan alleen voor dit bezoek.
   }
 }
 
@@ -83,7 +66,6 @@ const PROBLEMS = {
 export function startControllerWatch(game: Game) {
   const screen = new ErrorScreen();
 
-  // Preview a screen without breaking anything: ?foutscherm=usb (or nodata, busy, browser, sensor1, sensor2, sensor12, button1).
   const preview = new URLSearchParams(location.search).get('foutscherm');
   if (preview) {
     const previews: Record<string, () => Problem> = {
@@ -97,7 +79,6 @@ export function startControllerWatch(game: Game) {
     };
     const make = previews[preview];
     if (make) {
-      // Only the screen: the game keeps running and nothing is watched.
       if (game.isBooted) screen.show(make());
       else game.events.once('ready', () => screen.show(make()));
       return;
@@ -107,7 +88,6 @@ export function startControllerWatch(game: Game) {
   const expected = loadExpected();
   const startedAt = performance.now();
   const buttonSince = new Map<ControllerPlayer, number>();
-  /** The problem seen now, and since when (it is shown once it lasted SHOW_AFTER_MS). */
   let pending: { key: string; since: number } | undefined;
   let paused = false;
 
@@ -127,7 +107,6 @@ export function startControllerWatch(game: Game) {
   };
 
   const findProblem = (now: number): Problem | undefined => {
-    // Remember every player that has a working controller here.
     for (const p of PLAYERS) {
       if (inputManager.isPlayerFresh(p) && inputManager.getPlayer(p)?.type !== 'button' && !expected.has(p)) {
         expected.add(p);
@@ -142,7 +121,6 @@ export function startControllerWatch(game: Game) {
     const fresh = PLAYERS.filter((p) => inputManager.isPlayerFresh(p));
     if (fresh.length === 0) return PROBLEMS.noData();
 
-    // A missing sensor: the box says "mpu":0 for that player, or sends nothing for it.
     const broken = [...expected].sort().filter((p) => !fresh.includes(p) || inputManager.getPlayer(p)?.type === 'button');
     if (broken.length) return problemFor(broken);
 
@@ -170,7 +148,7 @@ export function startControllerWatch(game: Game) {
     pause();
   }, TICK_MS);
 
-  // Esc: go on without controllers (testing); they are forgotten until they work again.
+  // Esc: verdergaan zonder controllers (testen).
   window.addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || !screen.visible) return;
     expected.clear();

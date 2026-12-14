@@ -1,6 +1,5 @@
 /*
- * Minimal types for the Web Serial API (Chrome / Edge).
- * TypeScript doesn't ship these, and we don't want an extra package for it.
+ * Types voor Web Serial (Chrome / Edge), want TypeScript kent die niet.
  */
 
 interface SerialOptions {
@@ -31,6 +30,5 @@ interface Serial extends EventTarget {
 }
 
 interface Navigator {
-  /** Only in Chromium browsers (Chrome, Edge). */
   readonly serial?: Serial;
 }

@@ -1,25 +1,18 @@
+/*
+ * Tekent een quotekaartje: gescheurd wit papier met aanhalingstekens.
+ */
+
 import type { Scene } from 'phaser';
 import { RENDER_SCALE } from '../config';
 
-/*
- * One quote card for the whole game: a torn white paper with quotation marks. It is drawn
- * here, as big as the quote needs, with the text on it. So a new quote only needs its text
- * (see texts.ts), not a new drawing.
- */
-
 export interface Quote {
-  /** Every entry is one line on the card. */
   quote: string[];
-  /** Who said it (the small line under the quote). */
   source: string;
 }
 
 export interface CardLook {
-  /** How much the card is turned, in degrees (positive = clockwise). */
   angle?: number;
-  /** A little figure in the bottom left corner: a loaded picture, and where it goes. */
   figure?: { key: string; x: number; y: number; width: number; height: number };
-  /** A fixed size for the paper and the whole picture (otherwise it follows from the text). */
   paper?: { width: number; height: number };
   picture?: { width: number; height: number };
 }
@@ -28,12 +21,10 @@ const FONT = 'Oswald';
 const QUOTE = { size: 40, lineHeight: 56, color: '#03314E' };
 const SOURCE = { size: 17.9, color: '#7DC0CC' };
 const PAPER = { radius: 54, minWidth: 390, sidePadding: 55, firstLine: 82, height: 112 };
-/** Room around the paper for the quotation marks and the shadow. */
 const MARGIN = 35;
 
 const font = (size: number) => `600 ${size}px ${FONT}`;
 
-/** The paper and the marks, as a drawing of `w` x `h` with the paper (`pw` x `ph`) in the middle. */
 function cardSvg(w: number, h: number, pw: number, ph: number, angle: number) {
   const left = (w - pw) / 2;
   const top = (h - ph) / 2;
@@ -43,7 +34,6 @@ function cardSvg(w: number, h: number, pw: number, ph: number, angle: number) {
     `<feTurbulence type="fractalNoise" baseFrequency="${grain}" numOctaves="3" seed="${seed}" result="noise"/>` +
     `<feDisplacementMap in="${shadow ? 'base' : 'SourceGraphic'}" in2="noise" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>` +
     `</filter>`;
-  // The marks are drawn for a paper with its corners at (45.7, 28.3) and (592.7, 194.4).
   const mark = (paths: string[], x: number, y: number) =>
     paths.map((d) => `<g filter="url(#mark)"><path transform="translate(${x} ${y})" d="${d}" fill="#63A4AF"/></g>`).join('');
 
@@ -59,15 +49,10 @@ function cardSvg(w: number, h: number, pw: number, ph: number, angle: number) {
   );
 }
 
-/**
- * Make the picture `key`: a quote card with this quote. Pictures stay between scene visits,
- * so this is done once.
- */
 export async function makeQuoteCard(scene: Scene, key: string, { quote, source }: Quote, look: CardLook = {}) {
   await Promise.all([document.fonts.load(font(QUOTE.size)), document.fonts.load(font(SOURCE.size))]);
   if (scene.textures.exists(key)) return;
 
-  // How big the paper has to be for this text.
   const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = font(QUOTE.size);
   const textWidth = Math.max(0, ...quote.map((line) => measure.measureText(line).width));
@@ -75,7 +60,6 @@ export async function makeQuoteCard(scene: Scene, key: string, { quote, source }
   const pw = look.paper?.width ?? Math.max(PAPER.minWidth, textWidth + padding);
   const ph = look.paper?.height ?? PAPER.height + quote.length * QUOTE.lineHeight;
 
-  // The picture: the turned paper, with room around it.
   const angle = look.angle ?? 0;
   const radians = (angle * Math.PI) / 180;
   const cos = Math.abs(Math.cos(radians));
@@ -93,14 +77,12 @@ export async function makeQuoteCard(scene: Scene, key: string, { quote, source }
   const context = texture.getContext();
   context.drawImage(card, 0, 0);
   context.scale(RENDER_SCALE, RENDER_SCALE);
-  // From here on (0, 0) is the middle of the paper, turned like the paper.
   context.translate(w / 2, h / 2);
   context.rotate(radians);
 
   if (look.figure) {
     const { x, y, width, height } = look.figure;
     const image = scene.textures.get(look.figure.key).getSourceImage() as HTMLImageElement;
-    // The bottom left corner of the paper; the figure stands upright and is cut off by the paper's edge.
     const bend = (angle * Math.PI) / 180;
     const cornerX = (-pw / 2) * Math.cos(bend) - (ph / 2) * Math.sin(bend);
     const cornerY = (-pw / 2) * Math.sin(bend) + (ph / 2) * Math.cos(bend);
@@ -127,7 +109,6 @@ export async function makeQuoteCard(scene: Scene, key: string, { quote, source }
   texture.refresh();
 }
 
-/** The two commas of the opening and of the closing quotation mark. */
 const OPENING_MARK = [
   'M65.7879 1.5582C51.906 9.18444 29.6517 27.2428 29.5031 63.0897C29.4036 87.1119 68.3653 85.9724 68.458 63.2487C68.5362 44.0959 53.9441 39.8162 47.7777 39.791C47.7777 39.791 54.2268 27.6664 59.8642 21.0118C65.7239 14.0947 70.6165 11.6414 70.6165 11.6414L65.7879 1.5582Z',
   'M111.888 1.74509C98.0056 9.37133 75.7513 27.4296 75.6028 63.2766C75.5032 87.2988 114.465 86.1593 114.558 63.4356C114.636 44.2828 100.044 40.003 93.8773 39.9779C93.8773 39.9779 100.326 27.8532 105.964 21.1987C111.824 14.2816 116.716 11.8283 116.716 11.8283L111.888 1.74509Z',

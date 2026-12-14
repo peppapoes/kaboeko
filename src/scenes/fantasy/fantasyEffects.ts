@@ -1,23 +1,17 @@
+/*
+ * De effecten van de Fantasie-game: sterren, spetters, de "poef"-wolk en de
+ * beweging van de toverstaf en de paraplu. Roep eerst makeFantasyTextures() aan
+ * in create(), anders bestaan de afbeeldingen nog niet.
+ */
+
 import { Math as PMath, type GameObjects, type Scene } from 'phaser';
 import { RENDER_SCALE } from '../../config';
 
-/*
- * The effects of the fantasie minigame: stars, potion splashes and the cartoon "poef" cloud,
- * and the images that are drawn in code (star, cloud, heart).
- *
- * Every function gets the scene it should draw in. Call makeFantasyTextures() once in create()
- * before using the effects.
- */
-
-/** Keys of the images that are drawn in code (see makeFantasyTextures). */
 export const SPARK_KEY = 'fantasy-spark';
 export const HEART_KEY = 'fantasy-heart';
 const CLOUD_KEY = 'fantasy-cloud';
 
-/**
- * The "poef" cloud: little clouds around the witch's middle (x/y offset in game
- * pixels, size = width on screen). Together they cover the whole witch.
- */
+// De wolkjes van de "poef", geplaatst ten opzichte van het midden van de heks.
 const POOF_CLOUDS = [
   { x: 0, y: 60, size: 520 },
   { x: -170, y: -110, size: 380 },
@@ -28,7 +22,7 @@ const POOF_CLOUDS = [
   { x: 10, y: -440, size: 300 },
 ];
 
-/** Draws the star, the cloud and the heart as images (only the first time). `heartSize` is the heart's size on screen. */
+/** Tekent de ster, de wolk en het hart met code */
 export function makeFantasyTextures(scene: Scene, heartSize: number) {
   if (!scene.textures.exists(SPARK_KEY)) {
     const size = 64 * RENDER_SCALE;
@@ -51,13 +45,11 @@ export function makeFantasyTextures(scene: Scene, heartSize: number) {
     }
   }
   if (!scene.textures.exists(CLOUD_KEY)) {
-    // A flat cartoon cloud with a white sticker border, like the other drawings.
     const w = 300 * RENDER_SCALE;
     const h = 230 * RENDER_SCALE;
     const texture = scene.textures.createCanvas(CLOUD_KEY, w, h);
     const ctx = texture?.getContext();
     if (texture && ctx) {
-      // Bumps of the cloud: x, y, radius (as a fraction of the width).
       const bumps = [
         [0.27, 0.6, 0.19],
         [0.45, 0.4, 0.24],
@@ -82,7 +74,6 @@ export function makeFantasyTextures(scene: Scene, heartSize: number) {
       circles(0);
       ctx.fillStyle = '#BFB2E6';
       ctx.fill();
-      // Lighter top part, so the shadow shows at the bottom.
       ctx.save();
       circles(0);
       ctx.clip();
@@ -113,7 +104,6 @@ export function makeFantasyTextures(scene: Scene, heartSize: number) {
   }
 }
 
-/** Stars flying out from a point (a hit). */
 export function burst(scene: Scene, x: number, y: number, depth: number) {
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
@@ -134,7 +124,6 @@ export function burst(scene: Scene, x: number, y: number, depth: number) {
   }
 }
 
-/** A small fading star (trail behind a spell). */
 export function sparkle(scene: Scene, x: number, y: number, depth: number) {
   const star = scene.add
     .image(x + PMath.Between(-12, 12), y + PMath.Between(-12, 12), SPARK_KEY)
@@ -143,7 +132,6 @@ export function sparkle(scene: Scene, x: number, y: number, depth: number) {
   scene.tweens.add({ targets: star, scale: 0, alpha: 0, duration: 400, onComplete: () => star.destroy() });
 }
 
-/** A splash of potion. */
 export function splash(scene: Scene, x: number, y: number, color: number, depth: number) {
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
@@ -162,19 +150,14 @@ export function splash(scene: Scene, x: number, y: number, color: number, depth:
 }
 
 export interface PoofOptions {
-  /** Drawing order of the clouds. The stars come in at `starDepth`. */
   depth: number;
   starDepth: number;
-  /** How long (ms) the clouds stay before they shrink away. */
+  /** Hoe lang de wolken blijven staan (ms). */
   cloudTime: number;
-  /** Called just before the clouds go, so something can appear behind them. */
+  /** Wordt uitgevoerd net voor de wolken verdwijnen, zodat er iets achter kan verschijnen. */
   onDissolve: () => void;
 }
 
-/**
- * Cartoon "poef": clouds pop up one after the other (with a burst of stars),
- * stay a moment, then shrink away one by one.
- */
 export function poof(scene: Scene, x: number, y: number, options: PoofOptions) {
   const clouds = POOF_CLOUDS.map((spot, i) => {
     const cloud = scene.add
@@ -185,7 +168,6 @@ export function poof(scene: Scene, x: number, y: number, options: PoofOptions) {
       .setScale(0);
     const scale = spot.size / cloud.width;
     scene.tweens.add({ targets: cloud, scale, delay: i * 45, duration: 320, ease: 'Back.Out', easeParams: [2.5] });
-    // A little wobble while it hangs there.
     scene.tweens.add({
       targets: cloud,
       scale: scale * 1.06,
@@ -200,7 +182,6 @@ export function poof(scene: Scene, x: number, y: number, options: PoofOptions) {
 
   burst(scene, x, y, options.starDepth);
 
-  // Then the clouds shrink away one by one, with a few stars.
   scene.time.delayedCall(options.cloudTime - 500, options.onDissolve);
   scene.time.delayedCall(options.cloudTime, () => {
     clouds.forEach((cloud, i) => {
@@ -220,11 +201,6 @@ export function poof(scene: Scene, x: number, y: number, options: PoofOptions) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// The wand and the umbrella on the title and in the intro
-// ---------------------------------------------------------------------------
-
-/** The wand casts a spell: a quick flick, then a short rest. */
 export function wandCasting(scene: Scene, wand: GameObjects.Image) {
   scene.tweens.add({
     targets: wand,
@@ -238,7 +214,6 @@ export function wandCasting(scene: Scene, wand: GameObjects.Image) {
   });
 }
 
-/** The umbrella bobs up and down and tilts a little, as if it catches something. */
 export function umbrellaShielding(scene: Scene, umbrella: GameObjects.Image) {
   scene.tweens.add({
     targets: umbrella,

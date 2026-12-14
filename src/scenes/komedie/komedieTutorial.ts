@@ -1,45 +1,31 @@
+/*
+ * De uitleg van de Humor-game.
+ */
+
 import type { GameObjects, Scene } from 'phaser';
 import { RENDER_SCALE } from '../../config';
 import { popIn, sinkOut } from '../../shared/puppet';
 import { addCheck, addSplitBackdrop, addTutorialHeader, STEP_DONE, StepPill, type Player } from '../../shared/tutorialSteps';
 import { CONFIG, DEPTH, PRACTICE, SIGN } from './komedieConfig';
 
-/*
- * The intro and the mini tutorial of the komedie minigame (after the title screen):
- *  - the screen splits in two, the sign comes down, and each player gets a header and a step pill;
- *  - then each player throws one water balloon at the target of their colour.
- *
- * KomedieTutorial owns everything that is on screen for this (sign, backdrop, pills, targets and check
- * marks). The scene stays in charge of the game and of the aims (the players' cursors);
- * KomedieTutorial asks it through the `TutorialHost`.
- */
-
-/** The mini tutorial in the intro. */
 interface Practice {
   targets: Record<Player, GameObjects.Image>;
   pills: Record<Player, StepPill>;
   step: Record<Player, 'aim' | 'throw' | 'done'>;
-  /** The check marks (removed with the rest of the tutorial). */
   checks: GameObjects.Container[];
 }
 
-/** What KomedieTutorial needs from the scene. */
+/** Wat de uitleg van de scene nodig heeft. */
 export interface TutorialHost {
-  /** Is the scene in this state? */
   inState(state: 'busy' | 'tutorial'): boolean;
   setState(state: 'busy'): void;
-  /** The intro is in place: the scene hands the aims over to the players and starts the practice. */
   startTutorial(): void;
-  /** Both players threw at their target: the scene starts the game. */
   startGame(): void;
-  /** Is player 1 playing with a controller (then both players have to hit their target)? */
   bothPlayersNeeded(): boolean;
-  /** A player's aim (the cursor): where it is, and is it shown? */
   aim(player: Player): { x: number; y: number; visible: boolean };
 }
 
 export class KomedieTutorial {
-  /** The headers and step pills of the intro (they sink away when the game starts). */
   private objects: (GameObjects.Image | GameObjects.Container)[] = [];
   private sign?: GameObjects.Image;
   private backdrop?: GameObjects.Graphics;
@@ -51,7 +37,6 @@ export class KomedieTutorial {
     private readonly host: TutorialHost,
   ) {}
 
-  /** Forget everything (the scene object is reused when the scene restarts). */
   reset() {
     this.objects = [];
     this.sign = undefined;
@@ -60,15 +45,12 @@ export class KomedieTutorial {
     this.practice = undefined;
   }
 
-  /** The intro: the screen splits in two, the sign comes down, and the headers and step pills come in. */
   show() {
     const { scene } = this;
     this.host.setState('busy');
 
-    // The screen splits in two: player 1 on the blue half, player 2 on the pink half.
     this.backdrop = addSplitBackdrop(scene, DEPTH.content - 0.5);
 
-    // The sign comes down from the top once and hangs still (its post stays off the screen).
     const sign = scene.add
       .image(SIGN.x, SIGN.y - 600, 'km-sign')
       .setOrigin(0.5, 0)
@@ -78,7 +60,6 @@ export class KomedieTutorial {
     scene.tweens.add({ targets: sign, y: SIGN.y, delay: 300, duration: 800, ease: 'Cubic.Out' });
     this.sign = sign;
 
-    // Per player: the "speler" label with what they do at the top, and the step pill coming up at the bottom.
     const makePill = (player: Player) => {
       const delay = (player - 1) * 150;
       this.objects.push(addTutorialHeader(scene, player, PRACTICE.heading, DEPTH.content, 550 + delay));
@@ -88,13 +69,11 @@ export class KomedieTutorial {
     };
     this.pills = { 1: makePill(1), 2: makePill(2) };
 
-    // When the headers are down: the mini tutorial.
     scene.time.delayedCall(1400, () => {
       if (this.host.inState('busy')) this.host.startTutorial();
     });
   }
 
-  /** The two targets, one for each player. (The scene has already given the players their aims.) */
   startPractice() {
     const { scene } = this;
     const makeTarget = (player: Player) => {
@@ -114,7 +93,6 @@ export class KomedieTutorial {
     };
   }
 
-  /** A balloon landed in the tutorial: on the target of the player's own colour? */
   hit(x: number, y: number, player: Player) {
     const { scene } = this;
     const practice = this.practice;
@@ -134,17 +112,12 @@ export class KomedieTutorial {
       practice.checks.push(addCheck(scene, target.x + 150, target.y - 150, player, DEPTH.text));
       this.checkDone();
     } else {
-      // The other player's target (or already done): it just wobbles.
       const other: Player = player === 1 ? 2 : 1;
       const wobble = onTarget(player) ? practice.targets[player] : onTarget(other) ? practice.targets[other] : undefined;
       if (wobble) scene.tweens.add({ targets: wobble, angle: { from: -8, to: 0 }, duration: 400, ease: 'Elastic.Out' });
     }
   }
 
-  /**
-   * Both hit their target: the intro goes and the countdown starts.
-   * (With only the mouse, player 1 can't throw: then only the red target counts.)
-   */
   private checkDone() {
     const practice = this.practice;
     const done = (player: Player) => practice?.step[player] === 'done';
@@ -154,10 +127,6 @@ export class KomedieTutorial {
     });
   }
 
-  /**
-   * Tutorial, every frame. Step 1 of each player: is their aim on their target? Then on to step 2 (throw).
-   * The blue target only while a controller is in use (only then player 1 can throw).
-   */
   update() {
     const practice = this.practice;
     if (!practice || !this.host.inState('tutorial')) return;
@@ -171,11 +140,9 @@ export class KomedieTutorial {
     }
     const show = this.host.bothPlayersNeeded() || practice.step[1] === 'done';
     practice.targets[1].setVisible(show);
-    // A controller was switched off: maybe the red target was enough now.
     if (!show) this.checkDone();
   }
 
-  /** The tutorial goes: the targets fade out, the sign goes back up, the headers and step pills down, the split screen fades. */
   dismiss() {
     const { scene } = this;
     this.removePractice();

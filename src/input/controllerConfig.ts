@@ -1,205 +1,126 @@
 /*
- * Tuning for the tilt controller (ESP32 + MPU-6050).
- * Change these while testing; nothing else needs to change.
+ * Alle instellingen voor de controllers: richten, kalibreren en klikken.
+ * Pas ze hier aan tijdens het testen.
  */
+
 export const CONTROLLER_CONFIG = {
-  /** Must match Serial.begin(...) in the Arduino sketch. */
+  /** Moet gelijk zijn aan Serial.begin(...) in de Arduino-sketch. */
   BAUD_RATE: 115200,
 
-  /**
-   * How the controller moves the cursor:
-   * - 'point': absolute, like a Wii remote. Where you point is where the cursor goes.
-   * - 'rate':  like a joystick. Tilting sets the speed of the cursor.
-   */
+  /** Hoe de controller de cursor beweegt:
+   * 'point' = waar je wijst, staat de cursor. 'rate' = zoals een joystick. */
   CONTROL_MODE: 'point' as 'point' | 'rate',
 
-  /**
-   * A controller button press counts after this many "pressed" messages in a row (the box sends 50 per
-   * second, so 3 = about 50 ms). Shaking the controller can make the button flicker for a message or two;
-   * a real press is longer. Raise it if shaking still clicks, lower it if quick presses get lost.
-   */
+  /** Zoveel berichten na elkaar "ingedrukt" = een klik (50 per seconde, dus 3 = ongeveer 50 ms).
+   * Schudden klikt toch: hoger. Snelle klikken gaan verloren: lager. */
   BUTTON_MIN_MESSAGES: 3,
 
-  /** Back to mouse mode when no controller data arrived for this long (ms). */
+  /** Zo lang geen data = terug naar de muis (ms). */
   TIMEOUT_MS: 500,
 
-  /**
-   * Fastest real turn (degrees per second). The MPU-6050 measures at most 500 °/s (the sketch's
-   * default), so a bigger jump of the turning angle (z) between two messages is a bad reading
-   * (e.g. a glitch on a long cable), not a movement: the middle moves along with it, so the
-   * cursor stays where it was. Raise it if the sketch sets a bigger gyro range.
-   */
+  /** Snelste echte draai (graden per seconde). Een grotere sprong van z is een foute meting
+   * en wordt genegeerd. Hoger zetten als de sketch een groter gyrobereik instelt. */
   MAX_TURN_SPEED: 600,
 
-  /**
-   * Gyro drift: the turning angle z creeps by itself, even when the controller lies still (seen:
-   * thousands of degrees after a while), so the cursor slides to one side. While the cursor is held
-   * still (POINT_FEEL.HOLD), the game learns how fast z creeps and takes that off everywhere.
-   * LEARN_TIME: how fast it learns (seconds; lower = quicker but more nervous).
-   * MAX_RATE: creeping faster than this (degrees per second) is a real slow movement, not drift.
-   * FOLLOW_RATE: while held still, creeping slower than this (degrees per second) also moves the
-   * middle along, so drift from before it was learned doesn't stay behind as a shifted middle.
-   */
+  /** Gyrodrift: z kruipt vanzelf, ook als de controller stilligt. Het spel leert hoe snel
+   * en trekt dat eraf. LEARN_TIME: leersnelheid (s). MAX_RATE: sneller is een echte beweging.
+   * FOLLOW_RATE: trager dan dit verschuift het midden mee. */
   DRIFT: {
     LEARN_TIME: 3,
     MAX_RATE: 15,
     FOLLOW_RATE: 6,
   },
 
-  /*
-   * Wii Nunchuk (detected automatically: its messages have "jx").
-   * Z = click, C = "back" (not used yet). CONTROL_MODE is only for the MPU-6050.
-   */
-  /**
-   * How the Nunchuk moves the cursor:
-   * - 'tilt':     the cursor follows the tilt of the Nunchuk (held straight = middle of the screen).
-   * - 'joystick': the joystick sets the speed of the cursor.
-   */
+  /** Wii Nunchuk (backup, wordt automatisch herkend). Z = klik.
+   * 'tilt' = cursor volgt de kanteling, 'joystick' = de joystick bepaalt de snelheid. */
   NUNCHUK_CONTROL: 'joystick' as 'tilt' | 'joystick',
 
-  /** NUNCHUK_CONTROL 'tilt': tilt from the middle (set when it connects, and with key C). */
+  /** NUNCHUK_CONTROL 'tilt' */
   NUNCHUK_TILT: {
-    /** Degrees of tilt left/right (y) from the middle to the left/right edge of the screen. */
+    /** Graden vanuit het midden tot de rand (links/rechts en boven/onder). */
     RANGE_X: 35,
-    /** Degrees of tilt forward/back (x) from the middle to the top/bottom edge of the screen. */
     RANGE_Y: 30,
-    /** Flip a direction if the cursor goes the wrong way. */
+    /** Omdraaien als de cursor de verkeerde kant op gaat. */
     INVERT_X: false,
     INVERT_Y: true,
-    /**
-     * Smoothing ("1-euro filter"): strong when held still (no shaking),
-     * light when moving fast (follows quickly).
-     * MIN_CUTOFF: lower = calmer when still (but a bit slower). Try 0.5 .. 2.
-     * BETA: higher = less lag when moving fast. Try 0.01 .. 0.2.
-     */
+    /** Tegen trillen. MIN_CUTOFF: lager = rustiger bij stilhouden.
+     * BETA: hoger = minder vertraging bij snel bewegen. */
     MIN_CUTOFF: 1.0,
     BETA: 0.05,
   },
 
-  /* NUNCHUK_CONTROL 'joystick': */
-  /** Joystick values (-100..100) closer to the middle than this are ignored. */
+  // NUNCHUK_CONTROL 'joystick'
   NUNCHUK_DEAD_ZONE: 10,
-  /** Cursor speed with the joystick pushed all the way, in game pixels per second. */
   NUNCHUK_MAX_SPEED: 1200,
-  /** Smoothing time in seconds: higher = smoother but slower to react, 0 = none. */
   NUNCHUK_SMOOTHING: 0.08,
-  /** Flip up/down if pushing the joystick up moves the cursor down. */
   NUNCHUK_INVERT_Y: false,
 
-  /** Settings for CONTROL_MODE 'point'. */
+  /** CONTROL_MODE 'point' */
   POINT: {
-    /**
-     * Which tilt angle is up/down: 'x' or 'y'. Left/right always comes from z (the gyro).
-     * 'y' for the official controllers: their sensor lies a quarter turn rotated, so 'x' measured
-     * twisting the wrist instead of pointing up/down. (The first MPU-6050 test controller used 'x'.)
-     */
+    /** Welke hoek is boven/onder: 'x' of 'y' (links/rechts komt altijd van z).
+     * 'y' voor de officiële controllers, want hun sensor ligt een kwartslag gedraaid. */
     PITCH_AXIS: 'y' as 'x' | 'y',
-    /** Flip up/down or left/right if the cursor goes the wrong way. */
-    // true for the official controllers (with PITCH_AXIS 'y'): pointing up moved the cursor down.
+    /** Richting omdraaien als de cursor de verkeerde kant op gaat. */
     INVERT_PITCH: true,
-    // true: z goes down when turning right (measured on the official controllers).
     INVERT_YAW: true,
-    /**
-     * Per-player exceptions to the settings above, for a controller whose sensor is built in
-     * differently, e.g. { 2: { INVERT_YAW: false } }. Empty: both official controllers now have
-     * their sensor built in the same way, so they use the same settings.
-     */
+    /** Uitzondering per speler, bv. { 2: { INVERT_YAW: false } }, als een sensor
+     * anders ingebouwd is. */
     PLAYERS: {
     } as Partial<Record<1 | 2, { INVERT_PITCH?: boolean; INVERT_YAW?: boolean }>>,
-    /**
-     * Pointing at the middle puts player 1's hand this many game pixels left of the middle and
-     * player 2's this many right, so the two hands never cover each other (e.g. right after
-     * calibrating, when both point at the middle). Subtle: 30 of the 1920 pixels.
-     */
+    /** Speler 1 wijst zoveel pixels links van het midden, speler 2 rechts,
+     * zodat de handjes elkaar niet bedekken. */
     SPREAD_X: 30,
   },
 
-  /**
-   * How calm the pointing feels (CONTROL_MODE 'point'): tweak these while testing.
-   * The angle from the center (set by calibrating) goes through, in this order:
-   * dead zone -> curve -> position on screen -> smoothing -> speed limit.
-   */
+  /** Hoe rustig het richten aanvoelt ('point').
+   * Volgorde: dode zone -> curve -> plek op het scherm -> uitvlakken -> maximumsnelheid. */
   POINT_FEEL: {
-    /**
-     * Degrees around the center where the cursor stays in the middle: small tilts do nothing.
-     * X = left/right, Y = up/down. Up/down gets a smaller one: a wrist tilts up/down less far
-     * than it turns left/right.
-     */
+    /** Graden rond het midden waar de cursor niet beweegt. */
     DEAD_ZONE_X: 8,
     DEAD_ZONE_Y: 4,
-    /** Degrees from the center to the left/right (X) and top/bottom (Y) edge of the screen. */
+    /** Graden van het midden tot de rand van het scherm. */
     MAX_ANGLE_X: 55,
     MAX_ANGLE_Y: 40,
-    /**
-     * Response curve: 1 = straight (every degree moves the cursor the same), 2 = quadratic
-     * (just past the dead zone the cursor moves little, towards MAX_ANGLE it moves a lot).
-     * Higher = calmer in the middle, but faster towards the edge. 1 feels the most natural: the
-     * cursor moves as much as the controller. Try 1 .. 2.
-     */
+    /** 1 = elke graad even veel, 2 = rustiger in het midden en sneller aan de rand. */
     CURVE: 1,
-    /** The cursor moves at most this fast, in game pixels per second (the game is 1920 x 1280). */
+    /** Maximumsnelheid van de cursor (pixels per seconde). */
     MAX_SPEED: 1600,
-    /** Smoothing time in seconds (exponential): higher = calmer but slower to follow, 0 = none. */
+    /** Uitvlakken (s): hoger = rustiger maar trager, 0 = uit. */
     SMOOTHING: 0.15,
-    /**
-     * Holding still on something: once the cursor has been calm for HOLD_TIME seconds, it stays
-     * put; trembling smaller than HOLD degrees then does nothing at all. A bigger movement lets go,
-     * and the cursor follows the hand again. Higher HOLD = harder to wobble off (but a bit more
-     * effort to start moving). Try 2 .. 5.
-     */
+    /** Stilhouden: na HOLD_TIME (s) rust blijft de cursor staan. Trillingen kleiner dan
+     * HOLD graden doen dan niets. */
     HOLD: 3,
     HOLD_TIME: 0.25,
   },
 
-  /**
-   * Calibrating in the holder. A controller that lies still for STILL_TIME calibrates by itself:
-   * its position in the holder becomes "pointing at the middle", at any moment (put the controllers
-   * back in the holders and they are straight again). The holder always holds them the same way, so
-   * that is a reliable reference (kids pointing at the screen are not).
-   * At the start of a minigame the game waits for this (the calibration screen, see CalibrateScreen.ts);
-   * meanwhile all cursors are hidden, afterwards they come back, in the middle.
-   */
+  /** Kalibreren in de houder: een controller die STILL_TIME stilligt, wijst daarna
+   * naar het midden. */
   RECENTER: {
-    /** How long a controller must lie still to calibrate (ms). */
+    /** Zo lang stilliggen om te kalibreren (ms). */
     STILL_TIME: 3000,
-    /**
-     * Where a controller in the holder points, compared to the middle of the screen (degrees).
-     * 0, 0 = in the holder it points at the middle. Example: the holder tilts the controllers
-     * 20° up and the screen is straight ahead: HOLDER_PITCH 20. Turned 10° to the right: HOLDER_YAW 10.
-     * (Positive = up / to the right, like the cursor. To measure: calibrate in the holder, then point
-     * at the middle of the screen and read "from center" in the debug panel (Shift+D); use the opposite
-     * numbers: up/down -20° there means HOLDER_PITCH 20.)
-     */
+    /** Waar de controller in de houder heen wijst t.o.v. het midden van het scherm
+     * (graden, + = omhoog / rechts). Meten: kalibreer in de houder, richt op het midden, lees
+     * "from center" in het debugpaneel (Shift+D) en neem het omgekeerde getal. */
     HOLDER_PITCH: 0,
     HOLDER_YAW: 0,
-    /**
-     * "Still" = pitch and yaw stay within this many degrees during STILL_TIME. Small: lying in a holder
-     * is much stiller than a hand, and a kid holding very still must not count.
-     */
+    /** "Stil" = niet meer dan zoveel graden bewegen. */
     STILL_TOLERANCE: 0.8,
-    /**
-     * During the game a controller that lies still only calibrates when its tilt is within this many
-     * degrees of how it lay in the holder the last time (so not when it lies on the table, or a kid
-     * holds it very still while pointing up or down). On the title screen it always calibrates.
-     */
+    /** Tijdens het spel kalibreert een stille controller alleen als hij ongeveer ligt zoals
+     * de vorige keer in de houder (dus niet op tafel). */
     HOLDER_MATCH: 10,
   },
 
-  /** Settings for CONTROL_MODE 'rate'. */
+  /** CONTROL_MODE 'rate' */
   RATE: {
-    /** Tilt (degrees) around the neutral position that is ignored. */
+    /** Kanteling die genegeerd wordt (graden). */
     DEAD_ZONE: 4,
-    /** Tilt (degrees) at which the cursor reaches MAX_SPEED. */
+    /** Kanteling voor volle snelheid (graden). */
     MAX_ANGLE: 30,
-    /** Cursor speed at full tilt, in game pixels per second (the game is 1920 x 1280). */
+    /** Snelheid bij volle kanteling (pixels per seconde). */
     MAX_SPEED: 1400,
-    /** Smoothing time in seconds: higher = smoother but slower to react, 0 = no smoothing. */
+    /** Uitvlakken (s), 0 = uit. */
     SMOOTHING: 0.12,
-    /**
-     * Axis mapping. Default: sensor y (tilt left/right) moves the cursor left/right,
-     * sensor x (tilt forward/back) moves it up/down.
-     * SWAP_AXES swaps them; INVERT_X / INVERT_Y flip a direction (applied after swapping).
-     */
+    /** Assen wisselen of omdraaien. */
     SWAP_AXES: false,
     INVERT_X: false,
     INVERT_Y: false,

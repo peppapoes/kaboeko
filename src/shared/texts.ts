@@ -1,8 +1,8 @@
 /*
- * The texts that are shown in the game.
+ * Alle teksten die in het spel staan. Hier pas je ze aan (\n = nieuwe regel).
  */
+
 export const TEXTS = {
-  /** Used in several places. */
   common: {
     player: 'Speler',
     wrong: 'FOUT!',
@@ -24,7 +24,6 @@ export const TEXTS = {
     genreSign: ['Kies een genre en druk', 'op de knop om te spelen!'],
   },
   geschiedenis: {
-    /** On the label of the book in the menu. */
     genreName: 'Geschiedenis',
     introSign: {
       title: 'Word archeoloog!',
@@ -48,7 +47,6 @@ export const TEXTS = {
         source: 'Koning Arthur',
       },
     },
-    /** The intro with the practice: the heading per player and the steps. */
     tutorial: {
       heading: { 1: 'Graaf de schatten op', 2: 'Veeg de schatten af' },
       steps: {
@@ -58,17 +56,14 @@ export const TEXTS = {
         place: 'Druk op de knop en leg het op zijn plaats',
       },
     },
-    /** The open book at the end. */
     bookPages: {
       title: 'Missie geslaagd, tijdreizers!',
       subtitle: 'Zin in meer avontuur uit het verleden?\nDeze boeken nemen jullie mee.',
       stamp: 'geschiedenis',
     },
-    /** Whose turn it is. */
     turns: { p1: 'Speler 1, jij start!', p2: 'Speler 2, jouw beurt!' },
   },
   detective: {
-    /** On the label of the book in the menu. */
     genreName: 'Detective',
     introSign: {
       title: 'Help! Een boek is gestolen!',
@@ -83,7 +78,6 @@ export const TEXTS = {
       body: ['Meneer Grondijs was de dief! Dankzij jullie', 'speurwerk is het boek weer terecht.'],
     },
     suspectsSign: 'Verdachten',
-    /** The handwriting in the notebook. A clue has two lines. */
     notebook: {
       title: 'Bewijs',
       clues: {
@@ -110,7 +104,6 @@ export const TEXTS = {
         source: 'Kapitein Haak',
       },
     },
-    /** The intro with the practice: the heading per player and the steps. */
     tutorial: {
       heading: { 1: 'Zoek de aanwijzingen', 2: 'Vang de verdachten' },
       steps: {
@@ -120,7 +113,6 @@ export const TEXTS = {
         catch: 'Druk op de knop om de verdachte te vangen',
       },
     },
-    /** The open book at the end. */
     bookPages: {
       title: 'Missie geslaagd, speurneuzen!',
       subtitle: 'Zin in nog meer mysteries?\nDeze boeken nemen jullie mee.',
@@ -128,13 +120,11 @@ export const TEXTS = {
     },
   },
   komedie: {
-    /** On the label of the book in the menu. */
     genreName: 'Humor',
     introSign: {
       title: 'Wie zei dat?!',
       body: ['Lees de zin en gooi een', 'waterballon naar het personage', 'waarbij de zin hoort.'],
     },
-    /** The signs above the characters: the question, and per character (see komedieCharacters.ts) the quote. */
     quoteSign: {
       question: 'Van wie is deze quote?',
       quotes: {
@@ -162,7 +152,6 @@ export const TEXTS = {
         source: 'Timon Verbeeck',
       },
     },
-    /** The intro with the practice: the heading per player and the steps. */
     tutorial: {
       heading: 'Gooi waterballonnen',
       steps: {
@@ -170,7 +159,6 @@ export const TEXTS = {
         throw: 'Druk op de knop om een waterballon te gooien',
       },
     },
-    /** The open book at the end. */
     bookPages: {
       title: 'Missie geslaagd, grapjassen!',
       subtitle: 'Zin in nog meer lachen?\nDeze boeken nemen jullie mee.',
@@ -178,13 +166,11 @@ export const TEXTS = {
     },
   },
   fantasie: {
-    /** On the label of the book in the menu. */
     genreName: 'Fantasie',
     introSign: {
       title: 'De heks heeft het boek gestolen!',
       body: ['Bescherm jezelf tegen haar aanvallen', 'en versla haar met jullie spreuken!'],
     },
-    /** Per spell (see fantasySpells.ts). */
     quoteCards: {
       expelliarmus: {
         quote: ['Expelliarmus'],
@@ -203,7 +189,6 @@ export const TEXTS = {
         source: 'Asterix en Obelix',
       },
     },
-    /** The intro with the practice: the heading per player and the steps. */
     tutorial: {
       heading: { 1: 'Kaats haar\nspreuken terug', 2: 'Versla haar met\nspreuken' },
       steps: {
@@ -212,17 +197,14 @@ export const TEXTS = {
         draw: 'Teken de spreuk na',
       },
     },
-    /** The open book at the end. */
     bookPages: {
       title: 'Missie geslaagd, tovenaars!',
       subtitle: 'Zin in nog meer toverkunst?\nDeze boeken nemen jullie mee.',
       stamp: 'fantasie',
     },
-    /** Shown over the spell while the umbrella is open. */
     wait: 'Wacht!\nDe paraplu is open',
   },
   avontuur: {
-    /** On the label of the book in the menu. */
     genreName: 'Avontuur',
     introSign: {
       title: 'Schip ahoi!',
@@ -232,7 +214,6 @@ export const TEXTS = {
         'en vaar er samen naartoe!',
       ],
     },
-    /** The intro with the practice: the heading per player and the steps. */
     tutorial: {
       heading: { 1: 'Jij schept water', 2: 'Jij stuurt' },
       steps: {
@@ -242,22 +223,16 @@ export const TEXTS = {
         steer: 'Draai het stuur heen en weer',
       },
     },
-    /** The open book at the end. */
     bookPages: {
       title: 'Missie geslaagd, avonturiers!',
       subtitle: 'Zin in nog meer avontuur?\nDeze boeken nemen jullie mee.',
       stamp: 'avontuur',
     },
   },
-  /**
-   * When the controllers don't work. Only what is wrong and that someone is coming: the steps to fix
-   * it are in README.md ("Foutcodes"), so the kids don't think they have to fix it themselves.
-   * The small line at the bottom (the code) is for the staff.
-   */
+  /** Foutscherm als de controllers niet werken. */
   errorScreen: {
     playerTitle: 'Sorry, beste lezertjes!',
     staffComing: 'Een medewerker van Boektopia komt er zo dadelijk aan.',
-    /** What doesn't work, per problem. */
     controllers: 'De controllers werken niet.',
     controller: (player: number) => `De controller van speler ${player} werkt niet.`,
     button: (player: number) => `De knop van speler ${player} werkt niet.`,
