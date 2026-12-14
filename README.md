@@ -161,6 +161,7 @@ denkt dat iemand de knop de hele tijd indrukt.
 | Verbinding controllers | Web Serial: de browser leest rechtstreeks via USB, zonder server |
 | Online zetten        | Vercel                                                    |
 | Microcontroller      | Arduino (C++), met de libraries `Wire` en `MPU6050_light` (van rfetick) |
+| Votebox              | Arduino (C++) op een ESP32, met `Adafruit_NeoPixel`, `WebServer`, `DNSServer`, `ESPmDNS` en `Preferences` |
 
 De versies van de packages staan in [package.json](package.json).
 
@@ -236,10 +237,42 @@ toetsenbord speelt. Gevoeligheid en rust van de cursor stel je in via
 ## Votebox
 
 Naast het spel staat een votebox voor de vraag van de dag: bezoekers stemmen ja
-of nee met een strookje van hun stempelkaart. Een ESP32 telt de stemmen met een
-lichtsluis per gleuf, toont ze op leds en stuurt ze door naar een beveiligde
-webpagina. De code van de votebox staat in een apart project, niet in deze
-repository.
+of nee met een strookje van hun stempelkaart. Een **ESP32** telt de stemmen met
+een lichtsluis per gleuf en toont ze op twee ledstrips (29 leds, één led per
+stem: groen voor ja, rood voor nee).
+
+De votebox heeft geen internet nodig. Hij maakt zijn eigen wifinetwerk (access
+point) en draait daarop een kleine webserver met de uitslag.
+
+- **Wifi:** `Stembus-Boektopia`, adres `boektopia.stembus` (of `stembus.local`
+  via mDNS). Een DNS-server stuurt elk adres naar de stembus, zodat de pagina op
+  een gsm meestal vanzelf opent.
+- **Webpagina:** de vraag van de dag, ja/nee met percentages, vorige dagen
+  bekijken, **Dag afsluiten** (bewaren en de teller op 0 zetten), de vraag
+  aanpassen en een CSV-download (`dag;vraag;ja;nee`). De pagina ververst niet
+  vanzelf.
+- **Opslag:** de stemmen, de vraag en de afgesloten dagen staan in het
+  flashgeheugen (`Preferences`), zodat ze een stroomonderbreking overleven.
+- **Eén strookje = één stem:** na een stem telt dezelfde gleuf 300 ms niet.
+- **Beveiliging:** alleen via het wifiwachtwoord. De pagina zelf heeft geen
+  login: wie op de wifi zit, kan de teller op 0 zetten.
+- **Noodknop:** de BOOT-knop 3 seconden ingedrukt houden zet de teller op 0
+  (zonder te bewaren).
+- **Zendvermogen:** laag gezet (8,5 dBm) tegen herstarts door stroompieken. Het
+  bereik is daardoor maar een paar meter.
+
+| Aansluiting    | GPIO |
+| -------------- | ---- |
+| Lichtsluis ja  | 6    |
+| Lichtsluis nee | 15   |
+| Ledstrip ja    | 17   |
+| Ledstrip nee   | 8    |
+| BOOT-knop      | 0    |
+
+De wifinaam, het wachtwoord en het adres staan bovenaan in de sketch
+(`WIFI_NAAM`, `WIFI_WACHTWOORD`, `SITE_NAAM`). De afbeeldingen van de webpagina
+staan als SVG in `assets.h`. De code van de votebox staat in een apart project,
+niet in deze repository.
 
 ## Bronnen
 
