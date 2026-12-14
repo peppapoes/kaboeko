@@ -1,18 +1,13 @@
+/*
+ * Tekent de kleine labels met een woord erop ("speler 1", "speler 2").
+ */
+
 import type { Scene } from 'phaser';
 import { RENDER_SCALE } from '../config';
 import { TEXTS } from './texts';
 
-/*
- * The small labels with a word on them, drawn here instead of as pictures:
- *  - 'label-p1' / 'label-p2': the blue and red "speler" pill;
- *  - 'label-gefopt', 'label-fout-komedie', 'label-fout-detective': a tilted white paper label.
- * makeLabels() makes the textures right away, so a scene can use them at once; the drawing
- * itself follows as soon as the font is there.
- */
-
 const PLAYER = { width: 936, height: 297, colors: ['#2B69B4', '#D23636'], textX: 464.5, baseline: 214, size: 143 };
 
-/** Positions in pixels of the label itself: the paper (turned around its top left corner) and the word on it. */
 const PAPER_LABELS = {
   'label-gefopt': {
     text: () => TEXTS.common.fooled,
@@ -38,7 +33,6 @@ const WORD = { size: 40, color: '#03314E' };
 
 const font = (size: number) => `600 ${size}px Oswald`;
 
-/** Make all the labels (once: textures stay between scene visits). */
 export function makeLabels(scene: Scene) {
   PLAYER.colors.forEach((color, i) => makePlayerLabel(scene, i + 1, color));
   for (const key of Object.keys(PAPER_LABELS) as (keyof typeof PAPER_LABELS)[]) void makePaperLabel(scene, key);
@@ -65,7 +59,6 @@ function makePlayerLabel(scene: Scene, player: number, color: string) {
     texture.refresh();
   };
   draw();
-  // Again with the right font, if it was not there yet.
   void document.fonts.load(font(size)).then(draw);
 }
 
@@ -75,7 +68,6 @@ async function makePaperLabel(scene: Scene, key: keyof typeof PAPER_LABELS) {
   const texture = scene.textures.createCanvas(key, width * RENDER_SCALE, height * RENDER_SCALE);
   if (!texture) return;
 
-  // A white paper with torn edges and a soft shadow (the same as the quote cards).
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width * RENDER_SCALE}" height="${height * RENDER_SCALE}" viewBox="0 0 ${width} ${height}">` +
     `<filter id="torn" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">` +

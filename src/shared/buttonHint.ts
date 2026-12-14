@@ -1,51 +1,37 @@
+/*
+ * Het knopicoontje onderaan als een speler moet klikken.
+ */
+
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { inputManager } from '../input/InputManager';
 import { preloadPressButtonIcons } from './ui';
 
-/*
- * The button hint: the blue (player 1) or red (player 2) button icon of the main screen, at the
- * bottom of that player's half, gently pulsing. It shows when that player can click something but
- * hasn't done it for a moment (e.g. the magnifying glass is on a clue), so they know they have to
- * press their button. It goes as soon as there is nothing to click any more (they clicked, or moved away).
- *
- * The game only says WHEN, with a small function that is checked every frame:
- *   new ButtonHint(this, 1, () => this.state === 'pickUp');
- */
-
-/** The icons are the ones of the main screen (see ui.ts). Call in preload(). */
 export function preloadButtonHint(scene: Scene) {
   preloadPressButtonIcons(scene);
 }
 
 const HINT = {
-  /** Width of the icon on screen (game pixels). */
   width: 92,
-  /** Its middle, from the bottom of the screen. */
   bottom: 85,
-  /** The player can click for this long (ms) before the hint comes: who clicks right away never sees it. */
+  /** Pas na zo lang tonen (ms): wie meteen klikt, ziet niets. */
   delay: 1000,
-  /** Fade in / out (ms). */
   fade: 250,
-  /** The gentle pulse: how much bigger, and how long one beat takes (ms). */
   pulse: 1.12,
   pulseTime: 550,
   depth: 5000,
 };
 
 export interface ButtonHintOptions {
-  /** Where its middle goes. Default: the middle of the player's half, at the bottom. */
   x?: number;
   y?: number;
-  /** ms before it comes (default HINT.delay). */
   delay?: number;
-  /** Only the first time: once it has been shown and gone, it never comes back in this game. */
+  /** Alleen de eerste keer tonen. */
   once?: boolean;
 }
 
 export class ButtonHint {
   private readonly image: GameObjects.Image;
-  /** Since when the player can click (scene time), or undefined. */
   private since?: number;
   private shown = false;
   private finished = false;
@@ -68,7 +54,6 @@ export class ButtonHint {
 
   private update() {
     if (this.finished) return;
-    // Not while the controllers are being calibrated (all cursors are hidden then).
     const wanted = this.wanted() && !inputManager.cursorsHidden();
     const now = this.scene.time.now;
     if (!wanted) {

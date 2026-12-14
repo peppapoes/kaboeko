@@ -1,3 +1,7 @@
+/*
+ * Instellingen van Vite (de tool die het spel start en bouwt).
+ */
+
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -6,7 +10,7 @@ export default defineConfig({
     port: 8080,
   },
   build: {
-    // Phaser itself is ~1.3 MB minified, so raise the default 500 kB warning limit.
+    // Phaser zelf is al groot, dus pas later waarschuwen.
     chunkSizeWarningLimit: 1500,
   },
 });

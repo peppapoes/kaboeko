@@ -1,28 +1,15 @@
 /*
- * Small HTML overlay for the controller: connect button, mode label,
- * debug panel (Shift+D) and an arrow cursor. The connect button and the label are for testing and
- * setting up: they are hidden and only show together with the debug panel (Shift+D), so the
- * players never see them. To connect the controllers without Shift+D, the staff clicks the Kaboeko logo
- * in the bottom left corner with the laptop's mouse (an invisible spot over the game, see SECRET). Kept outside Phaser so it works
- * the same in every scene.
- *
- * The players' hands are drawn by the scenes themselves (src/playerPointers.ts);
- * the arrow is only for screens without hands or tools.
+ * HTML-laagje voor de controllers: verbindknop (verborgen plek linksonder),
+ * label, debugpaneel (Shift+D) en de pijl als cursor.
  */
 
 import { CalibrateScreen } from './CalibrateScreen';
 import type { InputMode } from './InputManager';
 
-/** Elements marked with this attribute are never treated as game clicks. */
 export const UI_ATTRIBUTE = 'data-kb-ui';
 
-/** Arrow shown at the tilt cursor (one-pointer mode). Its tip is the click point. */
 const ARROW = { src: 'assets/ui/cursor.svg', size: 44, tipX: 3, tipY: 3 };
 
-/**
- * The secret connect spot over the Kaboeko logo, bottom left, as a part of the game's width / height.
- * Only a real mouse click opens Chrome's port picker (a browser rule): the controllers can't.
- */
 const SECRET = { width: 0.22, height: 0.11 };
 
 const STYLE = `
@@ -61,9 +48,7 @@ export class ControllerUI {
   private flashTimer?: number;
   private mode: InputMode = 'mouse';
   private split = false;
-  /** Which controller player 1 uses, shown in the label. */
   private controllerName = 'controller';
-  /** Which controller player 2 uses, while it is in use (else player 2 is the mouse). */
   private player2Name?: string;
 
   constructor(onConnect: () => void, serialSupported: boolean) {
@@ -95,7 +80,6 @@ export class ControllerUI {
     this.arrow = this.makePointer(ARROW.src);
     this.arrow.style.width = this.arrow.style.height = `${ARROW.size}px`;
 
-    // The secret connect spot (see SECRET). Clicks on it are never game clicks.
     this.secret = document.createElement('div');
     this.secret.className = 'kb-secret';
     this.secret.setAttribute(UI_ATTRIBUTE, '');
@@ -113,27 +97,23 @@ export class ControllerUI {
     this.showLabel();
   }
 
-  /** Split mode: player 1 on the controller, player 2 on the mouse (shown in the label). */
   setSplit(split: boolean) {
     this.split = split;
     document.body.classList.toggle('kb-split', split);
     this.showLabel();
   }
 
-  /** The connect button stays until both controllers are connected. */
   setConnected(count: number) {
     this.button.style.display = count >= 2 ? 'none' : '';
     this.button.textContent = count === 1 ? 'Connect controller 2' : 'Connect controller';
   }
 
-  /** Show a short message next to the mode for a moment. */
   flash(message: string) {
     this.showLabel(message);
     window.clearTimeout(this.flashTimer);
     this.flashTimer = window.setTimeout(() => this.showLabel(), 1500);
   }
 
-  /** Shift+D: the debug panel, with the connect button and the label. */
   toggleDebug() {
     const show = !this.debugVisible;
     this.debug.style.display = show ? 'block' : 'none';
@@ -148,16 +128,11 @@ export class ControllerUI {
     this.debug.textContent = text;
   }
 
-  /**
-   * The calibration screen ("put your controller in the holder") over the canvas, with how far each
-   * player's ring is filled (0..1; 1 = done).
-   */
   setCalibration(visible: boolean, canvas: DOMRect, progress: readonly [number, number]) {
     this.calibrateScreen.update(visible, canvas, progress);
     this.placeSecret(canvas);
   }
 
-  /** The secret connect spot follows the game's bottom left corner (the game may have black bars). */
   private placeSecret(canvas: DOMRect) {
     const width = canvas.width * SECRET.width;
     const height = canvas.height * SECRET.height;
@@ -166,7 +141,6 @@ export class ControllerUI {
     this.place(this.secret, canvas.left, canvas.bottom - height, canvas.width > 0);
   }
 
-  /** The arrow, with its tip at (clientX, clientY). */
   setArrow(clientX: number, clientY: number, visible: boolean) {
     this.place(this.arrow, clientX - ARROW.tipX, clientY - ARROW.tipY, visible);
   }
@@ -185,9 +159,7 @@ export class ControllerUI {
     if (visible) element.style.transform = `translate(${left}px, ${top}px)`;
   }
 
-  /** Show which controller a player uses ('mpu', 'nunchuk' or the keyboard); undefined = player 2 has none (any more). */
   setControllerType(type: 'mpu' | 'nunchuk' | 'keyboard' | 'button' | undefined, player: number = 1) {
-    // 'button' = only a button (no sensor): that player aims with the mouse.
     const names = { mpu: 'MPU-6050', nunchuk: 'Nunchuk', keyboard: 'keyboard', button: 'button + mouse' };
     const name = type && names[type];
     if (player === 2) this.player2Name = name;

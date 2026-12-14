@@ -1,27 +1,18 @@
 /*
- * The error screen: a card over the whole game when something is wrong with the controllers
- * (see controllerWatch.ts for when). Big, for the players: what doesn't work and that someone
- * from Boektopia is coming. No steps, so the kids don't think they have to fix it themselves.
- * Small at the bottom, for the staff: the code (what to do per code is in README.md).
- * HTML outside Phaser, like ControllerUI.
+ * Het foutscherm over het spel als er iets mis is met de controllers.
  */
 
 import { UI_ATTRIBUTE } from './ControllerUI';
 import { TEXTS } from '../shared/texts';
 
 export interface Problem {
-  /** Same key = same problem (the screen is not rebuilt). */
   key: string;
-  /** Short code for the staff and the Kaboeko team (e.g. KB-01). */
   code: string;
-  /** What doesn't work, for the players (e.g. "De controller van speler 1 werkt niet."). */
   what: string;
-  /** A small button at the bottom, for the staff (e.g. "Controllers verbinden"). */
   action?: { label: string; run: () => void };
 }
 
 const ICONS = {
-  // An open book, for the players.
   book: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M24 13c-4-3-10-4-17-3v26c7-1 13 0 17 3 4-3 10-4 17-3V10c-7-1-13 0-17 3z"/><path d="M24 13v26"/></svg>`,
   check: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
@@ -97,7 +88,6 @@ export class ErrorScreen {
 
     this.root = document.createElement('div');
     this.root.className = 'kb-error';
-    // Clicks on it are never game clicks.
     this.root.setAttribute(UI_ATTRIBUTE, '');
     this.root.setAttribute('role', 'alertdialog');
     this.card = document.createElement('div');
@@ -141,7 +131,6 @@ export class ErrorScreen {
     this.root.classList.add('show');
   }
 
-  /** "Alles werkt weer!" for a moment, then gone. */
   solved(then: () => void) {
     if (!this.visible) return;
     this.shownKey = undefined;
@@ -155,7 +144,6 @@ export class ErrorScreen {
     }, 1500);
   }
 
-  /** Gone at once (Esc). */
   hide() {
     window.clearTimeout(this.hideTimer);
     this.shownKey = undefined;
