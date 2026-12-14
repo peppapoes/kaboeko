@@ -14,6 +14,7 @@ export const TITLE_TIME = 4500;
 
 const COUNTDOWN = { text: TEXTS.common.getReady, numbers: ['3', '2', '1'], go: TEXTS.common.go, readyTime: 1300, numberTime: 850 };
 
+const COUNTDOWN_SOUNDS = ['countdownReady', 'countdown3', 'countdown2', 'countdown1', 'countdownGo'] as const;
 const COUNTDOWN_SHADOW = 'rgba(3, 49, 78, 0.45)';
 
 export interface CountdownOptions {
@@ -32,8 +33,7 @@ export function runCountdown(scene: Scene, options: CountdownOptions, then: () =
     const time = isNumber ? COUNTDOWN.numberTime : COUNTDOWN.readyTime;
     if (step === COUNTDOWN.go) scene.time.delayedCall(delay + time - 250, then);
     scene.time.delayedCall(delay, () => {
-      if (isNumber) playSound(scene, 'countdownBeep');
-      else if (step === COUNTDOWN.go) playSound(scene, 'countdownGo');
+      playSound(scene, COUNTDOWN_SOUNDS[i]);
       if (options.skip?.()) return;
       const text = scene.add
         .text(GAME_WIDTH / 2, options.y, step, {

@@ -8,8 +8,12 @@ const SOUNDS = {
   click: { file: 'click.mp3', seek: 0, volume: 0.4 },
   bookOpen: { file: 'book-open-pixabay.mp3', seek: 0.4, volume: 8.32 },
   taskCompleted: { file: 'task-completed.mp3', seek: 0, volume: 0.6 },
-  countdownBeep: { file: 'countdown.mp3', seek: 0, duration: 0.55, volume: 0.15 },
-  countdownGo: { file: 'countdown.mp3', seek: 3, duration: 1.05, volume: 0.14 },
+  // aftellen.mp3: één stukje per stap van het aftellen
+  countdownReady: { file: 'aftellen.mp3', seek: 0, duration: 0.95, volume: 0.45 },
+  countdown3: { file: 'aftellen.mp3', seek: 1, duration: 0.65, volume: 0.45 },
+  countdown2: { file: 'aftellen.mp3', seek: 1.72, duration: 0.73, volume: 0.45 },
+  countdown1: { file: 'aftellen.mp3', seek: 2.52, duration: 0.68, volume: 0.45 },
+  countdownGo: { file: 'aftellen.mp3', seek: 3.28, duration: 0.77, volume: 0.45 },
 } satisfies Record<string, { file: string; seek: number; volume: number; duration?: number }>;
 
 export type SoundName = keyof typeof SOUNDS;
