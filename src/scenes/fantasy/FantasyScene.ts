@@ -110,7 +110,7 @@ const TUTORIAL_OPTIONS: TutorialOptions = {
   blockRadius: ATTACK.blockRadius,
   closeAfterBounce: ATTACK.closeAfterBounce,
   dotSpacing: SPELL.dotSpacing,
-  hitRadius: SPELL.hitRadius,
+  hitRadius: SPELL.practiceHitRadius,
 };
 
 export class FantasyScene extends Scene {
@@ -561,7 +561,7 @@ export class FantasyScene extends Scene {
     // The dots around (0, 0), the middle of the example.
     const local = resample(placeShape(spell.shape, 0, 0, SPELL_AREA.size), SPELL.dotSpacing);
 
-    const backdrop = this.add.circle(0, 0, SPELL_AREA.size * SPELL_AREA.backdrop, 0x03314e, 0.5);
+    const backdrop = this.add.circle(0, 0, SPELL_AREA.size * SPELL_AREA.backdrop, 0x03314e, 0.75);
     // Above the movement: a quote card (like in geschiedenis) with the spell's words and where they come from.
     const quote = this.makeQuoteCard(spell);
     const quoteHeight = (QUOTE.svgHeight * QUOTE.width) / QUOTE.svgWidth;
@@ -587,6 +587,8 @@ export class FantasyScene extends Scene {
     const trace = new SpellTrace(
       local.map((d) => ({ x: d.x + SPELL_AREA.x, y: d.y + SPELL_AREA.y })),
       SPELL.hitRadius,
+      SPELL.lookAhead,
+      SPELL.strayRadius,
     );
     this.spell = { def: spell, trace, view, traced, start, local, lock };
     popIn(this, view);
@@ -611,6 +613,8 @@ export class FantasyScene extends Scene {
     const spell = this.spell;
     if (!spell) return;
     const locked = this.isUmbrellaOpen;
+    // Waiting is not the wizard's fault: moving the wand away now doesn't undo the line.
+    if (locked) spell.trace.pause();
     spell.lock.setVisible(locked);
     for (const part of spell.view.list) {
       if (part === spell.lock || part === spell.start) continue;

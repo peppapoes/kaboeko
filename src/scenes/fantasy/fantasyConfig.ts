@@ -146,8 +146,8 @@ export const ATTACK = {
 export const SPELL_AREA = {
   /** Middle of the movement on screen, and its size (game pixels). */
   x: 1520,
-  y: 600,
-  size: 360,
+  y: 680,
+  size: 440,
   /** The dark circle behind the movement, as a part of `size`. */
   backdrop: 0.72,
 };
@@ -158,7 +158,13 @@ export const SPELL = {
   /** Distance between the dots of the movement. */
   dotSpacing: 42,
   /** How close (px) the tip of the wand has to come to a dot: bigger = easier. */
-  hitRadius: 115,
+  hitRadius: 70,
+  /** How many dots may be skipped: more = easier. */
+  lookAhead: 2,
+  /** Further than this (px) from the movement = start over at the red dot: bigger = easier. */
+  strayRadius: 100,
+  /** The same for the practice spell in the tutorial: easier, so everyone can learn it first. */
+  practiceHitRadius: 115,
 };
 /** The players' colours: player 1 (umbrella) blue, player 2 (wand, spells) red. */
 export const PLAYER_COLOR = { p1: 0x2b69b4, p2: 0xd23636 };
@@ -209,7 +215,8 @@ export const DEPTH = {
   marker: 3,
   witch: 4,
   projectile: 5,
-  spell: 6,
+  /** Below the landing circles, so player 1 always sees those. */
+  spell: 2,
   hud: 8,
   smoke: 11,
   /** The split screen of the tutorial (below the back button). */
