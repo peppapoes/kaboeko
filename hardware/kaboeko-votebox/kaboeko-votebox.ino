@@ -35,20 +35,40 @@ void IRAM_ATTR straalJaGebroken()  { signaalJa = true; }
 void IRAM_ATTR straalNeeGebroken() { signaalNee = true; }
 
 // ================= leds en geheugen =================
+const int BALK_LEDS = 18;      // zoveel lampjes maken de lijn vol (lampje 0 telt niet mee)
+int basisJa = 0;               // stand van de teller toen de lampjes het laatst opnieuw begonnen
+int basisNee = 0;
+
 void toonBalken() {
-  int ledsJa  = min(stemmenJa,  AANTAL_LEDS);   // 1 stem = 1 led
-  int ledsNee = min(stemmenNee, AANTAL_LEDS);
+  int ledsJa  = constrain(stemmenJa  - basisJa,  0, BALK_LEDS);   // 1 stem = 1 lampje
+  int ledsNee = constrain(stemmenNee - basisNee, 0, BALK_LEDS);
+
   stripJa.clear();
   stripNee.clear();
-  for (int i = 0; i < ledsJa; i++)  stripJa.setPixelColor(i, stripJa.Color(0, 255, 0));    // groen
-  for (int i = 0; i < ledsNee; i++) stripNee.setPixelColor(i, stripNee.Color(255, 0, 0)); // rood
+  // lampje 0 zit verstopt en brandt altijd
+  stripJa.setPixelColor(0, stripJa.Color(0, 255, 0));
+  stripNee.setPixelColor(0, stripNee.Color(255, 0, 0));
+  for (int i = 1; i <= ledsJa; i++)  stripJa.setPixelColor(i, stripJa.Color(0, 255, 0));    // groen
+  for (int i = 1; i <= ledsNee; i++) stripNee.setPixelColor(i, stripNee.Color(255, 0, 0)); // rood
   stripJa.show();
   stripNee.show();
+
+  // is een van de twee lijnen vol? Even laten zien, dan beginnen beide lijnen opnieuw.
+  // De tellers op de site tellen gewoon verder.
+  if (ledsJa >= BALK_LEDS || ledsNee >= BALK_LEDS) {
+    delay(1500);
+    basisJa  = stemmenJa;
+    basisNee = stemmenNee;
+    bewaar();
+    toonBalken();
+  }
 }
 
 void bewaar() {
   geheugen.putInt("ja", stemmenJa);
   geheugen.putInt("nee", stemmenNee);
+  geheugen.putInt("bja", basisJa);
+  geheugen.putInt("bnee", basisNee);
   geheugen.putString("vraag", vraag);
   geheugen.putString("hist", historiek);
   Serial.printf("Ja: %d   Nee: %d\n", stemmenJa, stemmenNee);
@@ -242,6 +262,8 @@ void paginaNieuweDag() {
   historiek += String(aantalDagen() + 1) + ";" + vraag + ";" + String(stemmenJa) + ";" + String(stemmenNee) + "\n";
   stemmenJa = 0;
   stemmenNee = 0;
+  basisJa = 0;
+  basisNee = 0;
   bewaar();
   toonBalken();
   stuurTerug();
@@ -250,6 +272,8 @@ void paginaNieuweDag() {
 void paginaReset() {
   stemmenJa = 0;
   stemmenNee = 0;
+  basisJa = 0;
+  basisNee = 0;
   bewaar();
   toonBalken();
   stuurTerug();
@@ -285,6 +309,9 @@ void setup() {
   geheugen.begin("stembus", false);
   stemmenJa  = geheugen.getInt("ja", 0);
   stemmenNee = geheugen.getInt("nee", 0);
+  basisJa    = geheugen.getInt("bja", 0);
+  basisNee   = geheugen.getInt("bnee", 0);
+  if (basisJa > stemmenJa || basisNee > stemmenNee) { basisJa = 0; basisNee = 0; }
   vraag      = geheugen.getString("vraag", "Vraag van de dag");
   historiek  = geheugen.getString("hist", "");
   toonBalken();
@@ -344,6 +371,8 @@ void loop() {
     if (millis() - resetStart > 3000) {
       stemmenJa = 0;
       stemmenNee = 0;
+      basisJa = 0;
+      basisNee = 0;
       bewaar();
       toonBalken();
       resetStart = 0;
