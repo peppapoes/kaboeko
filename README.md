@@ -181,8 +181,8 @@ spiraalkabels lang zijn.
 De sketch staat in
 [hardware/kaboeko-official-controllers/](hardware/kaboeko-official-controllers/).
 Upload die met de Arduino IDE en sluit daarna de Serial Monitor, anders is de
-poort bezet. De andere mappen in `hardware/` zijn eerdere testversies; de
-Nunchuk-sketch houden we als reserve.
+poort bezet. In `hardware/` staat ook de votebox (zie [Votebox](#votebox)); de
+andere mappen zijn eerdere testversies, de Nunchuk-sketch houden we als reserve.
 
 De ESP32 stuurt 50 keer per seconde per speler een regel JSON over USB:
 
@@ -214,7 +214,7 @@ minigames gebruiken alleen de knop en de richting, niet het schudden.
 | ---------------- | -------------------------------------------- |
 | `index.html`     | De pagina waarin het spel draait             |
 | `public/assets/` | Tekeningen, geluiden, muziek en lettertypes  |
-| `hardware/`      | De Arduino-sketches                          |
+| `hardware/`      | De Arduino-sketches (controllers en votebox) |
 
 ### Zo is een minigame opgebouwd
 
@@ -238,8 +238,9 @@ toetsenbord speelt. Gevoeligheid en rust van de cursor stel je in via
 
 Naast het spel staat een votebox voor de vraag van de dag: bezoekers stemmen ja
 of nee met een strookje van hun stempelkaart. Een **ESP32** telt de stemmen met
-een lichtsluis per gleuf en toont ze op twee ledstrips (29 leds, één led per
-stem: groen voor ja, rood voor nee).
+een lichtsluis per gleuf en toont ze op twee ledstrips (groen voor ja, rood
+voor nee, één lampje per stem). Is een lijn vol (18 lampjes), dan beginnen
+beide lijnen opnieuw; de teller op de webpagina telt verder.
 
 De votebox heeft geen internet nodig. Hij maakt zijn eigen wifinetwerk (access
 point) en draait daarop een kleine webserver met de uitslag.
@@ -259,7 +260,9 @@ point) en draait daarop een kleine webserver met de uitslag.
 - **Noodknop:** de BOOT-knop 3 seconden ingedrukt houden zet de teller op 0
   (zonder te bewaren).
 - **Zendvermogen:** laag gezet (8,5 dBm) tegen herstarts door stroompieken. Het
-  bereik is daardoor maar een paar meter.
+  bereik is daardoor maar een paar meter. Voor de definitieve versie: een ESP32
+  met antenne-aansluiting (bv. ESP32-S3-DevKitC-1U) met een externe
+  2,4 GHz-antenne en een 5V-voeding, zodat het zendvermogen omhoog mag.
 
 | Aansluiting    | GPIO |
 | -------------- | ---- |
@@ -273,7 +276,7 @@ De sketch staat in [hardware/kaboeko-votebox/](hardware/kaboeko-votebox/).
 Upload die met de Arduino IDE (bord: ESP32, library: Adafruit NeoPixel).
 Het wifiwachtwoord staat niet in de repo: kopieer `wifi.example.h` naar
 `wifi.h` en vul het wachtwoord in. Het echte wachtwoord staat in de
-handleiding voor Boektopia.
+pdf-handleiding die Boektopia van ons kreeg.
 
 ## Bronnen
 
